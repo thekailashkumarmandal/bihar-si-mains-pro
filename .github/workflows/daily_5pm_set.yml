@@ -1,0 +1,40 @@
+name: Daily 5 PM Bihar SI Mains Set
+
+on:
+  schedule:
+    - cron: '15 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-daily-set:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate 100-Question Bilingual BPSSC 2026 Set & Send Telegram Alert
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: python scripts/generate_daily_set.py
+
+      - name: Commit and push daily set JSON
+        run: |
+          git config user.name "Bihar SI Mains Pro Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add sets/
+          git diff --staged --quiet || git commit -m "Add Daily 5 PM 100-Q Mains Set ($(date -u +'%Y-%m-%d'))"
+          git push
