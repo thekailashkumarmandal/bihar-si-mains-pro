@@ -1301,6 +1301,8 @@ const DEFAULT_STATE = {
   ncertSubject: 'history',
   ncertCount: 20,
   ncertPattern: 'all',
+  ncertSource: 'all',
+  caDate: 'latest',
   ncertTimer: true,
   caCategory: 'all',
   caView: 'detailed', // 'detailed' | 'oneliner'
@@ -1343,8 +1345,54 @@ function saveState() {
   }
 }
 
+let hostedLatestSet = null;
+let hostedSectionBank = { updated_at: '', total: 0, questions: [] };
+let hostedCaArchive = [];
+
 function getAllQuestions() {
-  return [...BUILTIN_QUESTIONS, ...(state.customQuestions || [])];
+  const combined = [
+    ...BUILTIN_QUESTIONS,
+    ...(state.customQuestions || []),
+    ...((hostedSectionBank && hostedSectionBank.questions) || []),
+    ...((hostedLatestSet && hostedLatestSet.questions) || []),
+    ...((hostedCaArchive || []).flatMap(d => d.questions || []))
+  ];
+  const seen = new Set();
+  return combined.filter(q => {
+    if (!q || !q.id || seen.has(q.id)) return false;
+    seen.add(q.id);
+    return true;
+  });
+}
+
+function getSectionQuizQuestions() {
+  // Strictly separate from Daily 5 PM 100-Q Mains Set (hostedLatestSet is NEVER mixed here)
+  const dailySec = (hostedSectionBank && Array.isArray(hostedSectionBank.questions)) ? hostedSectionBank.questions : [];
+  const base = [...dailySec, ...BUILTIN_QUESTIONS, ...(state.customQuestions || [])];
+  const seen = new Set();
+  return base.filter(q => {
+    if (!q || !q.id || seen.has(q.id)) return false;
+    seen.add(q.id);
+    return true;
+  });
+}
+
+function getCaArchiveList() {
+  const list = Array.isArray(hostedCaArchive) ? hostedCaArchive.filter(d => d && d.date) : [];
+  const builtInCaQs = BUILTIN_QUESTIONS.filter(q => q.subject === 'ca');
+  const hasBuiltInDate = list.some(d => d.date === '2026-12-23');
+  if (!hasBuiltInDate) {
+    return [
+      ...list,
+      {
+        date: '2026-12-23',
+        date_label: '23 Dec 2026 (Built-in)',
+        notes: CURRENT_AFFAIRS_DATA,
+        questions: builtInCaQs
+      }
+    ];
+  }
+  return list;
 }
 
 // ============================================================
@@ -1755,18 +1803,28 @@ function renderHomeView(container) {
 // ============================================================
 
 function renderNcertView(container) {
-  const allQ = getAllQuestions();
+  const allQ = getSectionQuizQuestions();
+  const dailySyncedCount = (hostedSectionBank && Array.isArray(hostedSectionBank.questions)) ? hostedSectionBank.questions.length : 0;
   const subjects = ['history', 'geography', 'polity', 'economy', 'science', 'bihar', 'maths', 'reasoning'];
-  const filtered = allQ.filter(q =>
-    q.subject === state.ncertSubject &&
-    (state.ncertPattern === 'all' || q.pattern_type === state.ncertPattern)
-  );
+  const isPyqQuestion = (q) => q.source_type === 'pyq' || (q.pyq_tag && /pyq/i.test(q.pyq_tag));
+  const filtered = allQ.filter(q => {
+    if (q.subject !== state.ncertSubject) return false;
+    if (state.ncertPattern !== 'all' && q.pattern_type !== state.ncertPattern) return false;
+    if (state.ncertSource === 'pyq' && !isPyqQuestion(q)) return false;
+    if (state.ncertSource === 'expected_ncert' && isPyqQuestion(q)) return false;
+    return true;
+  });
 
   container.innerHTML = `
     <div class="space-y-4 fade-in">
-      <div>
-        <h2 class="text-lg font-extrabold">Section-wise Auto Quiz (NCERT Based)</h2>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Subject chunein, pattern aur timer set karein, aur instant bilingual explanation ke saath practice karein.</p>
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold">Section-wise Quiz (Bihar SI PYQ + NCERT Expected)</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Daily 5 PM Mains Set se bilkul alag • Har subject ke naye NCERT + Bihar SI PYQ questions roz auto-add hote hain.</p>
+        </div>
+        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${dailySyncedCount > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">
+          ${dailySyncedCount > 0 ? `Auto-Synced: +${dailySyncedCount} Fresh Qs (${escapeHtml(hostedSectionBank.updated_at || 'Live')})` : 'Built-in Bank • Daily Auto-Sync Ready'}
+        </span>
       </div>
 
       <!-- Subject Grid -->
@@ -1801,6 +1859,24 @@ function renderNcertView(container) {
           <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300">
             ${filtered.length} matching Qs in bank
           </span>
+        </div>
+
+        <!-- Source Filter: PYQ vs NCERT Expected -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Question Source (PYQ / NCERT Expected)</label>
+          <div class="grid grid-cols-3 gap-2">
+            ${[
+              ['all', 'All Mix (PYQ + NCERT)'],
+              ['pyq', 'Bihar SI PYQ'],
+              ['expected_ncert', 'NCERT Expected']
+            ].map(([val, label]) => `
+              <button data-src="${val}" class="src-btn py-2 px-2 rounded-xl text-xs font-bold border transition-colors ${
+                state.ncertSource === val
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+              }">${label}</button>
+            `).join('')}
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1862,6 +1938,12 @@ function renderNcertView(container) {
       renderApp();
     });
   });
+  document.querySelectorAll('.src-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ncertSource = btn.dataset.src;
+      renderApp();
+    });
+  });
   document.querySelectorAll('.cnt-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       state.ncertCount = Number(btn.dataset.cnt);
@@ -1879,12 +1961,13 @@ function renderNcertView(container) {
 
   const launchNcert = (mode) => {
     if (!filtered.length) {
-      showToast('Is filter mein koi question nahi mila — Pattern ko "All Patterns" karein.', 'warn');
+      showToast('Is filter mein koi question nahi mila — Source ya Pattern ko "All" karein.', 'warn');
       return;
     }
     const picked = seededShuffle(filtered, 'ncert_' + Date.now()).slice(0, state.ncertCount);
+    const srcLabel = state.ncertSource === 'pyq' ? 'Bihar SI PYQ' : state.ncertSource === 'expected_ncert' ? 'NCERT Expected' : 'PYQ + NCERT';
     launchQuiz({
-      title: `${SUBJECT_META[state.ncertSubject].en} NCERT Quiz`,
+      title: `${SUBJECT_META[state.ncertSubject].en} (${srcLabel}) Quiz`,
       mode,
       setKey: null,
       questions: picked,
@@ -1900,22 +1983,71 @@ function renderNcertView(container) {
 // ============================================================
 
 function renderCaView(container) {
-  const items = CURRENT_AFFAIRS_DATA.filter(item =>
+  const archiveDays = getCaArchiveList();
+  const isAllDates = state.caDate === 'all';
+  const activeDay = isAllDates
+    ? null
+    : (archiveDays.find(d => d.date === state.caDate) || archiveDays[0]);
+
+  const rawNotes = isAllDates
+    ? archiveDays.flatMap(d => (d.notes || []).map(n => ({ ...n, date: n.date || d.date_label })))
+    : ((activeDay && activeDay.notes) || []);
+
+  const items = rawNotes.filter(item =>
     state.caCategory === 'all' || item.category === state.caCategory
   );
-  const caQuestions = getAllQuestions().filter(q => q.subject === 'ca');
+
+  const caQuestions = isAllDates
+    ? archiveDays.flatMap(d => d.questions || [])
+    : ((activeDay && activeDay.questions && activeDay.questions.length)
+        ? activeDay.questions
+        : BUILTIN_QUESTIONS.filter(q => q.subject === 'ca'));
+
+  const headingLabel = isAllDates
+    ? `All Saved Notes (${archiveDays.length} Days)`
+    : (activeDay ? activeDay.date_label : 'Daily Current Affairs');
 
   container.innerHTML = `
     <div class="space-y-4 fade-in">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-lg font-extrabold">Daily Current Affairs — Dec 2026</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Bihar Special + National + International • One-Liner &amp; BPSSC Pattern MCQs</p>
+          <h2 class="text-lg font-extrabold">Daily Current Affairs — ${escapeHtml(headingLabel)}</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Roz 10 naye CA MCQs auto-update hote hain aur pichhle dino ke notes date-wise save rehte hain.</p>
         </div>
         <button id="startCaQuizBtn" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-bold shadow-xs flex items-center gap-1.5">
           <i data-lucide="zap" class="w-4 h-4"></i>
           <span>Play CA MCQ Quiz (${caQuestions.length} Qs)</span>
         </button>
+      </div>
+
+      <!-- Saved Dates Archive Strip -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-brand-600"></i>
+            Saved Current Affairs Notes Archive (${archiveDays.length} ${archiveDays.length === 1 ? 'Day' : 'Days'})
+          </span>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          ${archiveDays.map((day, idx) => {
+            const active = !isAllDates && activeDay && activeDay.date === day.date;
+            return `
+              <button data-cadate="${escapeHtml(day.date)}" class="cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 flex items-center gap-1.5 ${
+                active
+                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+              }">
+                <span>${escapeHtml(day.date_label)}</span>
+                ${idx === 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">Latest</span>` : ''}
+              </button>
+            `;
+          }).join('')}
+          <button data-cadate="all" class="cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 ${
+            isAllDates
+              ? 'bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
+              : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+          }">All Saved Notes</button>
+        </div>
       </div>
 
       <!-- Filter & View Bar -->
@@ -1942,14 +2074,18 @@ function renderCaView(container) {
       </div>
 
       <!-- CA Feed -->
-      ${state.caView === 'oneliner' ? `
+      ${items.length === 0 ? `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-500">
+          Is category mein koi note nahi mila — "All" select karein.
+        </div>
+      ` : state.caView === 'oneliner' ? `
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
           ${items.map((item, idx) => `
             <div class="p-3.5 flex gap-3">
               <span class="w-6 h-6 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
               <div class="text-sm leading-relaxed">
-                <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 mr-1.5">${item.category} • ${item.date}</span>
-                <div class="mt-1">${renderBi(item.hi.oneliner, item.en.oneliner, 'font-medium')}</div>
+                <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 mr-1.5">${escapeHtml(item.category || 'ca')} • ${escapeHtml(item.date || '')}</span>
+                <div class="mt-1">${renderBi(item.hi && item.hi.oneliner, item.en && item.en.oneliner, 'font-medium')}</div>
               </div>
             </div>
           `).join('')}
@@ -1964,17 +2100,17 @@ function renderCaView(container) {
                     item.category === 'bihar' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' :
                     item.category === 'national' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' :
                     'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'
-                  }">${item.category}</span>
-                  <span class="text-[11px] text-slate-400 font-medium">${item.date}</span>
+                  }">${escapeHtml(item.category || 'ca')}</span>
+                  <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(item.date || '')}</span>
                 </div>
                 <h3 class="font-bold text-sm sm:text-base leading-snug mb-2">
-                  ${renderBi(item.hi.title, item.en.title)}
+                  ${renderBi(item.hi && item.hi.title, item.en && item.en.title)}
                 </h3>
                 <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl">
-                  ${renderBi(item.hi.oneliner, item.en.oneliner)}
+                  ${renderBi(item.hi && item.hi.oneliner, item.en && item.en.oneliner)}
                 </p>
                 <ul class="mt-2.5 space-y-1 text-xs text-slate-600 dark:text-slate-400 list-disc pl-4">
-                  ${(state.lang === 'en' ? item.en.points : item.hi.points).map(pt => `<li>${escapeHtml(pt)}</li>`).join('')}
+                  ${((state.lang === 'en' ? (item.en && item.en.points) : (item.hi && item.hi.points)) || []).map(pt => `<li>${escapeHtml(pt)}</li>`).join('')}
                 </ul>
               </div>
             </article>
@@ -1984,14 +2120,21 @@ function renderCaView(container) {
     </div>
   `;
 
+  document.querySelectorAll('.cadate-btn').forEach(btn => {
+    btn.addEventListener('click', () => { state.caDate = btn.dataset.cadate; renderApp(); });
+  });
   document.querySelectorAll('.cacat-btn').forEach(btn => {
     btn.addEventListener('click', () => { state.caCategory = btn.dataset.cacat; renderApp(); });
   });
   document.getElementById('caViewDetailed').addEventListener('click', () => { state.caView = 'detailed'; renderApp(); });
   document.getElementById('caViewOneliner').addEventListener('click', () => { state.caView = 'oneliner'; renderApp(); });
   document.getElementById('startCaQuizBtn').addEventListener('click', () => {
+    if (!caQuestions.length) {
+      showToast('Is date ke liye koi CA MCQ available nahi hai.', 'warn');
+      return;
+    }
     launchQuiz({
-      title: 'Dec 2026 Current Affairs Quiz',
+      title: `Current Affairs Quiz — ${headingLabel}`,
       mode: 'practice',
       setKey: null,
       questions: seededShuffle(caQuestions, 'ca_' + Date.now()),
@@ -2885,37 +3028,70 @@ function exportBackupJson() {
 // ============================================================
 
 
-// Auto-sync live daily 5:00 PM set from GitHub Pages (./sets/latest.json) when hosted
-let hostedLatestSet = null;
+// Auto-sync 3 separate daily feeds from GitHub Pages:
+// 1) ./sets/latest.json (Daily 5 PM 100-Q Mains Set)
+// 2) ./sets/section_bank.json (Separate Daily Bihar SI PYQ + NCERT Expected Bank)
+// 3) ./sets/ca_archive.json (Daily 10-Q CA + Date-wise Saved Notes Archive)
 async function syncHostedDailySet() {
-  if (location.protocol === 'file:') return;
+  // Load offline caches first so app works immediately without internet
   try {
-    const resp = await fetch('./sets/latest.json?t=' + Date.now());
-    if (!resp.ok) return;
-    const data = await resp.json();
-    if (data && Array.isArray(data.questions) && data.questions.length >= 20) {
-      hostedLatestSet = data;
-      // Register in archiveHistory
-      state.archiveHistory[data.date] = {
-        dateLabel: data.date_label + ' (Live ' + data.questions.length + ' Qs)',
-        setNo: data.set_no,
-        status: 'live',
-        bestScore: (state.archiveHistory[data.date] && state.archiveHistory[data.date].bestScore) ?? null,
-        attempted: (state.archiveHistory[data.date] && state.archiveHistory[data.date].attempted) || 0,
-        correct: (state.archiveHistory[data.date] && state.archiveHistory[data.date].correct) || 0
-      };
-      // Cache hosted latest set for offline access
-      try { localStorage.setItem('bihar_si_hosted_latest', JSON.stringify(data)); } catch (e) {}
-      saveState();
-      if (!activeQuiz && state.tab === 'home') renderApp();
-    }
-  } catch (e) {
-    // Offline fallback: load last cached hosted set if available
-    try {
-      const cached = localStorage.getItem('bihar_si_hosted_latest');
-      if (cached) hostedLatestSet = JSON.parse(cached);
-    } catch (err) {}
+    const cLatest = localStorage.getItem('bihar_si_hosted_latest');
+    if (cLatest) hostedLatestSet = JSON.parse(cLatest);
+  } catch (e) {}
+  try {
+    const cSec = localStorage.getItem('bihar_si_section_bank');
+    if (cSec) hostedSectionBank = JSON.parse(cSec);
+  } catch (e) {}
+  try {
+    const cCa = localStorage.getItem('bihar_si_ca_archive');
+    if (cCa) hostedCaArchive = JSON.parse(cCa);
+  } catch (e) {}
+
+  if (location.protocol === 'file:') return;
+  const ts = Date.now();
+  let updated = false;
+
+  const fetchJson = async (url) => {
+    const resp = await fetch(url + '?t=' + ts);
+    if (!resp.ok) return null;
+    return await resp.json();
+  };
+
+  const [latestRes, secRes, caRes] = await Promise.allSettled([
+    fetchJson('./sets/latest.json'),
+    fetchJson('./sets/section_bank.json'),
+    fetchJson('./sets/ca_archive.json')
+  ]);
+
+  if (latestRes.status === 'fulfilled' && latestRes.value && Array.isArray(latestRes.value.questions) && latestRes.value.questions.length >= 20) {
+    const data = latestRes.value;
+    hostedLatestSet = data;
+    state.archiveHistory[data.date] = {
+      dateLabel: data.date_label + ' (Live ' + data.questions.length + ' Qs)',
+      setNo: data.set_no,
+      status: 'live',
+      bestScore: (state.archiveHistory[data.date] && state.archiveHistory[data.date].bestScore) ?? null,
+      attempted: (state.archiveHistory[data.date] && state.archiveHistory[data.date].attempted) || 0,
+      correct: (state.archiveHistory[data.date] && state.archiveHistory[data.date].correct) || 0
+    };
+    try { localStorage.setItem('bihar_si_hosted_latest', JSON.stringify(data)); } catch (e) {}
+    saveState();
+    updated = true;
   }
+
+  if (secRes.status === 'fulfilled' && secRes.value && Array.isArray(secRes.value.questions) && secRes.value.questions.length > 0) {
+    hostedSectionBank = secRes.value;
+    try { localStorage.setItem('bihar_si_section_bank', JSON.stringify(secRes.value)); } catch (e) {}
+    updated = true;
+  }
+
+  if (caRes.status === 'fulfilled' && Array.isArray(caRes.value) && caRes.value.length > 0) {
+    hostedCaArchive = caRes.value;
+    try { localStorage.setItem('bihar_si_ca_archive', JSON.stringify(caRes.value)); } catch (e) {}
+    updated = true;
+  }
+
+  if (updated && !activeQuiz) renderApp();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
