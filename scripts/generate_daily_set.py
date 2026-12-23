@@ -155,7 +155,7 @@ Return ONLY a valid JSON array of {batch['count']} question objects."""
     for attempt in range(1, 4):
         try:
             response = client.models.generate_content(
-                model="gemini-2.5-flash",
+                model="gemini-3.5-flash-lite",
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     system_instruction=SYSTEM_INSTRUCTION,
