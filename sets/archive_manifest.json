@@ -1,0 +1,25 @@
+[
+  {
+    "date": "2026-12-24",
+    "date_label": "24 Dec 2026",
+    "set_no": 45,
+    "folder": "sets/2026-12-24",
+    "mains_file": "sets/2026-12-24/mains_set_100q.json",
+    "section_file": "sets/2026-12-24/section_wise_set.json",
+    "ca_file": "sets/2026-12-24/current_affairs.json",
+    "mains_count": 100,
+    "section_count": 138,
+    "section_by_subject": {
+      "history": 20,
+      "geography": 20,
+      "polity": 20,
+      "economy": 20,
+      "science": 20,
+      "bihar": 20,
+      "maths": 9,
+      "reasoning": 9
+    },
+    "ca_notes_count": 8,
+    "ca_mcq_count": 10
+  }
+]
