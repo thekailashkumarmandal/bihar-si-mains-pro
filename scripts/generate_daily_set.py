@@ -152,7 +152,7 @@ Do NOT repeat any of these recent question stems/topics:
 
 Return ONLY a valid JSON array of {batch['count']} question objects."""
 
-    for attempt in range(1, 4):
+    for attempt in range(1, 6):
         try:
             response = client.models.generate_content(
                 model="gemini-3.5-flash-lite",
