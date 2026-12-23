@@ -170,7 +170,7 @@ Return ONLY a valid JSON array of {batch['count']} question objects."""
                 return valid[: batch["count"]]
         except Exception as exc:
             print(f"[{batch['name']}] Attempt {attempt} failed: {exc}", file=sys.stderr)
-            time.sleep(3)
+            time.sleep(15 * attempt)
     raise RuntimeError(f"Failed to generate valid questions for {batch['name']}")
 
 
