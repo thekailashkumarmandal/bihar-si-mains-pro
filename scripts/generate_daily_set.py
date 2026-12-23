@@ -29,6 +29,7 @@ SECTION_BANK_FILE = SETS_DIR / "section_bank.json"
 SECTION_LATEST_FILE = SETS_DIR / "section_latest.json"
 CA_LATEST_FILE = SETS_DIR / "ca_latest.json"
 CA_ARCHIVE_FILE = SETS_DIR / "ca_archive.json"
+ARCHIVE_MANIFEST_FILE = SETS_DIR / "archive_manifest.json"
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 MODEL_NAME = "gemini-3.5-flash-lite"
@@ -272,6 +273,10 @@ def main() -> None:
         "negative_marks": 0.2,
         "questions": final_daily_qs,
     }
+    day_dir = SETS_DIR / date_str
+    day_dir.mkdir(parents=True, exist_ok=True)
+
+    (day_dir / "mains_set_100q.json").write_text(json.dumps(daily_payload, ensure_ascii=False), encoding="utf-8")
     (SETS_DIR / f"{date_str}.json").write_text(json.dumps(daily_payload, ensure_ascii=False), encoding="utf-8")
     LATEST_FILE.write_text(json.dumps(daily_payload, ensure_ascii=False), encoding="utf-8")
 
@@ -282,33 +287,68 @@ def main() -> None:
         "date_label": date_label,
         "set_no": set_no,
         "total_questions": len(final_daily_qs),
-        "file": f"sets/{date_str}.json",
+        "file": f"sets/{date_str}/mains_set_100q.json",
     })
-    INDEX_FILE.write_text(json.dumps(idx_list[:90], ensure_ascii=False, indent=2), encoding="utf-8")
+    INDEX_FILE.write_text(json.dumps(idx_list, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # ------------------------------------------------------------
     # PART 2: Separate Daily Section-wise NCERT + Bihar SI PYQ Bank
+    # Generates 20 fresh Qs PER SUBJECT (8 Bihar SI PYQ + 12 NCERT Expected)
+    # across History, Geography, Polity, Economy, Science, Bihar GK + 20 Maths/Reasoning
     # ------------------------------------------------------------
-    sec_prompt = (
-        f"Generate EXACTLY 30 brand-new, high-yield bilingual section-wise quiz questions for {date_str} "
-        f"(COMPLETELY DIFFERENT from the Daily Mains Set above).\n"
-        f"Exact Subject Split: 5 history, 5 geography, 5 polity, 5 economy, 5 science, 5 bihar.\n"
-        f"Source Mix: For EACH subject, include 2 verified Bihar SI / BPSC PYQ-style questions (set source_type='pyq', pyq_tag='Bihar SI PYQ') "
-        f"and 3 fresh NCERT analytical expected questions (set source_type='expected_ncert', pyq_tag='NCERT Expected').\n"
-        f"Pattern Mix: include assertion_reason, multi_statement, match_columns, chronology, and standard_mcq.\n"
-        f"Avoid repeating these recent stems: {json.dumps(excluded[-120:], ensure_ascii=False)}\n"
-        f"Return ONLY a JSON array of 30 question objects."
-    )
-    sec_qs_raw = generate_question_batch(client, "Section-wise NCERT + Bihar SI PYQ (30 Qs)", 30, sec_prompt)
-    final_sec_qs = balance_options(sec_qs_raw, date_str + "_sec", "sec")
-    excluded.extend([q["en"]["stem"][:90] for q in final_sec_qs])
+    section_batches = [
+        ("Section — History (20 Qs)", "history", 20, "8 Bihar SI/BPSC PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 12 NCERT Class 6-12 Expected (source_type='expected_ncert', pyq_tag='NCERT Expected')"),
+        ("Section — Geography (20 Qs)", "geography", 20, "8 Bihar SI/BPSC PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 12 NCERT Class 6-12 Expected (source_type='expected_ncert', pyq_tag='NCERT Expected')"),
+        ("Section — Polity (20 Qs)", "polity", 20, "8 Bihar SI/BPSC PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 12 NCERT/Laxmikanth Expected (source_type='expected_ncert', pyq_tag='NCERT Expected')"),
+        ("Section — Economy (20 Qs)", "economy", 20, "8 Bihar SI/BPSC PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 12 NCERT Class 9-12 Economy Expected (source_type='expected_ncert', pyq_tag='NCERT Expected')"),
+        ("Section — Science (20 Qs)", "science", 20, "8 Bihar SI/BPSC PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 12 NCERT Class 9-10 Science Expected (source_type='expected_ncert', pyq_tag='NCERT Expected')"),
+        ("Section — Bihar GK (20 Qs)", "bihar", 20, "8 Bihar SI/BPSC Bihar Special PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 12 Bihar History/Geography/Polity/Schemes Expected (source_type='expected_ncert', pyq_tag='NCERT Expected')"),
+        ("Section — Maths & Reasoning (20 Qs)", "maths_reasoning", 20, "10 maths (subject='maths') + 10 reasoning (subject='reasoning'), mix of 8 Bihar SI PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 12 Expected (source_type='expected_ncert', pyq_tag='NCERT Expected')"),
+    ]
+
+    sec_qs_raw = []
+    for s_name, s_key, s_cnt, s_desc in section_batches:
+        subj_rule = (
+            "Set subject='maths' for 10 questions and subject='reasoning' for 10 questions."
+            if s_key == "maths_reasoning"
+            else f"Set subject='{s_key}' for ALL {s_cnt} questions."
+        )
+        sec_prompt = (
+            f"Generate EXACTLY {s_cnt} brand-new, high-yield bilingual section-wise quiz questions for {date_str} "
+            f"(COMPLETELY DIFFERENT from the Daily Mains Set above).\n"
+            f"Subject Rule: {subj_rule}\n"
+            f"Source Mix: {s_desc}\n"
+            f"Pattern Mix: include assertion_reason, multi_statement, match_columns, chronology, and standard_mcq.\n"
+            f"Avoid repeating these recent stems: {json.dumps(excluded[-120:], ensure_ascii=False)}\n"
+            f"Return ONLY a JSON array of {s_cnt} question objects."
+        )
+        try:
+            batch_qs = generate_question_batch(client, s_name, s_cnt, sec_prompt)
+            for q in batch_qs:
+                if s_key != "maths_reasoning":
+                    q["subject"] = s_key
+            sec_qs_raw.extend(batch_qs)
+            excluded.extend([q["en"]["stem"][:90] for q in batch_qs])
+        except Exception as exc:
+            print(f"[WARN] Skipping {s_name} after retries: {exc}")
+        time.sleep(3)
+
+    final_sec_qs = balance_options(sec_qs_raw, date_str + "_sec", "sec") if sec_qs_raw else []
+
+    sec_by_subject = {}
+    for q in final_sec_qs:
+        subj = q.get("subject", "other")
+        sec_by_subject[subj] = sec_by_subject.get(subj, 0) + 1
 
     sec_latest_payload = {
+        "set_no": set_no,
         "date": date_str,
         "date_label": date_label,
         "count": len(final_sec_qs),
+        "by_subject": sec_by_subject,
         "questions": final_sec_qs,
     }
+    (day_dir / "section_wise_set.json").write_text(json.dumps(sec_latest_payload, ensure_ascii=False), encoding="utf-8")
     SECTION_LATEST_FILE.write_text(json.dumps(sec_latest_payload, ensure_ascii=False), encoding="utf-8")
 
     existing_sec_bank = load_json(SECTION_BANK_FILE, {"updated_at": "", "questions": []})
@@ -316,7 +356,7 @@ def main() -> None:
     seen_stems = {q["en"]["stem"][:80].lower() for q in final_sec_qs}
     merged_sec_qs = final_sec_qs + [q for q in old_sec_qs if q.get("en", {}).get("stem", "")[:80].lower() not in seen_stems]
     SECTION_BANK_FILE.write_text(
-        json.dumps({"updated_at": date_label, "total": len(merged_sec_qs[:600]), "questions": merged_sec_qs[:600]}, ensure_ascii=False),
+        json.dumps({"updated_at": date_label, "total": len(merged_sec_qs[:1500]), "questions": merged_sec_qs[:1500]}, ensure_ascii=False),
         encoding="utf-8",
     )
 
@@ -343,12 +383,32 @@ def main() -> None:
         "notes": ca_notes,
         "questions": final_ca_qs,
     }
+    (day_dir / "current_affairs.json").write_text(json.dumps(ca_day_entry, ensure_ascii=False), encoding="utf-8")
     CA_LATEST_FILE.write_text(json.dumps(ca_day_entry, ensure_ascii=False), encoding="utf-8")
 
     ca_archive = load_json(CA_ARCHIVE_FILE, [])
     ca_archive = [d for d in ca_archive if d.get("date") != date_str]
     ca_archive.insert(0, ca_day_entry)
-    CA_ARCHIVE_FILE.write_text(json.dumps(ca_archive[:60], ensure_ascii=False), encoding="utf-8")
+    CA_ARCHIVE_FILE.write_text(json.dumps(ca_archive, ensure_ascii=False), encoding="utf-8")
+
+    # Lifetime Master Manifest of all date-wise set folders (NEVER deleted)
+    manifest = load_json(ARCHIVE_MANIFEST_FILE, [])
+    manifest = [m for m in manifest if m.get("date") != date_str]
+    manifest.insert(0, {
+        "date": date_str,
+        "date_label": date_label,
+        "set_no": set_no,
+        "folder": f"sets/{date_str}",
+        "mains_file": f"sets/{date_str}/mains_set_100q.json",
+        "section_file": f"sets/{date_str}/section_wise_set.json",
+        "ca_file": f"sets/{date_str}/current_affairs.json",
+        "mains_count": len(final_daily_qs),
+        "section_count": len(final_sec_qs),
+        "section_by_subject": sec_by_subject,
+        "ca_notes_count": len(ca_notes),
+        "ca_mcq_count": len(final_ca_qs),
+    })
+    ARCHIVE_MANIFEST_FILE.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # Save deduplication history
     hist["set_counter"] = set_no
