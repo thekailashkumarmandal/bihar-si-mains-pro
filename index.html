@@ -1302,6 +1302,7 @@ const DEFAULT_STATE = {
   ncertCount: 20,
   ncertPattern: 'all',
   ncertSource: 'all',
+  ncertDate: 'all',
   caDate: 'latest',
   ncertTimer: true,
   caCategory: 'all',
@@ -1348,6 +1349,28 @@ function saveState() {
 let hostedLatestSet = null;
 let hostedSectionBank = { updated_at: '', total: 0, questions: [] };
 let hostedCaArchive = [];
+let hostedArchiveManifest = [];
+const datedSectionCache = {};
+
+async function loadDatedJson(relPath, cacheKey) {
+  try {
+    const cached = localStorage.getItem(cacheKey);
+    if (cached && location.protocol === 'file:') return JSON.parse(cached);
+  } catch (e) {}
+  try {
+    const resp = await fetch('./' + relPath.replace(/^\.\//, '') + '?t=' + Date.now());
+    if (resp.ok) {
+      const data = await resp.json();
+      try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch (e) {}
+      return data;
+    }
+  } catch (e) {}
+  try {
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+  return null;
+}
 
 function getAllQuestions() {
   const combined = [
@@ -1367,6 +1390,10 @@ function getAllQuestions() {
 
 function getSectionQuizQuestions() {
   // Strictly separate from Daily 5 PM 100-Q Mains Set (hostedLatestSet is NEVER mixed here)
+  if (state.ncertDate && state.ncertDate !== 'all' && datedSectionCache[state.ncertDate]) {
+    const dQs = datedSectionCache[state.ncertDate].questions || [];
+    return dQs;
+  }
   const dailySec = (hostedSectionBank && Array.isArray(hostedSectionBank.questions)) ? hostedSectionBank.questions : [];
   const base = [...dailySec, ...BUILTIN_QUESTIONS, ...(state.customQuestions || [])];
   const seen = new Set();
@@ -1375,6 +1402,41 @@ function getSectionQuizQuestions() {
     seen.add(q.id);
     return true;
   });
+}
+
+async function selectSectionDateFolder(dateStr) {
+  state.ncertDate = dateStr;
+  if (dateStr !== 'all' && !datedSectionCache[dateStr]) {
+    const entry = (hostedArchiveManifest || []).find(m => m.date === dateStr);
+    const relPath = (entry && entry.section_file) || `sets/${dateStr}/section_wise_set.json`;
+    showToast(`Loading ${dateStr} Section-wise folder...`, 'info');
+    const data = await loadDatedJson(relPath, `bihar_si_sec_${dateStr}`);
+    if (data && Array.isArray(data.questions) && data.questions.length) {
+      datedSectionCache[dateStr] = data;
+    } else {
+      showToast('Is date ka Section-wise folder abhi sync nahi hua hai.', 'warn');
+      state.ncertDate = 'all';
+    }
+  }
+  renderApp();
+}
+
+async function launchDatedMainsSet(dateStr, mode) {
+  const entry = (hostedArchiveManifest || []).find(m => m.date === dateStr);
+  const relPath = (entry && entry.mains_file) || `sets/${dateStr}/mains_set_100q.json`;
+  showToast(`Loading ${dateStr} Mains Set...`, 'info');
+  const data = await loadDatedJson(relPath, `bihar_si_mains_${dateStr}`);
+  if (data && Array.isArray(data.questions) && data.questions.length) {
+    launchQuiz({
+      title: `Daily Mains Set #${data.set_no || (entry && entry.set_no) || ''} (${data.date_label || dateStr}) — ${data.questions.length} Qs`,
+      mode,
+      setKey: dateStr,
+      questions: data.questions,
+      timerSec: mode === 'exam' ? 7200 : 0
+    });
+  } else {
+    showToast('Is date ka Mains Set load nahi ho saka.', 'error');
+  }
 }
 
 function getCaArchiveList() {
@@ -1806,9 +1868,11 @@ function renderNcertView(container) {
   const allQ = getSectionQuizQuestions();
   const dailySyncedCount = (hostedSectionBank && Array.isArray(hostedSectionBank.questions)) ? hostedSectionBank.questions.length : 0;
   const subjects = ['history', 'geography', 'polity', 'economy', 'science', 'bihar', 'maths', 'reasoning'];
-  const isPyqQuestion = (q) => q.source_type === 'pyq' || (q.pyq_tag && /pyq/i.test(q.pyq_tag));
-  const filtered = allQ.filter(q => {
-    if (q.subject !== state.ncertSubject) return false;
+  const isPyqQuestion = (q) => q.source_type === 'pyq' || (q.pyq_tag && /(pyq|bpssc|bpsc)/i.test(q.pyq_tag));
+  const subjPool = allQ.filter(q => q.subject === state.ncertSubject);
+  const pyqCount = subjPool.filter(isPyqQuestion).length;
+  const expectedCount = subjPool.length - pyqCount;
+  const filtered = subjPool.filter(q => {
     if (state.ncertPattern !== 'all' && q.pattern_type !== state.ncertPattern) return false;
     if (state.ncertSource === 'pyq' && !isPyqQuestion(q)) return false;
     if (state.ncertSource === 'expected_ncert' && isPyqQuestion(q)) return false;
@@ -1826,6 +1890,35 @@ function renderNcertView(container) {
           ${dailySyncedCount > 0 ? `Auto-Synced: +${dailySyncedCount} Fresh Qs (${escapeHtml(hostedSectionBank.updated_at || 'Live')})` : 'Built-in Bank • Daily Auto-Sync Ready'}
         </span>
       </div>
+
+      <!-- Lifetime Date-wise Set Folder Selector -->
+      ${hostedArchiveManifest && hostedArchiveManifest.length ? `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <i data-lucide="folder-open" class="w-3.5 h-3.5 text-indigo-600"></i>
+              Date-wise Section Folders (Lifetime Saved: ${hostedArchiveManifest.length})
+            </span>
+          </div>
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button data-secdate="all" class="secdate-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 ${
+              state.ncertDate === 'all'
+                ? 'bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
+                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+            }">All Combined Bank</button>
+            ${hostedArchiveManifest.map((m, idx) => `
+              <button data-secdate="${escapeHtml(m.date)}" class="secdate-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 flex items-center gap-1.5 ${
+                state.ncertDate === m.date
+                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+              }">
+                <span>📁 ${escapeHtml(m.date_label)} (Set #${m.set_no})</span>
+                ${idx === 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">Latest</span>` : ''}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
 
       <!-- Subject Grid -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -1866,9 +1959,9 @@ function renderNcertView(container) {
           <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Question Source (PYQ / NCERT Expected)</label>
           <div class="grid grid-cols-3 gap-2">
             ${[
-              ['all', 'All Mix (PYQ + NCERT)'],
-              ['pyq', 'Bihar SI PYQ'],
-              ['expected_ncert', 'NCERT Expected']
+              ['all', `All Mix (${subjPool.length})`],
+              ['pyq', `Bihar SI PYQ (${pyqCount})`],
+              ['expected_ncert', `NCERT Expected (${expectedCount})`]
             ].map(([val, label]) => `
               <button data-src="${val}" class="src-btn py-2 px-2 rounded-xl text-xs font-bold border transition-colors ${
                 state.ncertSource === val
@@ -1932,6 +2025,9 @@ function renderNcertView(container) {
     </div>
   `;
 
+  document.querySelectorAll('.secdate-btn').forEach(btn => {
+    btn.addEventListener('click', () => selectSectionDateFolder(btn.dataset.secdate));
+  });
   document.querySelectorAll('.subj-card').forEach(btn => {
     btn.addEventListener('click', () => {
       state.ncertSubject = btn.dataset.subj;
@@ -2168,7 +2264,51 @@ function renderArchiveView(container) {
       </div>
 
       ${state.archiveSubTab === 'sets' ? `
-        <div class="space-y-3">
+        <div class="space-y-4">
+          ${hostedArchiveManifest && hostedArchiveManifest.length ? `
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold flex items-center gap-1.5">
+                  <i data-lucide="folder-archive" class="w-4 h-4 text-brand-600"></i>
+                  Lifetime Date-wise Set Folders (${hostedArchiveManifest.length} Saved)
+                </h3>
+                <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">Auto-saved forever in GitHub</span>
+              </div>
+              ${hostedArchiveManifest.map((m, idx) => `
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-extrabold text-sm">📁 ${escapeHtml(m.date_label)} — Set #${m.set_no}</span>
+                        ${idx === 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Latest</span>` : ''}
+                        <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(m.folder)}/</span>
+                      </div>
+                      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        Mains: ${m.mains_count || 100} Qs • Section-wise PYQ+NCERT: ${m.section_count || 0} Qs • CA: ${m.ca_notes_count || 0} Notes + ${m.ca_mcq_count || 10} MCQs
+                      </p>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <button data-fdate="${escapeHtml(m.date)}" data-fmode="practice" class="folder-mains-btn px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">
+                      Mains 100Q (Practice)
+                    </button>
+                    <button data-fdate="${escapeHtml(m.date)}" data-fmode="exam" class="folder-mains-btn px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold">
+                      Mains 100Q (Exam -0.2)
+                    </button>
+                    <button data-fdate="${escapeHtml(m.date)}" class="folder-sec-btn px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold">
+                      Section-wise (${m.section_count || 0} Qs)
+                    </button>
+                    <button data-fdate="${escapeHtml(m.date)}" class="folder-ca-btn px-3 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-xs font-bold">
+                      CA Notes + ${m.ca_mcq_count || 10}Q
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <div class="space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Built-in &amp; Recent Sets</h3>
           ${Object.entries(state.archiveHistory).map(([dateKey, meta]) => `
             <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -2190,6 +2330,7 @@ function renderArchiveView(container) {
               </div>
             </div>
           `).join('')}
+          </div>
         </div>
       ` : ''}
 
@@ -2223,6 +2364,24 @@ function renderArchiveView(container) {
 
   document.querySelectorAll('.asub-btn').forEach(btn => {
     btn.addEventListener('click', () => { state.archiveSubTab = btn.dataset.asub; renderApp(); });
+  });
+  document.querySelectorAll('.folder-mains-btn').forEach(btn => {
+    btn.addEventListener('click', () => launchDatedMainsSet(btn.dataset.fdate, btn.dataset.fmode));
+  });
+  document.querySelectorAll('.folder-sec-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tab = 'ncert';
+      saveState();
+      selectSectionDateFolder(btn.dataset.fdate);
+    });
+  });
+  document.querySelectorAll('.folder-ca-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tab = 'ca';
+      state.caDate = btn.dataset.fdate;
+      saveState();
+      renderApp();
+    });
   });
   document.querySelectorAll('.arch-launch').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -3046,6 +3205,10 @@ async function syncHostedDailySet() {
     const cCa = localStorage.getItem('bihar_si_ca_archive');
     if (cCa) hostedCaArchive = JSON.parse(cCa);
   } catch (e) {}
+  try {
+    const cMan = localStorage.getItem('bihar_si_archive_manifest');
+    if (cMan) hostedArchiveManifest = JSON.parse(cMan);
+  } catch (e) {}
 
   if (location.protocol === 'file:') return;
   const ts = Date.now();
@@ -3057,10 +3220,11 @@ async function syncHostedDailySet() {
     return await resp.json();
   };
 
-  const [latestRes, secRes, caRes] = await Promise.allSettled([
+  const [latestRes, secRes, caRes, manRes] = await Promise.allSettled([
     fetchJson('./sets/latest.json'),
     fetchJson('./sets/section_bank.json'),
-    fetchJson('./sets/ca_archive.json')
+    fetchJson('./sets/ca_archive.json'),
+    fetchJson('./sets/archive_manifest.json')
   ]);
 
   if (latestRes.status === 'fulfilled' && latestRes.value && Array.isArray(latestRes.value.questions) && latestRes.value.questions.length >= 20) {
@@ -3088,6 +3252,12 @@ async function syncHostedDailySet() {
   if (caRes.status === 'fulfilled' && Array.isArray(caRes.value) && caRes.value.length > 0) {
     hostedCaArchive = caRes.value;
     try { localStorage.setItem('bihar_si_ca_archive', JSON.stringify(caRes.value)); } catch (e) {}
+    updated = true;
+  }
+
+  if (manRes.status === 'fulfilled' && Array.isArray(manRes.value) && manRes.value.length > 0) {
+    hostedArchiveManifest = manRes.value;
+    try { localStorage.setItem('bihar_si_archive_manifest', JSON.stringify(manRes.value)); } catch (e) {}
     updated = true;
   }
 
