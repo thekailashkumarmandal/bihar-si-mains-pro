@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Bihar SI Mains Pro — Daily 5:00 PM Automated 100-Question Set Generator
-Generates 100 bilingual (Hindi + English) BPSSC 2026 Mains pattern questions
-in 4 batches of 25 using Gemini API, enforces exact 25/25/25/25 A/B/C/D answer
-balance, deduplicates against recent 30 days, saves JSON bundles for GitHub Pages,
-and sends a 4:55 PM IST Telegram alert.
+Bihar SI Mains Pro v2 — Complete Automated Daily Generator
+1. Daily 5:00 PM Auto Mains Set (100 Bilingual Qs — BPSSC 2026 Blueprint)
+2. Separate Daily Section-wise NCERT + Bihar SI PYQ Bank (30 fresh Qs/day across 6 subjects)
+3. Daily Current Affairs Pack (8 Bilingual Notes + 10 CA MCQs) with Date-wise Archive
+4. Exact 25/25/25/25 A/B/C/D option balancing + 503 retry + 4:55 PM Telegram Alert
 """
 
 import datetime
@@ -25,95 +25,114 @@ SETS_DIR = ROOT / "sets"
 HISTORY_FILE = SETS_DIR / "history.json"
 INDEX_FILE = SETS_DIR / "index.json"
 LATEST_FILE = SETS_DIR / "latest.json"
+SECTION_BANK_FILE = SETS_DIR / "section_bank.json"
+SECTION_LATEST_FILE = SETS_DIR / "section_latest.json"
+CA_LATEST_FILE = SETS_DIR / "ca_latest.json"
+CA_ARCHIVE_FILE = SETS_DIR / "ca_archive.json"
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+MODEL_NAME = "gemini-3.5-flash-lite"
 
-# 4 batches x 25 questions = 100 questions matching BPSSC 2026 Mains Blueprint
-BATCHES = [
+# 1) Daily 5 PM Mains Set Batches (4 x 25 = 100 Qs)
+DAILY_BATCHES = [
     {
-        "name": "Batch 1 — Science & Bihar Special",
+        "name": "Daily Batch 1 — Science & Bihar Special",
         "count": 25,
-        "breakdown": "18 General Science (Physics, Chemistry, Biology — NCERT Class 8-10 analytical, SI units, chemical formulas, human biology) + 7 Bihar Special (History, Geography, Rivers, Sanctuaries, Schemes, Census).",
+        "breakdown": "18 General Science (Physics, Chemistry, Biology — NCERT Class 8-10 analytical) + 7 Bihar Special (History, Geography, Rivers, Sanctuaries, Schemes, Census).",
         "patterns": "Include at least 4 assertion_reason, 6 multi_statement, 6 match_columns, 2 chronology, and 7 standard_mcq.",
-        "subjects": ["science", "bihar"],
     },
     {
-        "name": "Batch 2 — History & Economy",
+        "name": "Daily Batch 2 — History & Economy",
         "count": 25,
-        "breakdown": "16 History (Ancient, Medieval, Modern India — NCERT Class 11-12 analytical, movements, dynasties, architecture) + 9 Economy (RBI monetary policy, Fiscal deficit, Five-Year Plans, Budget, Agriculture, International Orgs).",
+        "breakdown": "16 History (Ancient, Medieval, Modern India — NCERT Class 11-12 analytical) + 9 Economy (RBI monetary policy, Fiscal deficit, Five-Year Plans, Budget, Agriculture).",
         "patterns": "Include at least 3 assertion_reason, 7 multi_statement, 5 match_columns, 5 chronology, and 5 standard_mcq.",
-        "subjects": ["history", "economy"],
     },
     {
-        "name": "Batch 3 — Geography & Polity",
+        "name": "Daily Batch 3 — Geography & Polity",
         "count": 25,
-        "breakdown": "14 Geography & Environment (Indian & World Geography, Rivers, Soils, Passes, National Parks, Treaties) + 11 Polity (Constitution Articles, Schedules, Amendments, Parliament, Judiciary, Panchayati Raj, Political Theory).",
+        "breakdown": "14 Geography & Environment (Indian & World Geography, Rivers, Soils, Passes, National Parks, Treaties) + 11 Polity (Constitution Articles, Schedules, Amendments, Parliament, Judiciary, Panchayati Raj).",
         "patterns": "Include at least 4 assertion_reason, 7 multi_statement, 6 match_columns, 3 chronology, and 5 standard_mcq.",
-        "subjects": ["geography", "polity"],
     },
     {
-        "name": "Batch 4 — Maths, Reasoning & Current Affairs",
+        "name": "Daily Batch 4 — Maths, Reasoning & Current Affairs",
         "count": 25,
-        "breakdown": "10 Maths (Profit-Loss, CI/SI, Mensuration, Probability, AP, Trigonometry, Algebra — exact step-by-step verified calculation) + 10 Reasoning (Coding-Decoding, Blood Relations, Dice, Series, Syllogism, Ranking, Clock/Direction) + 5 Current Affairs (Recent Bihar, National & International 2025-2026 exam-relevant developments).",
-        "patterns": "Include at least 2 assertion_reason (Maths/Logic), 3 multi_statement (Syllogism/Trig/CA), 2 match_columns (CA/Static), and 18 standard_mcq.",
-        "subjects": ["maths", "reasoning", "ca"],
+        "breakdown": "10 Maths (Profit-Loss, CI/SI, Mensuration, Probability, AP, Trigonometry, Algebra — exact verified math) + 10 Reasoning (Coding-Decoding, Blood Relations, Dice, Series, Syllogism, Ranking, Clock) + 5 Current Affairs (2025-2026 Bihar, National & International).",
+        "patterns": "Include at least 2 assertion_reason, 3 multi_statement, 2 match_columns, and 18 standard_mcq.",
     },
 ]
 
-SYSTEM_INSTRUCTION = """You are an expert BPSSC Bihar SI (Daroga) Mains & BPSC exam paper setter.
-Generate strictly accurate, bilingual (Hindi + English) competitive exam questions matching the latest BPSSC 2026 Mains trend.
-
-STRICT JSON SCHEMA — Return ONLY a JSON array of objects. Each object MUST have:
+QUESTION_SYSTEM_INSTRUCTION = """You are an expert BPSSC Bihar SI (Daroga) Mains & BPSC exam paper setter.
+Return ONLY a valid JSON array of bilingual (Hindi + English) question objects with this exact schema:
 {
-  "id": "unique_string",
-  "subject": "one of: history, geography, polity, economy, science, bihar, maths, reasoning, ca",
-  "pattern_type": "one of: assertion_reason, multi_statement, match_columns, chronology, standard_mcq",
-  "source_type": "expected_2026 or pyq_trend",
-  "pyq_tag": "null or short tag like 'BPSSC Trend'",
-  "ncert_ref": "exact NCERT Class/Chapter or topic reference",
+  "id": "unique_str",
+  "subject": "history|geography|polity|economy|science|bihar|maths|reasoning|ca",
+  "pattern_type": "assertion_reason|multi_statement|match_columns|chronology|standard_mcq",
+  "source_type": "pyq or expected_ncert",
+  "pyq_tag": "e.g. 'Bihar SI PYQ' when source_type is pyq, else null",
+  "ncert_ref": "exact NCERT Class & Chapter reference",
   "hi": {
-    "stem": "Hindi question prompt",
-    "assertion": "(ONLY if assertion_reason) Hindi assertion text",
-    "reason": "(ONLY if assertion_reason) Hindi reason text",
-    "statements": "(ONLY if multi_statement) array of 2-4 Hindi statement strings",
-    "list_1": "(ONLY if match_columns) array of 4 Hindi items",
-    "list_2": "(ONLY if match_columns) array of 4 Hindi items",
-    "events": "(ONLY if chronology) array of 4 Hindi items to order",
-    "options": ["4 Hindi option strings"],
-    "explanation": "Concise, accurate Hindi explanation with key fact/formula"
+    "stem": "Hindi question",
+    "assertion": "(only if assertion_reason)",
+    "reason": "(only if assertion_reason)",
+    "statements": ["(only if multi_statement)"],
+    "list_1": ["(only if match_columns, 4 items)"],
+    "list_2": ["(only if match_columns, 4 items)"],
+    "events": ["(only if chronology, 4 items)"],
+    "options": ["4 Hindi options"],
+    "explanation": "Concise accurate Hindi explanation"
   },
   "en": {
-    "stem": "English question prompt",
-    "assertion": "(ONLY if assertion_reason) English assertion text",
-    "reason": "(ONLY if assertion_reason) English reason text",
-    "statements": "(ONLY if multi_statement) array of 2-4 English statement strings",
-    "list_1": "(ONLY if match_columns) array of 4 English items",
-    "list_2": "(ONLY if match_columns) array of 4 English items",
-    "events": "(ONLY if chronology) array of 4 English items to order",
-    "options": ["4 English option strings"],
-    "explanation": "Concise, accurate English explanation with key fact/formula"
+    "stem": "English question",
+    "assertion": "(only if assertion_reason)",
+    "reason": "(only if assertion_reason)",
+    "statements": ["(only if multi_statement)"],
+    "list_1": ["(only if match_columns, 4 items)"],
+    "list_2": ["(only if match_columns, 4 items)"],
+    "events": ["(only if chronology, 4 items)"],
+    "options": ["4 English options"],
+    "explanation": "Concise accurate English explanation"
   },
   "correct_index": 0
 }
+Rules: exactly 4 options in both hi and en, double-checked Maths/Reasoning answers, zero duplicate stems."""
 
-QUALITY RULES:
-1. Every Maths/Reasoning answer MUST be mathematically double-checked.
-2. Every question MUST have exactly 4 options in both 'hi' and 'en', with 'correct_index' in 0..3.
-3. No duplicate topics within the batch or from the excluded recent topics list.
-4. Keep Devanagari Hindi natural, exam-grade, and error-free.
-"""
+CA_SYSTEM_INSTRUCTION = """You are a Bihar SI Mains & BPSC Daily Current Affairs editor.
+Return ONLY a single valid JSON object with two keys: "notes" (array of 8 bilingual current affairs notes) and "questions" (array of 10 bilingual MCQs).
+Schema:
+{
+  "notes": [
+    {
+      "id": "ca_note_1",
+      "date": "DD Mon YYYY",
+      "category": "bihar|national|international",
+      "hi": {"title": "...", "oneliner": "1-2 line crisp exam fact", "points": ["point 1", "point 2"]},
+      "en": {"title": "...", "oneliner": "1-2 line crisp exam fact", "points": ["point 1", "point 2"]}
+    }
+  ],
+  "questions": [
+    {
+      "id": "ca_q_1",
+      "subject": "ca",
+      "pattern_type": "standard_mcq|multi_statement|match_columns|assertion_reason",
+      "source_type": "expected_2026",
+      "pyq_tag": "Daily CA",
+      "ncert_ref": "Current Affairs Digest",
+      "hi": {"stem": "...", "options": ["4 Hindi options"], "explanation": "..."},
+      "en": {"stem": "...", "options": ["4 English options"], "explanation": "..."},
+      "correct_index": 0
+    }
+  ]
+}
+Include 3 Bihar Special + 3 National + 2 International notes, and 10 MCQs directly testing those high-yield exam facts."""
 
 
-def load_history() -> Dict[str, Any]:
-    if HISTORY_FILE.exists():
-        return json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
-    return {"set_counter": 42, "recent_stems": []}
-
-
-def save_history(hist: Dict[str, Any]) -> None:
-    # Keep only last 1500 stems (~15 days) to stay compact
-    hist["recent_stems"] = hist.get("recent_stems", [])[-1500:]
-    HISTORY_FILE.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
+def load_json(path: Path, default: Any) -> Any:
+    if path.exists():
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            return default
+    return default
 
 
 def validate_question(q: Dict[str, Any]) -> bool:
@@ -123,102 +142,85 @@ def validate_question(q: Dict[str, Any]) -> bool:
         if q.get("pattern_type") not in {"assertion_reason", "multi_statement", "match_columns", "chronology", "standard_mcq"}:
             return False
         for lang in ("hi", "en"):
-            block = q.get(lang, {})
-            if not block.get("stem") or not block.get("explanation"):
+            b = q.get(lang, {})
+            if not b.get("stem") or not b.get("explanation"):
                 return False
-            opts = block.get("options", [])
-            if not isinstance(opts, list) or len(opts) != 4:
+            if not isinstance(b.get("options"), list) or len(b["options"]) != 4:
                 return False
-        ci = q.get("correct_index")
-        if not isinstance(ci, int) or ci not in (0, 1, 2, 3):
-            return False
-        return True
+        return isinstance(q.get("correct_index"), int) and q["correct_index"] in (0, 1, 2, 3)
     except Exception:
         return False
 
 
-def generate_batch(client: genai.Client, batch: Dict[str, Any], date_str: str, excluded_stems: List[str]) -> List[Dict[str, Any]]:
-    excl_sample = excluded_stems[-60:]
-    prompt = f"""Generate EXACTLY {batch['count']} unique, high-quality bilingual BPSSC Bihar SI Mains 2026 questions for Date: {date_str}.
-
-Subject Breakdown:
-{batch['breakdown']}
-
-Pattern Mix Requirement:
-{batch['patterns']}
-
-Do NOT repeat any of these recent question stems/topics:
-{json.dumps(excl_sample, ensure_ascii=False)}
-
-Return ONLY a valid JSON array of {batch['count']} question objects."""
-
+def call_gemini_json(client: genai.Client, prompt: str, system_inst: str, label: str) -> Any:
     for attempt in range(1, 6):
         try:
-            response = client.models.generate_content(
-                model="gemini-3.5-flash-lite",
+            resp = client.models.generate_content(
+                model=MODEL_NAME,
                 contents=prompt,
                 config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_INSTRUCTION,
+                    system_instruction=system_inst,
                     response_mime_type="application/json",
                     temperature=0.75,
                 ),
             )
-            data = json.loads(response.text)
-            valid = [q for q in data if validate_question(q)]
-            print(f"[{batch['name']}] Attempt {attempt}: received {len(data)}, valid {len(valid)}")
-            if len(valid) >= batch["count"] - 2:
-                return valid[: batch["count"]]
+            return json.loads(resp.text)
         except Exception as exc:
-            print(f"[{batch['name']}] Attempt {attempt} failed: {exc}", file=sys.stderr)
-            time.sleep(15 * attempt)
-    raise RuntimeError(f"Failed to generate valid questions for {batch['name']}")
+            wait_s = 12 * attempt
+            print(f"[{label}] Attempt {attempt} failed: {exc} | Retrying in {wait_s}s...", file=sys.stderr)
+            time.sleep(wait_s)
+    raise RuntimeError(f"Failed after 5 attempts: {label}")
 
 
-def balance_answer_options(questions: List[Dict[str, Any]], seed_str: str) -> List[Dict[str, Any]]:
-    """
-    Guarantees exact balanced distribution across A (0), B (1), C (2), D (3)
-    (e.g., 25 each for 100 questions) by swapping correct option into target slot.
-    """
+def generate_question_batch(client: genai.Client, label: str, count: int, prompt: str) -> List[Dict[str, Any]]:
+    for outer in range(1, 3):
+        data = call_gemini_json(client, prompt, QUESTION_SYSTEM_INSTRUCTION, f"{label} (try {outer})")
+        if isinstance(data, list):
+            valid = [q for q in data if validate_question(q)]
+            print(f"[{label}] Received {len(data)}, valid {len(valid)}")
+            if len(valid) >= max(1, count - 3):
+                return valid[:count]
+    raise RuntimeError(f"Insufficient valid questions for {label}")
+
+
+def balance_options(questions: List[Dict[str, Any]], seed_str: str, prefix: str) -> List[Dict[str, Any]]:
     rng = random.Random(seed_str)
-    n = len(questions)
-    slots = [i % 4 for i in range(n)]
+    slots = [i % 4 for i in range(len(questions))]
     rng.shuffle(slots)
-
-    balanced = []
+    out = []
     for idx, q in enumerate(questions):
         item = json.loads(json.dumps(q))
-        cur = item["correct_index"]
-        target = slots[idx]
-        if cur != target:
+        cur, tgt = item["correct_index"], slots[idx]
+        if cur != tgt:
             for lang in ("hi", "en"):
-                opts = item[lang]["options"]
-                opts[cur], opts[target] = opts[target], opts[cur]
-            item["correct_index"] = target
-        item["id"] = f"daily_{seed_str}_q{idx + 1:03d}"
-        balanced.append(item)
-    return balanced
+                o = item[lang]["options"]
+                o[cur], o[tgt] = o[tgt], o[cur]
+            item["correct_index"] = tgt
+        item["id"] = f"{prefix}_{seed_str}_q{idx + 1:03d}"
+        out.append(item)
+    return out
 
 
-def send_telegram_alert(set_no: int, date_label: str, total_qs: int, app_url: str) -> None:
+def send_telegram(set_no: int, date_label: str, daily_n: int, sec_n: int, ca_q_n: int, app_url: str) -> None:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token or not chat_id:
-        print("Telegram credentials not configured; skipping alert.")
+        print("Telegram credentials not set; skipping alert.")
         return
 
-    text = (
-        f"🚨 *Bihar SI Mains Pro — 4:55 PM Alert!*\n\n"
-        f"📘 *Daily Mains Set #{set_no}* ({date_label}) 5:00 PM par live hone ke liye ready hai!\n"
-        f"• Questions: *{total_qs} Bilingual (HI + EN)*\n"
-        f"• Pattern: *BPSSC 2026 Mains (A-R, Multi-Stmt, Match, Chronology, Maths & Reasoning)*\n"
-        f"• Negative Marking: *-0.20* | Balanced A/B/C/D\n\n"
+    msg = (
+        f"🚨 *Bihar SI Mains Pro — 4:55 PM Update!*\n\n"
+        f"📘 *Daily Mains Set #{set_no}* ({date_label}) live hone wala hai:\n"
+        f"• Full Mains Set: *{daily_n} Bilingual Qs* (Balanced A/B/C/D)\n"
+        f"• Fresh Section-wise NCERT + Bihar SI PYQs: *+{sec_n} Naye Qs*\n"
+        f"• Daily Current Affairs: *8 Notes + {ca_q_n} CA MCQs* (Archived!)\n"
     )
     if app_url:
-        text += f"👉 [Open Bihar SI Mains Pro]({app_url})"
+        msg += f"\n👉 [Open Bihar SI Mains Pro]({app_url})"
 
     resp = requests.post(
         f"https://api.telegram.org/bot{token}/sendMessage",
-        json={"chat_id": chat_id, "text": text, "parse_mode": "Markdown"},
+        json={"chat_id": chat_id, "text": msg, "parse_mode": "Markdown"},
         timeout=15,
     )
     print(f"Telegram alert status: {resp.status_code}")
@@ -227,70 +229,134 @@ def send_telegram_alert(set_no: int, date_label: str, total_qs: int, app_url: st
 def main() -> None:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
-        raise SystemExit("ERROR: GEMINI_API_KEY environment variable is required.")
+        raise SystemExit("ERROR: GEMINI_API_KEY missing.")
 
     SETS_DIR.mkdir(parents=True, exist_ok=True)
     now_ist = datetime.datetime.now(IST)
     date_str = now_ist.strftime("%Y-%m-%d")
     date_label = now_ist.strftime("%d %b %Y")
 
-    history = load_history()
-    set_no = int(history.get("set_counter", 42)) + 1
-    excluded_stems = list(history.get("recent_stems", []))
+    hist = load_json(HISTORY_FILE, {"set_counter": 42, "recent_stems": []})
+    set_no = int(hist.get("set_counter", 42)) + 1
+    excluded = list(hist.get("recent_stems", []))
 
     client = genai.Client(api_key=api_key)
-    all_questions: List[Dict[str, Any]] = []
 
-    for batch in BATCHES:
-        qs = generate_batch(client, batch, date_str, excluded_stems)
-        all_questions.extend(qs)
-        excluded_stems.extend([q["en"]["stem"][:90] for q in qs])
+    # ------------------------------------------------------------
+    # PART 1: Daily 5:00 PM Full 100-Question Mains Set
+    # ------------------------------------------------------------
+    daily_qs: List[Dict[str, Any]] = []
+    for batch in DAILY_BATCHES:
+        prompt = (
+            f"Generate EXACTLY {batch['count']} unique bilingual BPSSC Bihar SI Mains 2026 questions for {date_str}.\n"
+            f"Breakdown: {batch['breakdown']}\n"
+            f"Patterns: {batch['patterns']}\n"
+            f"Do NOT repeat these recent stems: {json.dumps(excluded[-60:], ensure_ascii=False)}\n"
+            f"Return ONLY a JSON array."
+        )
+        qs = generate_question_batch(client, batch["name"], batch["count"], prompt)
+        daily_qs.extend(qs)
+        excluded.extend([q["en"]["stem"][:90] for q in qs])
         time.sleep(2)
 
-    # Shuffle question order and balance A/B/C/D options (~25% each)
-    rng = random.Random(f"order_{date_str}")
-    rng.shuffle(all_questions)
-    final_questions = balance_answer_options(all_questions, date_str)
+    random.Random(f"daily_ord_{date_str}").shuffle(daily_qs)
+    final_daily_qs = balance_options(daily_qs, date_str, "daily")
 
-    payload = {
+    daily_payload = {
         "set_no": set_no,
         "date": date_str,
         "date_label": date_label,
         "generated_at_ist": now_ist.isoformat(),
-        "total_questions": len(final_questions),
-        "max_marks": len(final_questions) * 2,
+        "total_questions": len(final_daily_qs),
+        "max_marks": len(final_daily_qs) * 2,
         "negative_marks": 0.2,
-        "questions": final_questions,
+        "questions": final_daily_qs,
     }
+    (SETS_DIR / f"{date_str}.json").write_text(json.dumps(daily_payload, ensure_ascii=False), encoding="utf-8")
+    LATEST_FILE.write_text(json.dumps(daily_payload, ensure_ascii=False), encoding="utf-8")
 
-    daily_file = SETS_DIR / f"{date_str}.json"
-    daily_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    LATEST_FILE.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-
-    # Update archive index.json
-    index_list = []
-    if INDEX_FILE.exists():
-        index_list = json.loads(INDEX_FILE.read_text(encoding="utf-8"))
-    index_list = [x for x in index_list if x.get("date") != date_str]
-    index_list.insert(0, {
+    idx_list = load_json(INDEX_FILE, [])
+    idx_list = [x for x in idx_list if x.get("date") != date_str]
+    idx_list.insert(0, {
         "date": date_str,
         "date_label": date_label,
         "set_no": set_no,
-        "total_questions": len(final_questions),
+        "total_questions": len(final_daily_qs),
         "file": f"sets/{date_str}.json",
     })
-    INDEX_FILE.write_text(json.dumps(index_list[:90], ensure_ascii=False, indent=2), encoding="utf-8")
+    INDEX_FILE.write_text(json.dumps(idx_list[:90], ensure_ascii=False, indent=2), encoding="utf-8")
 
-    history["set_counter"] = set_no
-    history["recent_stems"] = excluded_stems
-    save_history(history)
+    # ------------------------------------------------------------
+    # PART 2: Separate Daily Section-wise NCERT + Bihar SI PYQ Bank
+    # ------------------------------------------------------------
+    sec_prompt = (
+        f"Generate EXACTLY 30 brand-new, high-yield bilingual section-wise quiz questions for {date_str} "
+        f"(COMPLETELY DIFFERENT from the Daily Mains Set above).\n"
+        f"Exact Subject Split: 5 history, 5 geography, 5 polity, 5 economy, 5 science, 5 bihar.\n"
+        f"Source Mix: For EACH subject, include 2 verified Bihar SI / BPSC PYQ-style questions (set source_type='pyq', pyq_tag='Bihar SI PYQ') "
+        f"and 3 fresh NCERT analytical expected questions (set source_type='expected_ncert', pyq_tag='NCERT Expected').\n"
+        f"Pattern Mix: include assertion_reason, multi_statement, match_columns, chronology, and standard_mcq.\n"
+        f"Avoid repeating these recent stems: {json.dumps(excluded[-120:], ensure_ascii=False)}\n"
+        f"Return ONLY a JSON array of 30 question objects."
+    )
+    sec_qs_raw = generate_question_batch(client, "Section-wise NCERT + Bihar SI PYQ (30 Qs)", 30, sec_prompt)
+    final_sec_qs = balance_options(sec_qs_raw, date_str + "_sec", "sec")
+    excluded.extend([q["en"]["stem"][:90] for q in final_sec_qs])
 
-    # Distribution verification log
-    counts = {k: sum(1 for q in final_questions if q["correct_index"] == k) for k in range(4)}
-    print(f"Saved {len(final_questions)} Qs to {daily_file.name} | Option distribution A/B/C/D: {counts}")
+    sec_latest_payload = {
+        "date": date_str,
+        "date_label": date_label,
+        "count": len(final_sec_qs),
+        "questions": final_sec_qs,
+    }
+    SECTION_LATEST_FILE.write_text(json.dumps(sec_latest_payload, ensure_ascii=False), encoding="utf-8")
 
-    app_url = os.environ.get("APP_URL", "").strip()
-    send_telegram_alert(set_no, date_label, len(final_questions), app_url)
+    existing_sec_bank = load_json(SECTION_BANK_FILE, {"updated_at": "", "questions": []})
+    old_sec_qs = existing_sec_bank.get("questions", [])
+    seen_stems = {q["en"]["stem"][:80].lower() for q in final_sec_qs}
+    merged_sec_qs = final_sec_qs + [q for q in old_sec_qs if q.get("en", {}).get("stem", "")[:80].lower() not in seen_stems]
+    SECTION_BANK_FILE.write_text(
+        json.dumps({"updated_at": date_label, "total": len(merged_sec_qs[:600]), "questions": merged_sec_qs[:600]}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    # ------------------------------------------------------------
+    # PART 3: Daily Current Affairs (8 Notes + 10 CA MCQs) + Archive
+    # ------------------------------------------------------------
+    ca_prompt = (
+        f"Create today's ({date_label}) Bihar SI Mains & BPSC Daily Current Affairs pack.\n"
+        f"1) 'notes': EXACTLY 8 concise bilingual notes (3 bihar, 3 national, 2 international) with title, crisp oneliner, and 2 bullet points.\n"
+        f"2) 'questions': EXACTLY 10 bilingual MCQs (subject='ca') directly based on current Bihar, National & International affairs.\n"
+        f"Return ONLY the JSON object with keys 'notes' and 'questions'."
+    )
+    ca_raw = call_gemini_json(client, ca_prompt, CA_SYSTEM_INSTRUCTION, "Daily Current Affairs (Notes + 10 MCQs)")
+    ca_notes = ca_raw.get("notes", []) if isinstance(ca_raw, dict) else []
+    ca_qs_valid = [q for q in (ca_raw.get("questions", []) if isinstance(ca_raw, dict) else []) if validate_question(q)]
+    for n_idx, note in enumerate(ca_notes):
+        note["id"] = f"ca_{date_str}_n{n_idx + 1}"
+        note["date"] = date_label
+    final_ca_qs = balance_options(ca_qs_valid[:10], date_str + "_ca", "ca")
+
+    ca_day_entry = {
+        "date": date_str,
+        "date_label": date_label,
+        "notes": ca_notes,
+        "questions": final_ca_qs,
+    }
+    CA_LATEST_FILE.write_text(json.dumps(ca_day_entry, ensure_ascii=False), encoding="utf-8")
+
+    ca_archive = load_json(CA_ARCHIVE_FILE, [])
+    ca_archive = [d for d in ca_archive if d.get("date") != date_str]
+    ca_archive.insert(0, ca_day_entry)
+    CA_ARCHIVE_FILE.write_text(json.dumps(ca_archive[:60], ensure_ascii=False), encoding="utf-8")
+
+    # Save deduplication history
+    hist["set_counter"] = set_no
+    hist["recent_stems"] = excluded[-1800:]
+    HISTORY_FILE.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(f"DONE | Daily: {len(final_daily_qs)} Qs | Section Bank: +{len(final_sec_qs)} Qs | CA: {len(ca_notes)} notes + {len(final_ca_qs)} MCQs")
+    send_telegram(set_no, date_label, len(final_daily_qs), len(final_sec_qs), len(final_ca_qs), os.environ.get("APP_URL", "").strip())
 
 
 if __name__ == "__main__":
