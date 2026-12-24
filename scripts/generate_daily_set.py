@@ -103,7 +103,8 @@ Return ONLY a valid JSON array of bilingual (Hindi + English) question objects w
   },
   "correct_index": 0
 }
-Rules: exactly 4 options in both hi and en, double-checked Maths/Reasoning answers, zero duplicate stems."""
+Rules: exactly 4 options in both hi and en, double-checked Maths/Reasoning answers, zero duplicate stems.
+- Follow the EXACT BPSSC Post 1799 (27.05.2026 Mains) official exam style: NCERT Class 9-12 analytical questions, SHUFFLED Assertion-Reason option templates (do NOT always put "Both true & correct explanation" at index 0 — vary A/B/C/D order just like official BPSSC papers!), Maths Assertion-Reason & S1/S2 statements, Case-based NCERT hint questions, Chronology/Area descending order, Match the Columns, and Computer/IT basics."""
 
 CA_SYSTEM_INSTRUCTION = """You are a Bihar SI Mains & BPSC Daily Current Affairs editor.
 Return ONLY a single valid JSON object with two keys: "notes" (array of 8 bilingual current affairs notes) and "questions" (array of 10 bilingual MCQs).
@@ -421,9 +422,32 @@ def main() -> None:
     ca_raw = call_gemini_json(client, ca_prompt, CA_SYSTEM_INSTRUCTION, "Daily Current Affairs (Notes + 10 MCQs)")
     ca_notes = ca_raw.get("notes", []) if isinstance(ca_raw, dict) else []
     ca_qs_valid = [q for q in (ca_raw.get("questions", []) if isinstance(ca_raw, dict) else []) if validate_question(q)]
+    normalized_notes = []
     for n_idx, note in enumerate(ca_notes):
-        note["id"] = f"ca_{date_str}_n{n_idx + 1}"
-        note["date"] = date_label
+        if not isinstance(note, dict):
+            continue
+        def _clean_lang(block, fallback):
+            b = block if isinstance(block, dict) else {}
+            fb = fallback if isinstance(fallback, dict) else {}
+            title = str(b.get("title") or b.get("headline") or note.get("title") or fb.get("title") or "").strip()
+            oneliner = str(b.get("oneliner") or b.get("one_liner") or b.get("summary") or note.get("oneliner") or fb.get("oneliner") or "").strip()
+            pts = b.get("points") or b.get("bullets") or b.get("key_points") or note.get("points") or fb.get("points") or []
+            if isinstance(pts, str):
+                pts = [s.strip() for s in pts.split("\n") if s.strip()]
+            pts = [str(p).strip() for p in pts if str(p).strip()]
+            return {"title": title, "oneliner": oneliner, "points": pts}
+        hi_b = _clean_lang(note.get("hi"), note.get("en"))
+        en_b = _clean_lang(note.get("en"), note.get("hi"))
+        if not (hi_b["title"] or hi_b["oneliner"]):
+            continue
+        normalized_notes.append({
+            "id": f"ca_{date_str}_n{n_idx + 1}",
+            "date": date_label,
+            "category": str(note.get("category", "national")).lower().strip(),
+            "hi": hi_b,
+            "en": en_b,
+        })
+    ca_notes = normalized_notes
     final_ca_qs = balance_options(ca_qs_valid[:10], date_str + "_ca", "ca")
 
     ca_day_entry = {
