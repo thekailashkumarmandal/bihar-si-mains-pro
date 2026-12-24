@@ -33,8 +33,9 @@ CA_ARCHIVE_FILE = SETS_DIR / "ca_archive.json"
 ARCHIVE_MANIFEST_FILE = SETS_DIR / "archive_manifest.json"
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
-MODEL_NAME = "gemini-3.5-flash-lite"
-MODEL_CANDIDATES = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash-lite"]
+MODEL_NAME = "gemini-helium"
+THINKING_LEVEL = "high"
+MODEL_CANDIDATES = ["gemini-helium", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
 
 # 1) Daily 5 PM Mains Set Batches (4 x 25 = 100 Qs)
 DAILY_BATCHES = [
@@ -197,17 +198,29 @@ def safe_parse_json(raw_text: str) -> Any:
 def call_gemini_json(client: genai.Client, prompt: str, system_inst: str, label: str) -> Any:
     unavailable_models = set()
     for attempt in range(1, 9):
-        active_models = [m for m in MODEL_CANDIDATES if m not in unavailable_models] or [MODEL_NAME]
-        model_to_use = active_models[(attempt - 1) % len(active_models)]
+        # Strictly prioritize gemini-helium (thinking_level=high) for attempts 1-6;
+        # only use fallback models on attempts 7-8 or if gemini-helium is 404.
+        if MODEL_NAME not in unavailable_models and attempt <= 6:
+            model_to_use = MODEL_NAME
+        else:
+            fallbacks = [m for m in MODEL_CANDIDATES if m != MODEL_NAME and m not in unavailable_models]
+            model_to_use = fallbacks[(attempt - 1) % len(fallbacks)] if fallbacks else MODEL_NAME
         try:
+            cfg_kwargs = {
+                "system_instruction": system_inst,
+                "response_mime_type": "application/json",
+                "temperature": 0.72,
+                "max_output_tokens": 65536,
+            }
+            if hasattr(types, "ThinkingConfig"):
+                try:
+                    cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level=THINKING_LEVEL)
+                except Exception:
+                    pass
             resp = client.models.generate_content(
                 model=model_to_use,
                 contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_inst,
-                    response_mime_type="application/json",
-                    temperature=0.72,
-                ),
+                config=types.GenerateContentConfig(**cfg_kwargs),
             )
             return safe_parse_json(resp.text)
         except Exception as exc:
