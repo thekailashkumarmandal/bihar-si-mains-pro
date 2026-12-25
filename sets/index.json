@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-12-25",
+    "date_label": "25 Dec 2026",
+    "set_no": 49,
+    "total_questions": 100,
+    "file": "sets/2026-12-25/mains_set_100q.json"
+  },
+  {
     "date": "2026-12-24",
     "date_label": "24 Dec 2026",
     "set_no": 48,
