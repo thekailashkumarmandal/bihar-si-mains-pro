@@ -410,6 +410,9 @@
       transform: scale(1.12);
     }
   </style>
+  <link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#1e3a8a">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-12">
   <!-- Full-Page Live Animated Mountain Landscape (5 Time-of-Day Scenes) -->
@@ -6203,5 +6206,12 @@ document.addEventListener('DOMContentLoaded', () => {
   syncHostedDailySet();
 });
 </script>
+    <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js');
+      });
+    }
+  </script>
 </body>
 </html>
