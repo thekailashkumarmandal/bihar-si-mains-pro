@@ -40,34 +40,34 @@ MODEL_CANDIDATES = ["gemini-helium", "gemini-3.5-flash-lite", "gemini-3.8-flash"
 # 1) Daily 5 PM Mains Set Batches (4 x 25 = 100 Qs)
 DAILY_BATCHES = [
     {
-        "name": "Daily Batch 1 — Science (20 Qs)",
+        "name": "Daily Batch 1 — Science, Computer & CA (20 Qs)",
         "count": 20,
-        "breakdown": "20 science (NCERT Class 9-10 Physics, Chemistry, Biology)",
-        "patterns": "5 assertion_reason, 5 multi_statement, 4 match_columns, 6 standard_mcq",
+        "breakdown": "15 science (NCERT Class 9-10 Physics, Chemistry, Biology + 2 Computer/IT basics) + 5 ca (2026 Current Affairs, Awards, Defence & Static GK)",
+        "patterns": "2 assertion_reason, 2 multi_statement, 4 match_columns, 12 standard_mcq",
     },
     {
-        "name": "Daily Batch 2 — History & Bihar Special (20 Qs)",
+        "name": "Daily Batch 2 — History, Bihar & Economy (20 Qs)",
         "count": 20,
-        "breakdown": "12 history (Ancient, Medieval, Modern NCERT) + 8 bihar (Bihar History, Geography, Polity, Culture)",
-        "patterns": "4 assertion_reason, 5 multi_statement, 4 match_columns, 4 chronology, 3 standard_mcq",
+        "breakdown": "14 history (Ancient, Medieval, Modern NCERT Class 6-12) + 4 bihar (Bihar History, Literature & GK) + 2 economy (Indian & Bihar Economy)",
+        "patterns": "4 multi_statement, 2 match_columns, 3 chronology, 11 standard_mcq",
     },
     {
-        "name": "Daily Batch 3 — Geography & Environment (20 Qs)",
+        "name": "Daily Batch 3 — Geography, Environment & Polity-I (20 Qs)",
         "count": 20,
-        "breakdown": "20 geography (Indian & World Geography, Rivers, Soil, Climate, Environment & Ecology NCERT)",
-        "patterns": "5 assertion_reason, 5 multi_statement, 5 match_columns, 5 standard_mcq",
+        "breakdown": "14 geography (Indian & World Geography, Rivers, Soil, Climate, Environment & Ecology NCERT) + 6 polity (Constitution Articles, Federalism, Judiciary)",
+        "patterns": "2 assertion_reason, 5 multi_statement, 4 match_columns, 2 chronology, 7 standard_mcq",
     },
     {
-        "name": "Daily Batch 4 — Polity & Economy (20 Qs)",
+        "name": "Daily Batch 4 — Polity-II & Maths (20 Qs)",
         "count": 20,
-        "breakdown": "12 polity (Indian Constitution, Parliament, Judiciary, Federalism) + 8 economy (NCERT, RBI, Budget, Schemes)",
-        "patterns": "4 assertion_reason, 5 multi_statement, 5 match_columns, 3 chronology, 3 standard_mcq",
+        "breakdown": "10 polity (Parliament, Money Bill, Governor, Fundamental Rights, Political Theory) + 10 maths (Profit/Loss, CI, Mensuration, Probability, Algebra, AP, Trigonometry — include 1 Maths A-R and 1 S1/S2)",
+        "patterns": "2 assertion_reason, 4 multi_statement, 2 match_columns, 12 standard_mcq",
     },
     {
-        "name": "Daily Batch 5 — Maths, Reasoning & Current Affairs (20 Qs)",
+        "name": "Daily Batch 5 — Reasoning, Maths & CA (20 Qs)",
         "count": 20,
-        "breakdown": "8 maths (Quantitative Aptitude) + 8 reasoning (Logical/Analytical) + 4 ca (Recent 2026 Current Affairs)",
-        "patterns": "16 standard_mcq, 4 multi_statement",
+        "breakdown": "15 reasoning (Coding-Decoding, Dice, Clocks, Analogy, Blood Relations, Inequalities, Ages, Statement-Conclusion) + 2 maths (Quantitative Aptitude) + 3 ca (Current Affairs, Books/Authors, Days, International Orgs)",
+        "patterns": "2 multi_statement, 18 standard_mcq",
     },
 ]
 
