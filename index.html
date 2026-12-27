@@ -311,9 +311,9 @@
     }
     #studyBuddyWrap {
       position: fixed;
-      right: 12px;
-      bottom: 12px;
-      z-index: 49;
+      right: 34px;
+      bottom: 24px;
+      z-index: 50;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -358,14 +358,19 @@
     }
     #studyBuddyBtn {
       pointer-events: auto;
-      width: 132px;
-      height: 132px;
-      cursor: pointer;
+      width: 142px;
+      height: 142px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
       background: transparent !important;
       border: none !important;
       box-shadow: none !important;
       padding: 0;
     }
+    #studyBuddyBtn:active { cursor: grabbing; }
     #buddySwitcher {
       pointer-events: auto;
       display: flex;
@@ -422,7 +427,7 @@
           </div>
           <div class="min-w-0">
             <h1 class="text-xs sm:text-sm font-bold leading-tight truncate">Bihar SI Mains Pro</h1>
-            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.1</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.7</p>
           </div>
         </div>
 
@@ -2029,11 +2034,18 @@ let glRenderer = null, glScene = null, glCamera = null;
 let glRig = null; // { root, bodyGroup, headGroup, leftEar, rightEar, leftArm, rightArm, tailGroup, eyelids, shadow, moodLights }
 
 const buddyPhys = {
-  mode: 'home', // 'home' | 'hidden' | 'react_home' | 'quiz_pop' | 'quiz_hold' | 'quiz_fly'
+  mode: 'home', // 'home' | 'hidden' | 'react_home' | 'love_home' | 'morph_swap' | 'quiz_pop' | 'quiz_hold' | 'quiz_fly'
   mood: 'idle',
   charId: activeSidekickId,
   phaseStart: 0,
   blinkNext: 2200,
+  // 360° Touch Orbit Rotation state
+  dragging: false,
+  dragRotY: 0,
+  dragRotX: 0,
+  dragVelY: 0,
+  dragVelX: 0,
+  lastDragTime: 0,
   p0: { x: 0, y: 0 },
   p1: { x: 0, y: 0 },
   p2: { x: 0, y: 0 },
@@ -2047,7 +2059,11 @@ function getSidekickMeta(id) {
 }
 
 function getBuddyHomePos() {
-  return { x: Math.max(20, window.innerWidth - 78), y: Math.max(90, window.innerHeight - 98) };
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const padX = w < 640 ? 105 : 126;
+  const padY = h < 640 ? 100 : 118;
+  return { x: Math.max(85, w - padX), y: Math.max(110, h - padY) };
 }
 
 function screenToWorld(sx, sy, zPlane = 0) {
@@ -2452,21 +2468,32 @@ function swap3DCharacter(charId) {
 
 function spawnBuddyParticles(cx, cy, style = 'leaf', count = 14, isTrail = false) {
   const meta = SIDEKICK_ROSTER.find(s => s.style === style) || SIDEKICK_ROSTER[0];
-  const cols = style === 'sad' ? ['#93c5fd', '#bae6fd', '#c7d2fe', '#e2e8f0'] : meta.colors;
+  const cols = style === 'sad'
+    ? ['#93c5fd', '#bae6fd', '#c7d2fe', '#e2e8f0']
+    : style === 'heart'
+      ? ['#ff1744', '#e11d48', '#ff2e63', '#ff4d88', '#f43f5e']
+      : meta.colors;
   for (let i = 0; i < count; i++) {
-    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.65;
-    const spd = isTrail ? (0.45 + Math.random() * 1.15) : (1.9 + Math.random() * 4.0);
+    const isHeart = style === 'heart';
+    const fanSpread = count > 1 ? ((i / (count - 1)) - 0.5) * 1.75 : 0;
+    const ang = isHeart
+      ? (-Math.PI / 2 + fanSpread + (Math.random() - 0.5) * 0.25)
+      : ((Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.65);
+    const spd = isHeart
+      ? (0.95 + Math.random() * 0.55)
+      : (isTrail ? (0.45 + Math.random() * 1.15) : (1.9 + Math.random() * 4.0));
     buddyParticles.push({
-      x: cx + (Math.random() - 0.5) * 20,
-      y: cy + (Math.random() - 0.5) * 20,
+      x: cx + (isHeart ? Math.cos(ang) * 28 : (Math.random() - 0.5) * 20),
+      y: cy + (isHeart ? (-16 + Math.sin(ang) * 14) : (Math.random() - 0.5) * 20),
       vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd - (style === 'bubble' ? 1.8 : isTrail ? 0.35 : 1.5),
-      r: isTrail ? (2.6 + Math.random() * 3.2) : (3.8 + Math.random() * 4.4),
+      vy: isHeart ? (-0.95 - Math.random() * 0.55) : (Math.sin(ang) * spd - (style === 'bubble' ? 1.8 : isTrail ? 0.35 : 1.5)),
+      r: isHeart ? (7.4 + Math.random() * 4.6) : (isTrail ? (2.6 + Math.random() * 3.2) : (3.8 + Math.random() * 4.4)),
       life: 1,
-      decay: isTrail ? (0.024 + Math.random() * 0.016) : (0.016 + Math.random() * 0.014),
+      decay: isHeart ? (0.0058 + Math.random() * 0.0032) : (isTrail ? (0.024 + Math.random() * 0.016) : (0.016 + Math.random() * 0.014)),
       color: cols[i % cols.length],
       style,
-      rot: Math.random() * Math.PI * 2
+      rot: isHeart ? ((Math.random() - 0.5) * 0.35) : (Math.random() * Math.PI * 2),
+      swayPhase: Math.random() * Math.PI * 2
     });
   }
 }
@@ -2480,8 +2507,22 @@ function drawElementalParticle(ctx, pt) {
     ctx.strokeStyle = pt.color; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-pt.r, -pt.r * 0.8); ctx.lineTo(0, -pt.r * 0.1); ctx.lineTo(-pt.r * 0.35, pt.r * 0.2); ctx.lineTo(pt.r, pt.r); ctx.stroke();
   } else if (pt.style === 'heart') {
-    const s = pt.r * 0.72; ctx.fillStyle = pt.color;
-    ctx.beginPath(); ctx.moveTo(0, s * 0.6); ctx.bezierCurveTo(-s * 1.4, -s * 0.4, -s * 0.7, -s * 1.6, 0, -s * 0.5); ctx.bezierCurveTo(s * 0.7, -s * 1.6, s * 1.4, -s * 0.4, 0, s * 0.6); ctx.fill();
+    const s = pt.r * 0.88;
+    ctx.shadowColor = pt.color;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.moveTo(0, s * 0.68);
+    ctx.bezierCurveTo(-s * 1.45, -s * 0.35, -s * 0.78, -s * 1.62, 0, -s * 0.46);
+    ctx.bezierCurveTo(s * 0.78, -s * 1.62, s * 1.45, -s * 0.35, 0, s * 0.68);
+    ctx.closePath();
+    ctx.fill();
+    // Glossy 3D highlight on upper-left lobe
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.42, -s * 0.55, s * 0.22, s * 0.13, -0.5, 0, Math.PI * 2);
+    ctx.fill();
   } else if (pt.style === 'bubble') {
     ctx.strokeStyle = pt.color; ctx.lineWidth = 1.6; ctx.fillStyle = 'rgba(186,230,253,0.32)';
     ctx.beginPath(); ctx.arc(0, 0, pt.r * 1.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -2538,9 +2579,18 @@ function startBuddyLoop() {
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       for (let i = buddyParticles.length - 1; i >= 0; i--) {
         const pt = buddyParticles[i];
-        pt.x += pt.vx; pt.y += pt.vy;
-        pt.vy += pt.style === 'bubble' ? -0.025 : 0.032;
-        pt.rot += 0.05; pt.life -= pt.decay;
+        if (pt.style === 'heart') {
+          pt.swayPhase = (pt.swayPhase || 0) + 0.045;
+          pt.x += pt.vx + Math.sin(pt.swayPhase) * 0.32;
+          pt.y += pt.vy;
+          pt.vy *= 0.992;
+          pt.rot = Math.sin(pt.swayPhase) * 0.18;
+        } else {
+          pt.x += pt.vx; pt.y += pt.vy;
+          pt.vy += pt.style === 'bubble' ? -0.025 : 0.032;
+          pt.rot += 0.05;
+        }
+        pt.life -= pt.decay;
         if (pt.life <= 0) { buddyParticles.splice(i, 1); continue; }
         drawElementalParticle(ctx, pt);
       }
@@ -2551,7 +2601,7 @@ function startBuddyLoop() {
       const dt = (now - buddyPhys.phaseStart) / 1000;
       const t = now * 0.0025;
       const meta = getSidekickMeta(buddyPhys.charId);
-      const baseScale = window.innerWidth < 640 ? 0.78 : 0.96;
+      const baseScale = window.innerWidth < 640 ? 0.68 : 0.84;
 
       // Continuous natural 3D blinking
       const blinkProg = now > buddyPhys.blinkNext ? (now - buddyPhys.blinkNext) / 170 : -1;
@@ -2588,11 +2638,68 @@ function startBuddyLoop() {
           glRig.root.scale.setScalar(baseScale);
           glRig.bodyGroup.position.set(0, breathe, 0);
           glRig.bodyGroup.scale.set(1 + breathe * 0.6, 1 - breathe * 0.6, 1);
-          const targetY = (buddyPointerNorm.x - 0.65) * 0.42;
-          const targetX = (buddyPointerNorm.y - 0.55) * 0.25;
-          glRig.headGroup.rotation.y += (Math.max(-0.55, Math.min(0.45, targetY)) - glRig.headGroup.rotation.y) * 0.09;
-          glRig.headGroup.rotation.x += (Math.max(-0.28, Math.min(0.32, targetX)) - glRig.headGroup.rotation.x) * 0.09;
+
+          // 360° Touch/Drag Inertia & Graceful Return to Front
+          if (!buddyPhys.dragging) {
+            buddyPhys.dragRotY += buddyPhys.dragVelY;
+            buddyPhys.dragRotX += buddyPhys.dragVelX;
+            buddyPhys.dragVelY *= 0.91;
+            buddyPhys.dragVelX *= 0.91;
+            if (now - buddyPhys.lastDragTime > 1700) {
+              // Smoothly spring back to face the user
+              const normY = ((buddyPhys.dragRotY + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+              buddyPhys.dragRotY = normY * 0.92;
+              buddyPhys.dragRotX *= 0.90;
+            }
+          }
+          buddyPhys.dragRotX = Math.max(-0.55, Math.min(0.55, buddyPhys.dragRotX));
+          glRig.bodyGroup.rotation.y = buddyPhys.dragRotY;
+          glRig.bodyGroup.rotation.x = buddyPhys.dragRotX;
+
+          if (Math.abs(buddyPhys.dragRotY) < 0.25 && !buddyPhys.dragging) {
+            const targetY = (buddyPointerNorm.x - 0.65) * 0.42;
+            const targetX = (buddyPointerNorm.y - 0.55) * 0.25;
+            glRig.headGroup.rotation.y += (Math.max(-0.55, Math.min(0.45, targetY)) - glRig.headGroup.rotation.y) * 0.09;
+            glRig.headGroup.rotation.x += (Math.max(-0.28, Math.min(0.32, targetX)) - glRig.headGroup.rotation.x) * 0.09;
+          } else {
+            glRig.headGroup.rotation.y *= 0.88;
+            glRig.headGroup.rotation.x *= 0.88;
+          }
           glRig.shadow.scale.setScalar(1);
+        } else if (buddyPhys.mode === 'love_home') {
+          // 3-Beat Synchronized Heart-Bounce Bliss Reaction!
+          const dur = 2.1;
+          const u = Math.min(1, dt / dur);
+          const beatPos = u * 3; // 3 rhythmic love beats
+          const beatIdx = Math.floor(beatPos);
+          const beatFrac = beatPos - beatIdx;
+          const bounce = Math.sin(beatFrac * Math.PI) * 0.36;
+          const sway = Math.sin(u * Math.PI * 3) * 0.16;
+
+          const wp = screenToWorld(home.x, home.y, 0);
+          glRig.root.position.set(wp.x, wp.y, 0);
+          glRig.root.scale.setScalar(baseScale);
+          glRig.bodyGroup.position.set(0, bounce, 0);
+          glRig.bodyGroup.scale.set(1 - bounce * 0.18, 1 + bounce * 0.22, 1);
+          glRig.bodyGroup.rotation.z = sway;
+          glRig.headGroup.rotation.set(-0.16 - bounce * 0.25, Math.sin(u * Math.PI * 3) * 0.24, sway * 0.7);
+          // Happy squinting eyelids
+          glRig.eyelids.forEach(l => { l.rotation.x = -0.16; });
+          glRig.leftArm.rotation.z = -1.35 - bounce * 1.4;
+          glRig.rightArm.rotation.z = 1.35 + bounce * 1.4;
+          glRig.tailGroup.rotation.y = Math.sin(u * Math.PI * 12) * 0.65;
+          glRig.shadow.scale.setScalar(Math.max(0.62, 1 - bounce * 0.45));
+
+          // Release a fresh synchronized wave of glowing hearts right at the peak of each bounce!
+          if (beatFrac >= 0.38 && buddyPhys.loveBeatEmitted < beatIdx + 1 && beatIdx < 3) {
+            buddyPhys.loveBeatEmitted = beatIdx + 1;
+            spawnBuddyParticles(home.x, home.y - 68 - bounce * 48, 'heart', 5 + beatIdx, false);
+          }
+
+          if (u >= 1) {
+            buddyPhys.mode = 'home';
+            buddyPhys.mood = 'idle';
+          }
         } else if (buddyPhys.mode === 'morph_swap') {
           // Double-Tap 3D Spin-Swirl Character Transformation!
           const dur = 0.88;
@@ -2636,18 +2743,60 @@ function startBuddyLoop() {
             buddyPhys.mood = 'idle';
           }
         } else if (buddyPhys.mode === 'react_home') {
-          const dur = 1.25;
+          const dur = 1.5;
           const u = Math.min(1, dt / dur);
           const wp = screenToWorld(home.x, home.y, 0);
-          const jump = Math.abs(Math.sin(u * Math.PI * 2)) * 0.65 * (1 - u * 0.3);
           glRig.root.position.set(wp.x, wp.y, 0);
           glRig.root.scale.setScalar(baseScale);
-          glRig.bodyGroup.position.set(0, jump, 0);
-          glRig.bodyGroup.rotation.y = u < 0.72 ? easeInOutCubic(u / 0.72) * Math.PI * 2 : 0;
-          glRig.leftArm.rotation.z = -1.6;
-          glRig.rightArm.rotation.z = 1.6;
-          glRig.headGroup.rotation.set(-0.15, 0, Math.sin(u * Math.PI * 4) * 0.14);
-          glRig.shadow.scale.setScalar(Math.max(0.55, 1 - jump * 0.45));
+          const wave = Math.sin(u * Math.PI * 8) * 0.42;
+
+          if (buddyPhys.charId === 'spark') {
+            // Spark: Cute electric wiggle + right-paw wave + rapid ear bounce!
+            const hop = Math.abs(Math.sin(u * Math.PI * 3)) * 0.45;
+            glRig.bodyGroup.position.set(Math.sin(u * Math.PI * 8) * 0.12, hop, 0);
+            glRig.rightArm.rotation.z = 2.0 + wave;
+            glRig.leftArm.rotation.z = -0.4;
+            glRig.leftEar.rotation.x = Math.sin(u * Math.PI * 8) * 0.32;
+            glRig.rightEar.rotation.x = -Math.sin(u * Math.PI * 8) * 0.32;
+            glRig.headGroup.rotation.set(-0.12, Math.sin(u * Math.PI * 4) * 0.18, 0.1);
+            glRig.shadow.scale.setScalar(Math.max(0.6, 1 - hop * 0.4));
+          } else if (buddyPhys.charId === 'fluffy') {
+            // Fluffy: Adorable happy 360° twirl + heart wave + excited tail wag!
+            const hop = Math.sin(u * Math.PI) * 0.55;
+            glRig.bodyGroup.position.set(0, hop, 0);
+            glRig.bodyGroup.rotation.y = u < 0.6 ? easeInOutCubic(u / 0.6) * Math.PI * 2 : 0;
+            glRig.rightArm.rotation.z = 1.9 + wave;
+            glRig.leftArm.rotation.z = -1.1;
+            glRig.tailGroup.rotation.y = Math.sin(u * Math.PI * 12) * 0.7;
+            glRig.headGroup.rotation.set(-0.14, 0, 0.16 * Math.sin(u * Math.PI * 3));
+            glRig.shadow.scale.setScalar(Math.max(0.6, 1 - hop * 0.4));
+          } else if (buddyPhys.charId === 'blaze') {
+            // Blaze: High-energy vertical bunny spring-jump + double-paw cheer + tall ear flop!
+            const hop = Math.abs(Math.sin(u * Math.PI * 2)) * 0.92;
+            glRig.bodyGroup.position.set(0, hop, 0);
+            glRig.leftArm.rotation.z = -2.0 - wave * 0.6;
+            glRig.rightArm.rotation.z = 2.0 + wave * 0.6;
+            glRig.leftEar.rotation.x = -Math.sin(u * Math.PI * 4) * 0.35;
+            glRig.rightEar.rotation.x = -Math.sin(u * Math.PI * 4) * 0.35;
+            glRig.shadow.scale.setScalar(Math.max(0.45, 1 - hop * 0.48));
+          } else if (buddyPhys.charId === 'aqua') {
+            // Aqua: Cute shy-happy wave + fluid side-to-side ripple bob!
+            const bob = Math.abs(Math.sin(u * Math.PI * 2.5)) * 0.38;
+            glRig.bodyGroup.position.set(Math.sin(u * Math.PI * 3) * 0.18, bob, 0);
+            glRig.rightArm.rotation.z = 1.85 + wave;
+            glRig.leftArm.rotation.z = -0.35;
+            glRig.headGroup.rotation.set(-0.08, Math.sin(u * Math.PI * 3) * 0.28, -0.12);
+            glRig.shadow.scale.setScalar(Math.max(0.65, 1 - bob * 0.35));
+          } else {
+            // Sprout: Joyful double-arm wave + rhythmic forest drum-hop!
+            const hop = Math.abs(Math.sin(u * Math.PI * 2.5)) * 0.56;
+            glRig.bodyGroup.position.set(0, hop, 0);
+            glRig.leftArm.rotation.z = -1.9 - wave * 0.7;
+            glRig.rightArm.rotation.z = 1.9 + wave * 0.7;
+            glRig.headGroup.rotation.set(-0.15, Math.sin(u * Math.PI * 4) * 0.15, Math.sin(u * Math.PI * 5) * 0.12);
+            glRig.shadow.scale.setScalar(Math.max(0.58, 1 - hop * 0.42));
+          }
+
           if (u >= 1) {
             buddyPhys.mode = 'home';
             buddyPhys.mood = 'idle';
@@ -2829,26 +2978,120 @@ function triggerBuddyReaction(mood = 'idle', customMsg = '') {
 }
 
 let buddyTapTimer = null;
+let buddyPressTimer = null;
+
+function triggerLovePetReaction() {
+  const speech = document.getElementById('buddySpeech');
+  const meta = getSidekickMeta(activeSidekickId);
+  const home = getBuddyHomePos();
+  buddyPhys.mode = 'love_home';
+  buddyPhys.loveBeatEmitted = 0;
+  buddyPhys.phaseStart = performance.now();
+  spawnBuddyParticles(home.x, home.y - 64, 'heart', 5, false);
+  playSoftSound('climb');
+  if (speech) {
+    const loveLines = [
+      `${meta.name}: Aww! Mast lag raha hai ❤️`,
+      `${meta.name}: Thank you dost! ❤️✨`,
+      `${meta.name}: Best partner ever! ❤️`
+    ];
+    speech.textContent = loveLines[Math.floor(Math.random() * loveLines.length)];
+    speech.classList.add('show');
+    if (buddySpeechTimer) clearTimeout(buddySpeechTimer);
+    buddySpeechTimer = setTimeout(() => speech.classList.remove('show'), 2300);
+  }
+}
+
 function initStudyBuddy() {
   const host = document.getElementById('buddySvgHost');
   if (host) host.innerHTML = '';
   const btn = document.getElementById('studyBuddyBtn');
   if (btn && !btn.dataset.bound) {
     btn.dataset.bound = '1';
-    btn.addEventListener('click', () => {
+    let downX = 0, downY = 0, lastX = 0, lastY = 0, maxOffset = 0, longPressed = false;
+
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    btn.addEventListener('pointerdown', (e) => {
+      if (buddyPhys.mode !== 'home' && buddyPhys.mode !== 'react_home' && buddyPhys.mode !== 'love_home') return;
+      e.preventDefault();
+      try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+      downX = lastX = e.clientX;
+      downY = lastY = e.clientY;
+      maxOffset = 0;
+      longPressed = false;
+      buddyPhys.dragging = true;
+      buddyPhys.dragVelY = 0;
+      buddyPhys.dragVelX = 0;
+
+      // Hold ~350ms without dragging (>18px) -> Heart Petting Reaction ❤️!
+      if (buddyPressTimer) clearTimeout(buddyPressTimer);
+      buddyPressTimer = setTimeout(() => {
+        if (buddyPhys.dragging && maxOffset < 18) {
+          longPressed = true;
+          buddyPhys.dragging = false;
+          triggerLovePetReaction();
+        }
+      }, 350);
+    });
+
+    btn.addEventListener('pointermove', (e) => {
+      if (!buddyPhys.dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      const offset = Math.hypot(e.clientX - downX, e.clientY - downY);
+      if (offset > maxOffset) maxOffset = offset;
+      if (maxOffset >= 18) {
+        if (buddyPressTimer) { clearTimeout(buddyPressTimer); buddyPressTimer = null; }
+        buddyPhys.mode = 'home';
+        buddyPhys.dragRotY += dx * 0.022;
+        buddyPhys.dragRotX += dy * 0.012;
+        buddyPhys.dragVelY = dx * 0.015;
+        buddyPhys.dragVelX = dy * 0.008;
+        buddyPhys.lastDragTime = performance.now();
+      }
+    });
+
+    const endDrag = (e) => {
+      if (buddyPressTimer) { clearTimeout(buddyPressTimer); buddyPressTimer = null; }
+      const wasDragging = buddyPhys.dragging;
+      buddyPhys.dragging = false;
+      if (longPressed || !wasDragging) return;
+      if (maxOffset >= 18) {
+        // Finished 360° drag spin -> coast smoothly!
+        buddyPhys.lastDragTime = performance.now();
+        return;
+      }
+      // Clean Tap / Double-Tap detection
       if (buddyTapTimer) {
-        // Double-Tap detected -> 3D Spin-Morph Swap to next Sidekick!
         clearTimeout(buddyTapTimer);
         buddyTapTimer = null;
         triggerDoubleTapMorphSwap();
       } else {
         buddyTapTimer = setTimeout(() => {
           buddyTapTimer = null;
+          const charMsgs = {
+            sprout: 'Hey Dost! 👋🌿',
+            spark:  'Pika-Spark! ⚡👋',
+            fluffy: 'Fluffy loves you! ❤️🦊',
+            blaze:  'Ready to sprint! 🔥🐰',
+            aqua:   'Splashy Hi! 💧👋'
+          };
           playSoftSound('correct');
-          triggerBuddyReaction('wink');
-        }, 280);
+          triggerBuddyReaction('wink', charMsgs[activeSidekickId] || 'Hey Dost! 👋✨');
+          // Add extra hearts on tap for Fluffy & Aqua!
+          if (activeSidekickId === 'fluffy' || activeSidekickId === 'aqua') {
+            const hm = getBuddyHomePos();
+            spawnBuddyParticles(hm.x, hm.y - 25, 'heart', 8, false);
+          }
+        }, 270);
       }
-    });
+    };
+
+    btn.addEventListener('pointerup', endDrag);
+    btn.addEventListener('pointercancel', endDrag);
   }
   startBuddyLoop();
   syncBuddyVisibilityForPage();
