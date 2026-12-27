@@ -427,7 +427,7 @@
           </div>
           <div class="min-w-0">
             <h1 class="text-xs sm:text-sm font-bold leading-tight truncate">Bihar SI Mains Pro</h1>
-            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.7</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.8</p>
           </div>
         </div>
 
@@ -2816,69 +2816,74 @@ function startBuddyLoop() {
             buddyPhys.phaseStart = now;
           }
         } else if (buddyPhys.mode === 'quiz_hold') {
-          const holdDur = buddyPhys.mood === 'celebrate' ? 1.55 : 1.1;
+          // Expressive In-Place Emotions right in the corner (Dance, Excitement, Sad, Think — NO flying away!)
+          const holdDur = (buddyPhys.mood === 'celebrate' || buddyPhys.mood === 'fire') ? 2.3 : 1.85;
           const u = Math.min(1, dt / holdDur);
           const wp = screenToWorld(home.x, home.y, 0);
           glRig.root.position.set(wp.x, wp.y, 0);
           glRig.root.scale.setScalar(baseScale);
+
           if (buddyPhys.mood === 'sad') {
+            // Cute empathetic sad oops: drooped head & ears, slow head-shake, paw to forehead, frown
             glRig.smile.rotation.z = 0;
-            glRig.headGroup.rotation.x = 0.28;
-            glRig.headGroup.rotation.y = Math.sin(u * Math.PI * 4) * 0.36 * (1 - u * 0.3);
-            glRig.leftEar.rotation.x = 0.45;
-            glRig.rightEar.rotation.x = 0.45;
-            glRig.rightArm.rotation.z = 1.9;
-            glRig.bodyGroup.position.set(0, -0.05, 0);
-          } else {
-            const jump = Math.abs(Math.sin(u * Math.PI * 2)) * 0.72;
-            glRig.bodyGroup.position.set(0, jump, 0);
-            glRig.bodyGroup.rotation.y = easeInOutCubic(Math.min(1, u * 1.25)) * Math.PI * 2;
-            if (buddyPhys.mood === 'fire' || buddyPhys.mood === 'celebrate') {
-              glRig.bodyGroup.rotation.x = Math.sin(u * Math.PI) * -0.45;
+            glRig.headGroup.rotation.x = 0.30;
+            glRig.headGroup.rotation.y = Math.sin(u * Math.PI * 4) * 0.38 * (1 - u * 0.25);
+            glRig.headGroup.rotation.z = Math.sin(u * Math.PI * 2) * 0.08;
+            glRig.leftEar.rotation.x = 0.48;
+            glRig.rightEar.rotation.x = 0.48;
+            glRig.rightArm.rotation.z = 1.95;
+            glRig.leftArm.rotation.z = -0.15;
+            glRig.bodyGroup.position.set(0, -0.06, 0);
+            glRig.bodyGroup.scale.set(1.03, 0.95, 1);
+            glRig.shadow.scale.setScalar(1.04);
+          } else if (buddyPhys.mood === 'think') {
+            // Exam Mode Lock-In: curious head tilt + nodding + chin hold
+            glRig.headGroup.rotation.z = 0.22;
+            glRig.headGroup.rotation.x = Math.sin(u * Math.PI * 4) * 0.14;
+            glRig.rightArm.rotation.z = 1.65;
+            glRig.bodyGroup.position.set(0, Math.sin(u * Math.PI * 2) * 0.08, 0);
+            glRig.shadow.scale.setScalar(0.98);
+          } else if (buddyPhys.mood === 'fire' || buddyPhys.mood === 'celebrate') {
+            // Ecstatic Excitement Dance: 360° joyful spin + big double-jumps + pumping arms!
+            const jump = Math.abs(Math.sin(u * Math.PI * 3)) * 0.82;
+            glRig.bodyGroup.position.set(Math.sin(u * Math.PI * 6) * 0.14, jump, 0);
+            glRig.bodyGroup.rotation.y = easeInOutCubic(Math.min(1, u * 1.15)) * Math.PI * 2;
+            glRig.bodyGroup.rotation.z = Math.sin(u * Math.PI * 6) * 0.18;
+            glRig.leftArm.rotation.z = -1.9 - Math.sin(u * Math.PI * 12) * 0.45;
+            glRig.rightArm.rotation.z = 1.9 + Math.sin(u * Math.PI * 12) * 0.45;
+            glRig.eyelids.forEach(l => { l.rotation.x = -0.22; });
+            glRig.shadow.scale.setScalar(Math.max(0.48, 1 - jump * 0.48));
+            if (Math.floor(u * 30) % 10 === 0 && u < 0.85) {
+              spawnBuddyParticles(home.x, home.y - 68, meta.style, 2, false);
             }
-            glRig.leftArm.rotation.z = -1.75;
-            glRig.rightArm.rotation.z = 1.75;
-            glRig.shadow.scale.setScalar(Math.max(0.5, 1 - jump * 0.5));
+          } else {
+            // Happy Answer Dance: rhythmic side-to-side groove + alternating arm dance + cheerful hops!
+            const hop = Math.abs(Math.sin(u * Math.PI * 4)) * 0.46;
+            const groove = Math.sin(u * Math.PI * 4);
+            glRig.bodyGroup.position.set(groove * 0.18, hop, 0);
+            glRig.bodyGroup.rotation.z = groove * 0.22;
+            glRig.bodyGroup.rotation.y = Math.sin(u * Math.PI * 2) * 0.35;
+            glRig.leftArm.rotation.z = -1.45 - groove * 0.65;
+            glRig.rightArm.rotation.z = 1.45 - groove * 0.65;
+            glRig.headGroup.rotation.set(-0.14, groove * 0.2, -groove * 0.12);
+            glRig.shadow.scale.setScalar(Math.max(0.6, 1 - hop * 0.42));
           }
+
           if (u >= 1) {
             if (speech) speech.classList.remove('show');
-            const w = window.innerWidth, h = window.innerHeight;
-            buddyFlightCount++;
-            const highArc = buddyFlightCount % 2 === 1;
-            buddyPhys.p0 = { x: home.x, y: home.y };
-            buddyPhys.p1 = { x: w * 0.68, y: highArc ? h * 0.14 : h * 0.44 };
-            buddyPhys.p2 = { x: w * 0.24, y: highArc ? h * 0.32 : h * 0.10 };
-            buddyPhys.p3 = { x: -130, y: highArc ? Math.max(30, h * 0.10) : Math.max(45, h * 0.24) };
-            buddyPhys.lastTrailX = home.x;
-            buddyPhys.lastTrailY = home.y;
-            buddyPhys.mode = 'quiz_fly';
+            buddyPhys.mode = 'quiz_exit';
             buddyPhys.phaseStart = now;
           }
-        } else if (buddyPhys.mode === 'quiz_fly') {
-          const flyDur = 2.05;
-          const u = Math.min(1, dt / flyDur);
-          const eu = easeInOutCubic(u);
-          const pos = cubicBezier(buddyPhys.p0, buddyPhys.p1, buddyPhys.p2, buddyPhys.p3, eu);
-          const nextPos = cubicBezier(buddyPhys.p0, buddyPhys.p1, buddyPhys.p2, buddyPhys.p3, Math.min(1, eu + 0.02));
-          const zArc = Math.sin(u * Math.PI) * 2.2;
-          const wp = screenToWorld(pos.x, pos.y + Math.sin(u * Math.PI * 6) * 8, zArc);
-
-          glRig.root.position.set(wp.x, wp.y, zArc);
-          const exitScale = u > 0.8 ? Math.max(0.01, 1 - (u - 0.8) / 0.2) : 1;
-          glRig.root.scale.setScalar(baseScale * 0.92 * exitScale);
-          glRig.bodyGroup.rotation.y = -0.68 + Math.sin(u * Math.PI * 2) * 0.18;
-          glRig.bodyGroup.rotation.z = Math.max(-0.35, Math.min(0.35, -(nextPos.y - pos.y) * 0.018 + 0.18));
-          glRig.bodyGroup.rotation.x = 0.22;
-          glRig.leftArm.rotation.z = -1.35 + Math.sin(u * Math.PI * 8) * 0.25;
-          glRig.rightArm.rotation.z = 1.35 - Math.sin(u * Math.PI * 8) * 0.25;
-          glRig.shadow.scale.setScalar(0.001);
-
-          if (Math.hypot(pos.x - buddyPhys.lastTrailX, pos.y - buddyPhys.lastTrailY) > 22 && exitScale > 0.2) {
-            buddyPhys.lastTrailX = pos.x;
-            buddyPhys.lastTrailY = pos.y;
-            spawnBuddyParticles(pos.x, pos.y, buddyPhys.mood === 'sad' ? 'sad' : meta.style, 3, true);
-          }
-
+        } else if (buddyPhys.mode === 'quiz_exit') {
+          // Smooth In-Place Pop-Down Exit right in the same corner!
+          const exitDur = 0.38;
+          const u = Math.min(1, dt / exitDur);
+          const ease = u * u;
+          const wp = screenToWorld(home.x, home.y + ease * 85, 0);
+          glRig.root.position.set(wp.x, wp.y, 0);
+          glRig.root.scale.setScalar(baseScale * Math.max(0.01, 1 - ease));
+          glRig.bodyGroup.rotation.y = ease * Math.PI * 0.6;
+          glRig.shadow.scale.setScalar(Math.max(0.01, 1 - ease));
           if (u >= 1) {
             buddyPhys.mode = 'hidden';
             glRig.root.visible = false;
@@ -2910,7 +2915,7 @@ function triggerDoubleTapMorphSwap() {
 
 function syncBuddyVisibilityForPage() {
   const wrap = document.getElementById('studyBuddyWrap');
-  if (buddyPhys.mode === 'quiz_pop' || buddyPhys.mode === 'quiz_hold' || buddyPhys.mode === 'quiz_fly' || buddyPhys.mode === 'morph_swap') return;
+  if (buddyPhys.mode === 'quiz_pop' || buddyPhys.mode === 'quiz_hold' || buddyPhys.mode === 'quiz_exit' || buddyPhys.mode === 'morph_swap') return;
 
   if (!activeQuiz && state.tab === 'home') {
     if (buddyPhys.mode !== 'react_home') {
