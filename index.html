@@ -78,40 +78,46 @@
       background: linear-gradient(145deg, #060b19 0%, #0b132b 50%, #020617 100%);
     }
 
-    /* Frosted Glass Look for Translucent Cards & Floating Bars */
+    /* Frosted Glass Look for Translucent Cards & Floating Islands */
     main .bg-white,
-    #floatingHeaderBar,
-    #mobileNav,
+    .floating-island,
     #modalCard {
-      background-color: rgba(255, 255, 255, 0.74) !important;
-      backdrop-filter: blur(18px) saturate(150%);
-      -webkit-backdrop-filter: blur(18px) saturate(150%);
-      box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      background-color: rgba(255, 255, 255, 0.72) !important;
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      box-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
     }
     .dark main .dark\:bg-slate-900,
-    .dark #floatingHeaderBar,
-    .dark #mobileNav,
+    .dark .floating-island,
     .dark #modalCard {
-      background-color: rgba(15, 23, 42, 0.74) !important;
-      backdrop-filter: blur(18px) saturate(145%);
-      -webkit-backdrop-filter: blur(18px) saturate(145%);
-      box-shadow: 0 14px 36px -10px rgba(2, 6, 23, 0.58), 0 2px 8px rgba(2, 6, 23, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-    }
-    .floating-tab-dock {
-      background: rgba(15, 23, 42, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.7);
-      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
-    }
-    .dark .floating-tab-dock {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+      background-color: rgba(15, 23, 42, 0.72) !important;
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      box-shadow: 0 14px 36px -8px rgba(2, 6, 23, 0.62), 0 2px 10px rgba(2, 6, 23, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     .floating-tab-pill {
-      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, color 0.2s ease, box-shadow 0.22s ease;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(18px) saturate(155%);
+      -webkit-backdrop-filter: blur(18px) saturate(155%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, color 0.2s ease, box-shadow 0.22s ease, border-color 0.2s ease;
+    }
+    .dark .floating-tab-pill {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 10px 24px -6px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
     }
     .floating-tab-pill:hover {
-      transform: translateY(-1.5px);
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 14px 26px -6px rgba(37, 99, 235, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+    .floating-tab-pill.tab-active {
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
+      color: #ffffff !important;
+      border-color: rgba(255, 255, 255, 0.45) !important;
+      box-shadow: 0 12px 26px -6px rgba(37, 99, 235, 0.52), 0 0 0 2px rgba(255, 255, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+      transform: translateY(-2px) scale(1.04);
     }
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -218,59 +224,81 @@
     .stagger-card { animation: staggerPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-24 md:pb-10">
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-12">
   <!-- Full-Page Live Animated Mountain Landscape (5 Time-of-Day Scenes) -->
   <div id="mountainBackdrop" aria-hidden="true"></div>
 
-  <!-- Top Floating Header Bar -->
+  <!-- Top Detached Floating Islands & Floating Pill Tabs -->
   <header class="sticky top-2.5 sm:top-3.5 z-30 px-2.5 sm:px-5 pointer-events-none">
-    <div id="floatingHeaderBar" class="pointer-events-auto max-w-5xl mx-auto px-2.5 sm:px-3.5 py-2 rounded-full border border-white/80 dark:border-slate-700/70 flex items-center justify-between gap-2">
-      <!-- Brand Capsule -->
-      <div class="flex items-center gap-2 min-w-0 pl-0.5">
-        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-brand-600 to-indigo-600 text-white flex items-center justify-center font-extrabold text-xs sm:text-sm shrink-0 shadow-md shadow-brand-600/25">
-          SI
+    <div class="max-w-5xl mx-auto flex flex-col gap-2.5">
+      <!-- Row 1: Floating Brand Island + Floating Tabs (Desktop/iPad) + Floating Controls Island -->
+      <div class="flex items-center justify-between gap-2">
+        <!-- Detached Floating Brand Pill -->
+        <div class="pointer-events-auto floating-island rounded-full border border-white/80 dark:border-slate-700/70 pl-1.5 pr-3.5 py-1.5 flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-brand-600 to-indigo-600 text-white flex items-center justify-center font-extrabold text-xs shrink-0 shadow-md shadow-brand-600/30">
+            SI
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-xs sm:text-sm font-bold leading-tight truncate">Bihar SI Mains Pro</h1>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v4.3</p>
+          </div>
         </div>
-        <div class="min-w-0">
-          <h1 class="text-sm sm:text-base font-bold leading-tight truncate">Bihar SI Mains Pro</h1>
-          <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 Personal Prep</p>
+
+        <!-- Individual Floating Pill Tabs (Desktop & iPad) -->
+        <nav class="hidden lg:flex pointer-events-auto items-center gap-2" id="desktopNav" aria-label="Main Navigation">
+          <button data-tab="home" class="nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold">
+            <i data-lucide="home" class="w-3.5 h-3.5 shrink-0"></i><span>Home</span>
+          </button>
+          <button data-tab="ncert" class="nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold">
+            <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i><span>NCERT</span>
+          </button>
+          <button data-tab="ca" class="nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold">
+            <i data-lucide="newspaper" class="w-3.5 h-3.5 shrink-0"></i><span>CA</span>
+          </button>
+          <button data-tab="archive" class="nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold">
+            <i data-lucide="bookmark" class="w-3.5 h-3.5 shrink-0"></i><span>Saved</span>
+          </button>
+          <button data-tab="analytics" class="nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold">
+            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 shrink-0"></i><span>Stats</span>
+          </button>
+        </nav>
+
+        <!-- Detached Floating Controls Island -->
+        <div class="pointer-events-auto floating-island rounded-full border border-white/80 dark:border-slate-700/70 p-1 flex items-center gap-1 shrink-0">
+          <div class="flex bg-slate-900/5 dark:bg-white/10 p-0.5 rounded-full text-[11px] font-semibold" role="group" aria-label="Language Switcher">
+            <button id="langBoth" data-lang="both" class="lang-btn px-2 py-1 rounded-full transition-all">HI+EN</button>
+            <button id="langHi" data-lang="hi" class="lang-btn px-2 py-1 rounded-full transition-all">हिं</button>
+            <button id="langEn" data-lang="en" class="lang-btn px-2 py-1 rounded-full transition-all">EN</button>
+          </div>
+          <button id="soundToggle" class="p-1.5 rounded-full hover:bg-white/70 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-200 transition-all" title="Toggle Soft Sounds" aria-label="Toggle Soft Sounds">
+            <i data-lucide="volume-2" class="w-4 h-4" id="soundOnIcon"></i>
+            <i data-lucide="volume-x" class="w-4 h-4 hidden" id="soundOffIcon"></i>
+          </button>
+          <button id="darkToggle" class="p-1.5 rounded-full hover:bg-white/70 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-200 transition-all" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          </button>
         </div>
       </div>
 
-      <!-- Floating Segmented Pill Tabs (Desktop & iPad) -->
-      <nav class="hidden md:flex items-center gap-1 p-1 rounded-full floating-tab-dock" id="desktopNav" aria-label="Main Navigation">
-        <button data-tab="home" class="nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs lg:text-sm font-semibold">
+      <!-- Row 2 (Mobile & iPad Portrait): Centered Individual Floating Pill Tabs -->
+      <nav class="flex lg:hidden pointer-events-auto items-center justify-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5" id="mobileTopNav" aria-label="Floating Tabs">
+        <button data-tab="home" class="nav-btn floating-tab-pill inline-flex items-center gap-1 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold shrink-0">
           <i data-lucide="home" class="w-3.5 h-3.5 shrink-0"></i><span>Home</span>
         </button>
-        <button data-tab="ncert" class="nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs lg:text-sm font-semibold">
+        <button data-tab="ncert" class="nav-btn floating-tab-pill inline-flex items-center gap-1 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold shrink-0">
           <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i><span>NCERT</span>
         </button>
-        <button data-tab="ca" class="nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs lg:text-sm font-semibold">
+        <button data-tab="ca" class="nav-btn floating-tab-pill inline-flex items-center gap-1 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold shrink-0">
           <i data-lucide="newspaper" class="w-3.5 h-3.5 shrink-0"></i><span>CA</span>
         </button>
-        <button data-tab="archive" class="nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs lg:text-sm font-semibold">
+        <button data-tab="archive" class="nav-btn floating-tab-pill inline-flex items-center gap-1 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold shrink-0">
           <i data-lucide="bookmark" class="w-3.5 h-3.5 shrink-0"></i><span>Saved</span>
         </button>
-        <button data-tab="analytics" class="nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs lg:text-sm font-semibold">
+        <button data-tab="analytics" class="nav-btn floating-tab-pill inline-flex items-center gap-1 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold shrink-0">
           <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 shrink-0"></i><span>Stats</span>
         </button>
       </nav>
-
-      <!-- Global Controls: Bilingual Pill + Sound + Dark Mode -->
-      <div class="flex items-center gap-1.5 shrink-0">
-        <div class="flex floating-tab-dock p-0.5 rounded-full text-[11px] sm:text-xs font-semibold" role="group" aria-label="Language Switcher">
-          <button id="langBoth" data-lang="both" class="lang-btn px-2 py-1 rounded-full transition-all">HI+EN</button>
-          <button id="langHi" data-lang="hi" class="lang-btn px-2 py-1 rounded-full transition-all">हिं</button>
-          <button id="langEn" data-lang="en" class="lang-btn px-2 py-1 rounded-full transition-all">EN</button>
-        </div>
-        <button id="soundToggle" class="p-2 rounded-full bg-white/70 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-700 border border-white/70 dark:border-slate-700/70 text-slate-700 dark:text-slate-200 shadow-xs transition-all" title="Toggle Soft Sounds" aria-label="Toggle Soft Sounds">
-          <i data-lucide="volume-2" class="w-4 h-4" id="soundOnIcon"></i>
-          <i data-lucide="volume-x" class="w-4 h-4 hidden" id="soundOffIcon"></i>
-        </button>
-        <button id="darkToggle" class="p-2 rounded-full bg-white/70 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-700 border border-white/70 dark:border-slate-700/70 text-slate-700 dark:text-slate-200 shadow-xs transition-all" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
-          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
-          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
-        </button>
-      </div>
     </div>
   </header>
 
@@ -278,7 +306,7 @@
   <main id="appMain" class="max-w-5xl mx-auto px-3 sm:px-5 pt-4 pb-6"></main>
 
   <!-- Floating Mobile Bottom Pill Dock -->
-  <nav id="mobileNav" class="md:hidden fixed bottom-3 left-3 right-3 z-30 max-w-md mx-auto rounded-full border border-white/80 dark:border-slate-700/70 px-1.5 py-1.5">
+  <nav id="mobileNav" class="hidden fixed bottom-3 left-3 right-3 z-30 max-w-md mx-auto rounded-full border border-white/80 dark:border-slate-700/70 px-1.5 py-1.5">
     <div class="grid grid-cols-5 gap-1">
       <button data-tab="home" class="mnav-btn floating-tab-pill flex flex-col items-center justify-center py-1.5 rounded-full text-[10px] font-semibold">
         <i data-lucide="home" class="w-4 h-4 mb-0.5"></i><span>Home</span>
@@ -2313,10 +2341,10 @@ function applyThemeAndLangUI() {
 
   document.querySelectorAll('.nav-btn').forEach(btn => {
     const active = !activeQuiz && btn.dataset.tab === state.tab;
-    btn.className = `nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs lg:text-sm font-semibold ${
+    btn.className = `nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold shrink-0 ${
       active
-        ? 'bg-gradient-to-r from-brand-600 to-indigo-600 text-white shadow-md shadow-brand-600/30 scale-[1.03]'
-        : 'text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/80 hover:shadow-xs'
+        ? 'tab-active text-white'
+        : 'text-slate-700 dark:text-slate-200'
     }`;
   });
 
