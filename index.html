@@ -39,8 +39,19 @@
     body {
       font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
       -webkit-tap-highlight-color: transparent;
-      background-attachment: fixed;
-      transition: background 0.8s ease, color 0.3s ease;
+      color: inherit;
+      transition: color 0.2s ease;
+    }
+    /* Fixed GPU-composited backdrop (replaces expensive background-attachment: fixed scroll repaints) */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      transform: translateZ(0);
+      background: linear-gradient(145deg, #e0f2fe 0%, #eff6ff 40%, #f0fdf4 80%, #f8fafc 100%);
+      transition: opacity 0.35s ease;
     }
     /* Serif Headings */
     h1, h2, h3, .font-serif-heading {
@@ -48,53 +59,63 @@
       letter-spacing: -0.01em;
     }
     /* 5 Time-of-Day Soft Gradient Backdrops */
-    body[data-tod="dawn"] {
+    body[data-tod="dawn"]::before {
       background: linear-gradient(145deg, #fff1eb 0%, #fde2e4 35%, #e2e8f9 75%, #f8fafc 100%);
     }
-    body[data-tod="day"] {
+    body[data-tod="day"]::before {
       background: linear-gradient(145deg, #e0f2fe 0%, #eff6ff 40%, #f0fdf4 80%, #f8fafc 100%);
     }
-    body[data-tod="sunset"] {
+    body[data-tod="sunset"]::before {
       background: linear-gradient(145deg, #ffedd5 0%, #fecdd3 40%, #e9d5ff 80%, #f8fafc 100%);
     }
-    body[data-tod="dusk"] {
+    body[data-tod="dusk"]::before {
       background: linear-gradient(145deg, #e0e7ff 0%, #ddd6fe 45%, #e2e8f0 100%);
     }
-    body[data-tod="night"] {
+    body[data-tod="night"]::before {
       background: linear-gradient(145deg, #dbeafe 0%, #e0e7ff 45%, #ede9fe 100%);
     }
-    .dark body[data-tod="dawn"] {
+    .dark body[data-tod="dawn"]::before {
       background: linear-gradient(145deg, #1e1b2e 0%, #2b1d34 45%, #0f172a 100%);
     }
-    .dark body[data-tod="day"] {
+    .dark body[data-tod="day"]::before {
       background: linear-gradient(145deg, #0c192c 0%, #0f172a 50%, #111827 100%);
     }
-    .dark body[data-tod="sunset"] {
+    .dark body[data-tod="sunset"]::before {
       background: linear-gradient(145deg, #27172a 0%, #1e1b3a 50%, #0f172a 100%);
     }
-    .dark body[data-tod="dusk"] {
+    .dark body[data-tod="dusk"]::before {
       background: linear-gradient(145deg, #17153b 0%, #1e1b4b 50%, #090d1f 100%);
     }
-    .dark body[data-tod="night"] {
+    .dark body[data-tod="night"]::before {
       background: linear-gradient(145deg, #060b19 0%, #0b132b 50%, #020617 100%);
     }
 
-    /* Frosted Glass Look for Translucent Cards & Unified Floating Pill Bar */
-    main .bg-white,
+    /* Tuned Frosted Glass Look (fast GPU compositing without heavy fill-rate lag) */
+    main .bg-white {
+      background-color: rgba(255, 255, 255, 0.78) !important;
+      backdrop-filter: blur(10px) saturate(140%);
+      -webkit-backdrop-filter: blur(10px) saturate(140%);
+      box-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.13), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
     .floating-pill-bar,
     #modalCard {
-      background-color: rgba(255, 255, 255, 0.68) !important;
-      backdrop-filter: blur(20px) saturate(155%);
-      -webkit-backdrop-filter: blur(20px) saturate(155%);
-      box-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      background-color: rgba(255, 255, 255, 0.8) !important;
+      backdrop-filter: blur(14px) saturate(145%);
+      -webkit-backdrop-filter: blur(14px) saturate(145%);
+      box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.92);
     }
-    .dark main .dark\:bg-slate-900,
+    .dark main .dark\:bg-slate-900 {
+      background-color: rgba(15, 23, 42, 0.78) !important;
+      backdrop-filter: blur(10px) saturate(135%);
+      -webkit-backdrop-filter: blur(10px) saturate(135%);
+      box-shadow: 0 12px 32px -10px rgba(2, 6, 23, 0.56), 0 2px 8px rgba(2, 6, 23, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
     .dark .floating-pill-bar,
     .dark #modalCard {
-      background-color: rgba(15, 23, 42, 0.68) !important;
-      backdrop-filter: blur(20px) saturate(145%);
-      -webkit-backdrop-filter: blur(20px) saturate(145%);
-      box-shadow: 0 14px 36px -8px rgba(2, 6, 23, 0.58), 0 2px 10px rgba(2, 6, 23, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      background-color: rgba(15, 23, 42, 0.82) !important;
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      box-shadow: 0 14px 34px -8px rgba(2, 6, 23, 0.58), 0 2px 10px rgba(2, 6, 23, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     .pill-track {
       background: rgba(15, 23, 42, 0.05);
@@ -105,7 +126,7 @@
       border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .floating-tab-pill {
-      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.14s ease, box-shadow 0.16s ease;
     }
     .floating-tab-pill:hover {
       background: rgba(255, 255, 255, 0.65);
@@ -122,22 +143,102 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-    /* Smooth Page Fade-In & Bouncy Micro-Animations */
-    .fade-in { animation: fadeInBounce 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
-    @keyframes fadeInBounce {
-      0% { opacity: 0; transform: translateY(10px) scale(0.99); }
-      70% { opacity: 1; transform: translateY(-2px) scale(1.003); }
-      100% { opacity: 1; transform: translateY(0) scale(1); }
+    /* Snappy GPU-Composited Transitions & Micro-Animations */
+    button, a, [role="button"] {
+      touch-action: manipulation;
+    }
+    .fade-in { animation: fadeInSmooth 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes fadeInSmooth {
+      0% { opacity: 0; transform: translate3d(0, 8px, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     button {
-      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.13s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.14s ease, box-shadow 0.16s ease, opacity 0.16s ease;
     }
-    button:active {
-      transform: scale(0.95);
+    button:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+    .glass-card-hover {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.16s ease;
     }
     .glass-card-hover:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 32px -8px rgba(37, 99, 235, 0.16);
+      transform: translate3d(0, -2px, 0);
+      box-shadow: 0 12px 28px -8px rgba(37, 99, 235, 0.16);
+    }
+
+    /* Silky Quiz Option Selection, Feedback & Navigation Animations */
+    .opt-btn {
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.16s ease;
+    }
+    .opt-btn:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+    .opt-badge {
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease, color 0.16s ease;
+    }
+    .opt-selected-pop {
+      animation: optPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .opt-selected-pop .opt-badge {
+      transform: scale(1.08);
+    }
+    .opt-wrong-shake {
+      animation: optShake 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+    @keyframes optPop {
+      0% { transform: scale(0.982); }
+      55% { transform: scale(1.012); }
+      100% { transform: scale(1); }
+    }
+    @keyframes optShake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      22% { transform: translate3d(-5px, 0, 0); }
+      52% { transform: translate3d(5px, 0, 0); }
+      78% { transform: translate3d(-2px, 0, 0); }
+    }
+    .exp-collapse {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transform: translate3d(0, -4px, 0);
+      transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), margin-top 0.24s ease;
+      margin-top: 0;
+    }
+    .exp-collapse.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+      margin-top: 1rem;
+    }
+    .exp-collapse-inner {
+      overflow: hidden;
+    }
+    .quiz-slide-next {
+      animation: quizSlideNext 0.21s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .quiz-slide-prev {
+      animation: quizSlidePrev 0.21s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes quizSlideNext {
+      0% { opacity: 0; transform: translate3d(16px, 0, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes quizSlidePrev {
+      0% { opacity: 0; transform: translate3d(-16px, 0, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    .quiz-progress-fill {
+      transform-origin: left center;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .bm-pop {
+      animation: bmPop 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes bmPop {
+      0% { transform: scale(0.84); }
+      65% { transform: scale(1.12); }
+      100% { transform: scale(1); }
     }
 
     /* Live Animated Mountain Scene Keyframes */
@@ -282,8 +383,8 @@
       from { stroke-dashoffset: 251.2; }
     }
     @keyframes staggerPop {
-      0% { opacity: 0; transform: translateY(14px) scale(0.96); }
-      100% { opacity: 1; transform: translateY(0) scale(1); }
+      0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.98); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
     .float-gentle { animation: floatGentle 3.4s ease-in-out infinite; }
     .orbit-spin { transform-box: fill-box; transform-origin: center; animation: orbitSpin 14s linear infinite; }
@@ -291,8 +392,8 @@
     .ticker-track { display: inline-flex; width: max-content; animation: tickerScroll 34s linear infinite; }
     .ticker-track:hover { animation-play-state: paused; }
     .shooting-star { animation: shootingStar 7.5s ease-in-out infinite; }
-    .ring-anim { animation: ringDraw 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-    .stagger-card { animation: staggerPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .ring-anim { animation: ringDraw 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .stagger-card { animation: staggerPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
     /* Real-Time 3D WebGL Sidekick Engine (True 3D Depth, Head-Tracking & Flight) */
     #buddyWebGLCanvas {
@@ -420,6 +521,18 @@
       max-width: 100%;
     }
     @media (max-width: 639px) {
+      main .bg-white,
+      .dark main .dark\:bg-slate-900 {
+        backdrop-filter: blur(6px) saturate(125%);
+        -webkit-backdrop-filter: blur(6px) saturate(125%);
+      }
+      .floating-pill-bar,
+      #modalCard,
+      .dark .floating-pill-bar,
+      .dark #modalCard {
+        backdrop-filter: blur(10px) saturate(130%);
+        -webkit-backdrop-filter: blur(10px) saturate(130%);
+      }
       #floatingHeaderBar {
         border-radius: 20px;
       }
@@ -447,6 +560,14 @@
         width: 19px;
         height: 19px;
         font-size: 10px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
       }
     }
   </style>
@@ -3456,34 +3577,43 @@ function startBuddyLoop() {
   }, { passive: true });
 
   let lastAmbientAt = 0;
+  let trailWasDirty = false;
+  let glWasCleared = false;
   const tick = (now) => {
     const wrap = document.getElementById('studyBuddyWrap');
     const speech = document.getElementById('buddySpeech');
 
     if (trailCanvas) {
-      const ctx = trailCanvas.getContext('2d');
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      for (let i = buddyParticles.length - 1; i >= 0; i--) {
-        const pt = buddyParticles[i];
-        if (pt.style === 'heart') {
-          pt.swayPhase = (pt.swayPhase || 0) + 0.045;
-          pt.x += pt.vx + Math.sin(pt.swayPhase) * 0.32;
-          pt.y += pt.vy;
-          pt.vy *= 0.992;
-          pt.rot = Math.sin(pt.swayPhase) * 0.18;
-        } else if (pt.isAmbient) {
-          pt.swayPhase = (pt.swayPhase || 0) + 0.04;
-          pt.x += pt.vx + Math.sin(pt.swayPhase) * 0.28;
-          pt.y += pt.vy;
-          pt.rot += pt.style === 'star' ? 0.025 : 0.035;
+      if (buddyParticles.length > 0 || trailWasDirty) {
+        const ctx = trailCanvas.getContext('2d');
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        if (buddyParticles.length > 0) {
+          for (let i = buddyParticles.length - 1; i >= 0; i--) {
+            const pt = buddyParticles[i];
+            if (pt.style === 'heart') {
+              pt.swayPhase = (pt.swayPhase || 0) + 0.045;
+              pt.x += pt.vx + Math.sin(pt.swayPhase) * 0.32;
+              pt.y += pt.vy;
+              pt.vy *= 0.992;
+              pt.rot = Math.sin(pt.swayPhase) * 0.18;
+            } else if (pt.isAmbient) {
+              pt.swayPhase = (pt.swayPhase || 0) + 0.04;
+              pt.x += pt.vx + Math.sin(pt.swayPhase) * 0.28;
+              pt.y += pt.vy;
+              pt.rot += pt.style === 'star' ? 0.025 : 0.035;
+            } else {
+              pt.x += pt.vx; pt.y += pt.vy;
+              pt.vy += pt.style === 'bubble' ? -0.025 : 0.032;
+              pt.rot += 0.05;
+            }
+            pt.life -= pt.decay;
+            if (pt.life <= 0) { buddyParticles.splice(i, 1); continue; }
+            drawElementalParticle(ctx, pt);
+          }
+          trailWasDirty = true;
         } else {
-          pt.x += pt.vx; pt.y += pt.vy;
-          pt.vy += pt.style === 'bubble' ? -0.025 : 0.032;
-          pt.rot += 0.05;
+          trailWasDirty = false;
         }
-        pt.life -= pt.decay;
-        if (pt.life <= 0) { buddyParticles.splice(i, 1); continue; }
-        drawElementalParticle(ctx, pt);
       }
     }
 
@@ -3877,7 +4007,15 @@ function startBuddyLoop() {
         }
       }
 
-      glRenderer.render(glScene, glCamera);
+      if (buddyPhys.mode === 'hidden') {
+        if (!glWasCleared) {
+          glRenderer.clear();
+          glWasCleared = true;
+        }
+      } else {
+        glWasCleared = false;
+        glRenderer.render(glScene, glCamera);
+      }
     }
 
     buddyRafId = requestAnimationFrame(tick);
@@ -4513,16 +4651,19 @@ function renderAmbientAuroraBackdrop() {
       };
     };
 
+    let cachedSkyGrad = null;
+    let cachedSkyKey = '';
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = window.innerWidth;
       const h = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, w < 640 ? 1 : 1.25);
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       canvas.style.width = w + 'px';
       canvas.style.height = h + 'px';
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cachedSkyKey = '';
       if (!ambientState) initEntities(w, h);
     };
 
@@ -4691,22 +4832,38 @@ function renderAmbientAuroraBackdrop() {
       ctx.restore();
     };
 
+    const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let t = 0;
-    const loop = () => {
+    let lastAmbientFrame = 0;
+    const loop = (now = 0) => {
+      if (document.hidden) {
+        ambientRafId = requestAnimationFrame(loop);
+        return;
+      }
+      if (lastAmbientFrame && (now - lastAmbientFrame) < 32 && !prefersReduced) {
+        ambientRafId = requestAnimationFrame(loop);
+        return;
+      }
+      const stepScale = lastAmbientFrame ? Math.min(3, (now - lastAmbientFrame) / 16.667) : 1;
+      lastAmbientFrame = now;
       const ctx = canvas.getContext('2d');
       const w = window.innerWidth;
       const h = window.innerHeight;
       const st = ambientState;
       const c = st.cfg;
-      t += 0.016;
+      t += 0.016 * stepScale;
       ctx.clearRect(0, 0, w, h);
 
-      // 1. Atmospheric Horizon & Upper Sky Light Wash
-      const topG = ctx.createLinearGradient(0, 0, 0, h);
-      topG.addColorStop(0, c.upperTint);
-      topG.addColorStop(0.65, 'rgba(0,0,0,0)');
-      topG.addColorStop(1, c.horizonGlow);
-      ctx.fillStyle = topG;
+      // 1. Atmospheric Horizon & Upper Sky Light Wash (cached per size & scene)
+      const skyKey = `${w}x${h}_${c.upperTint}_${c.horizonGlow}`;
+      if (!cachedSkyGrad || cachedSkyKey !== skyKey) {
+        cachedSkyGrad = ctx.createLinearGradient(0, 0, 0, h);
+        cachedSkyGrad.addColorStop(0, c.upperTint);
+        cachedSkyGrad.addColorStop(0.65, 'rgba(0,0,0,0)');
+        cachedSkyGrad.addColorStop(1, c.horizonGlow);
+        cachedSkyKey = skyKey;
+      }
+      ctx.fillStyle = cachedSkyGrad;
       ctx.fillRect(0, 0, w, h);
 
       // 2. Realistic Multi-Color Space Starfield
@@ -4866,7 +5023,7 @@ function renderAmbientAuroraBackdrop() {
         }
       }
 
-      ambientRafId = requestAnimationFrame(loop);
+      if (!prefersReduced) ambientRafId = requestAnimationFrame(loop);
     };
     if (ambientRafId) cancelAnimationFrame(ambientRafId);
     ambientRafId = requestAnimationFrame(loop);
@@ -6723,6 +6880,7 @@ function launchQuiz({ title, mode, setKey, questions, timerSec }) {
   if (activeQuiz && activeQuiz.intervalId) clearInterval(activeQuiz.intervalId);
   const preparedQuestions = buildBalancedQuizQuestions(questions, 'quiz_' + Date.now() + '_' + (setKey || 'custom'), state.smartShuffle !== false);
   activeQuiz = {
+    launchId: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 6),
     title,
     mode,
     setKey,
@@ -6750,12 +6908,98 @@ function launchQuiz({ title, mode, setKey, questions, timerSec }) {
   renderApp();
 }
 
-function renderQuizView(container) {
-  if (activeQuiz.finished) {
-    renderQuizSummary(container);
-    return;
+function getQuizOptionClasses(idx, q, chosen, showSolution) {
+  let btnCls = 'border-slate-200 dark:border-slate-700 hover:border-brand-400 bg-slate-50/75 dark:bg-slate-800/45';
+  let badgeCls = 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200';
+  if (showSolution) {
+    if (idx === q.correct_index) {
+      btnCls = 'border-emerald-500 bg-emerald-50/95 dark:bg-emerald-950/45 text-emerald-950 dark:text-emerald-100 ring-1 ring-emerald-500/40 shadow-sm shadow-emerald-500/10';
+      badgeCls = 'bg-emerald-600 text-white border border-emerald-600';
+    } else if (idx === chosen && idx !== q.correct_index) {
+      btnCls = 'border-rose-500 bg-rose-50/95 dark:bg-rose-950/45 text-rose-950 dark:text-rose-100 ring-1 ring-rose-500/35';
+      badgeCls = 'bg-rose-600 text-white border border-rose-600';
+    } else {
+      btnCls = 'border-slate-200/80 dark:border-slate-700/70 bg-slate-50/40 dark:bg-slate-800/25 opacity-75';
+    }
+  } else if (idx === chosen) {
+    btnCls = 'border-brand-600 bg-brand-50/95 dark:bg-brand-900/35 ring-1 ring-brand-600 shadow-sm shadow-brand-600/15';
+    badgeCls = 'bg-brand-600 text-white border border-brand-600';
+  }
+  return { btnCls, badgeCls };
+}
+
+function buildQuizExplanationInnerHtml(q, chosen) {
+  if (chosen === undefined) return '';
+  const isRight = chosen === q.correct_index;
+  return `
+    <div class="rounded-2xl p-4 border ${
+      isRight
+        ? 'bg-emerald-50/85 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800'
+        : 'bg-rose-50/85 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800'
+    } space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-extrabold ${isRight ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">
+          ${isRight ? '✓ सही उत्तर! (+2.0 marks)' : '✗ गलत उत्तर — Exam Mode impact: -0.20 marks'}
+        </span>
+        <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/85 dark:bg-slate-900/85 text-slate-700 dark:text-slate-300">
+          ${escapeHtml(q.ncert_ref || 'BPSSC Blueprint')}
+        </span>
+      </div>
+      <div class="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+        ${renderBi(q.hi.explanation, q.en.explanation)}
+      </div>
+    </div>
+  `;
+}
+
+function updateQuizOptionVisuals(q, optIdx, action = 'select') {
+  const chosen = activeQuiz ? activeQuiz.answers[q.id] : undefined;
+  const isAnswered = chosen !== undefined;
+  const showSolution = activeQuiz && activeQuiz.mode === 'practice' && isAnswered;
+
+  const optsWrap = document.getElementById('quizOptionsList');
+  if (optsWrap) {
+    optsWrap.querySelectorAll('.opt-btn').forEach((btn, idx) => {
+      const { btnCls, badgeCls } = getQuizOptionClasses(idx, q, chosen, showSolution);
+      btn.className = `opt-btn w-full text-left p-3 rounded-xl border flex items-start gap-3 ${btnCls}`;
+      const badge = btn.querySelector('.opt-badge');
+      if (badge) {
+        badge.className = `opt-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${badgeCls}`;
+      }
+      if (action === 'select') {
+        const isClicked = idx === optIdx;
+        const isRevealRight = showSolution && optIdx !== q.correct_index && idx === q.correct_index;
+        if (isClicked || isRevealRight) {
+          void btn.offsetWidth; // restart CSS micro-animation cleanly on this button only
+          if (showSolution && isClicked && idx !== q.correct_index) {
+            btn.classList.add('opt-wrong-shake');
+          } else {
+            btn.classList.add('opt-selected-pop');
+          }
+        }
+      }
+    });
   }
 
+  const expSlot = document.getElementById('quizExplanationSlot');
+  const expInner = document.getElementById('quizExplanationInner');
+  if (expSlot && expInner) {
+    if (showSolution) {
+      expInner.innerHTML = buildQuizExplanationInnerHtml(q, chosen);
+      requestAnimationFrame(() => expSlot.classList.add('open'));
+    } else {
+      expSlot.classList.remove('open');
+    }
+  }
+
+  const clearBtn = document.getElementById('clearOptBtn');
+  if (clearBtn) {
+    clearBtn.disabled = !isAnswered;
+  }
+}
+
+function renderQuizQuestion(direction = 'none') {
+  if (!activeQuiz || activeQuiz.finished) return;
   const q = activeQuiz.questions[activeQuiz.index];
   const total = activeQuiz.questions.length;
   const chosen = activeQuiz.answers[q.id];
@@ -6765,152 +7009,102 @@ function renderQuizView(container) {
   const subj = SUBJECT_META[q.subject] || { hi: q.subject, en: q.subject };
   const pat = PATTERN_META[q.pattern_type] || PATTERN_META.standard_mcq;
 
-  container.innerHTML = `
-    <div class="space-y-3.5 fade-in w-full">
-      <!-- Quiz Top Bar -->
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <button id="exitQuizBtn" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Exit Quiz">
-            <i data-lucide="arrow-left" class="w-4 h-4"></i>
-          </button>
-          <div class="min-w-0">
-            <p class="text-xs sm:text-sm font-bold truncate">${escapeHtml(activeQuiz.title)}</p>
-            <p class="text-[11px] text-slate-500">Q ${activeQuiz.index + 1} / ${total} • ${activeQuiz.mode === 'exam' ? 'Exam Mode (+2 / -0.2)' : 'Practice Mode'}</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          ${activeQuiz.timerSec > 0 ? `
-            <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold flex items-center gap-1">
-              <i data-lucide="clock" class="w-3.5 h-3.5 text-brand-600"></i>
-              <span id="quizTimerDisplay">${formatTimer(activeQuiz.timerSec)}</span>
-            </span>
-          ` : ''}
-          <button id="paletteBtn" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800">
-            Grid
-          </button>
-          <button id="submitQuizTopBtn" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
-            Submit
-          </button>
-        </div>
+  const counterEl = document.getElementById('quizCounterText');
+  if (counterEl) {
+    counterEl.textContent = `Q ${activeQuiz.index + 1} / ${total} • ${activeQuiz.mode === 'exam' ? 'Exam Mode (+2 / -0.2)' : 'Practice Mode'}`;
+  }
+  const progEl = document.getElementById('quizProgressBar');
+  if (progEl) {
+    progEl.style.transform = `scaleX(${((activeQuiz.index + 1) / Math.max(total, 1)).toFixed(4)})`;
+  }
+  const prevBtn = document.getElementById('prevQBtn');
+  if (prevBtn) prevBtn.disabled = activeQuiz.index === 0;
+  const clearBtn = document.getElementById('clearOptBtn');
+  if (clearBtn) clearBtn.disabled = !isAnswered;
+  const nextBtn = document.getElementById('nextQBtn');
+  const finBtn = document.getElementById('finishQBtn');
+  const isLast = activeQuiz.index >= total - 1;
+  if (nextBtn) nextBtn.classList.toggle('hidden', isLast);
+  if (finBtn) finBtn.classList.toggle('hidden', !isLast);
+
+  const bodyEl = document.getElementById('quizQuestionBody');
+  if (!bodyEl) return;
+
+  bodyEl.innerHTML = `
+    <!-- Badges + Bookmark -->
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">${state.lang === 'en' ? subj.en : subj.hi}</span>
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${pat.badge}">${state.lang === 'en' ? pat.en : pat.hi}</span>
+        ${q.pyq_tag ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">${escapeHtml(q.pyq_tag)}</span>` : ''}
       </div>
+      <button id="bmToggleBtn" class="p-1.5 rounded-lg border ${isBookmarked ? 'bg-amber-50 border-amber-300 text-amber-600 dark:bg-amber-950/40 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700 text-slate-400 hover:text-amber-500'}" title="Bookmark Question" aria-label="Bookmark Question">
+        <i data-lucide="bookmark" class="w-4 h-4 ${isBookmarked ? 'fill-current' : ''}"></i>
+      </button>
+    </div>
 
-      <!-- Progress Bar -->
-      <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-        <div class="h-full bg-brand-600 transition-all duration-300" style="width: ${Math.round(((activeQuiz.index + 1) / total) * 100)}%"></div>
-      </div>
+    <!-- Stem -->
+    <div class="text-sm sm:text-base font-bold leading-relaxed">
+      ${renderBi(q.hi.stem, q.en.stem)}
+    </div>
 
-      <!-- Question Card -->
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
-        <!-- Badges + Bookmark -->
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">${state.lang === 'en' ? subj.en : subj.hi}</span>
-            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${pat.badge}">${state.lang === 'en' ? pat.en : pat.hi}</span>
-            ${q.pyq_tag ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">${escapeHtml(q.pyq_tag)}</span>` : ''}
-          </div>
-          <button id="bmToggleBtn" class="p-1.5 rounded-lg border ${isBookmarked ? 'bg-amber-50 border-amber-300 text-amber-600 dark:bg-amber-950/40 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700 text-slate-400 hover:text-amber-500'}" title="Bookmark Question">
-            <i data-lucide="bookmark" class="w-4 h-4 ${isBookmarked ? 'fill-current' : ''}"></i>
-          </button>
-        </div>
+    <!-- Pattern-Specific Structured Block -->
+    ${renderQuestionPatternBlock(q)}
 
-        <!-- Stem -->
-        <div class="text-sm sm:text-base font-bold leading-relaxed">
-          ${renderBi(q.hi.stem, q.en.stem)}
-        </div>
-
-        <!-- Pattern-Specific Structured Block -->
-        ${renderQuestionPatternBlock(q)}
-
-        <!-- Options -->
-        <div class="space-y-2.5 pt-1">
-          ${q.hi.options.map((optHi, idx) => {
-            const optEn = q.en.options[idx] || optHi;
-            const letter = ['A', 'B', 'C', 'D'][idx];
-            let cls = 'border-slate-200 dark:border-slate-700 hover:border-brand-400 bg-slate-50/60 dark:bg-slate-800/40';
-            if (showSolution) {
-              if (idx === q.correct_index) {
-                cls = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-200';
-              } else if (idx === chosen && idx !== q.correct_index) {
-                cls = 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-950 dark:text-rose-200';
-              }
-            } else if (idx === chosen) {
-              cls = 'border-brand-600 bg-brand-50 dark:bg-brand-900/30 ring-1 ring-brand-600';
-            }
-            return `
-              <button data-opt="${idx}" class="opt-btn w-full text-left p-3 rounded-xl border transition-all flex items-start gap-3 ${cls}">
-                <span class="w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${
-                  idx === chosen ? 'bg-brand-600 text-white' : 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600'
-                }">${letter}</span>
-                <div class="text-xs sm:text-sm font-medium leading-snug flex-1">
-                  ${renderBi(optHi, optEn)}
-                </div>
-              </button>
-            `;
-          }).join('')}
-        </div>
-
-        <!-- Instant Practice Explanation -->
-        ${showSolution ? `
-          <div class="rounded-2xl p-4 border ${
-            chosen === q.correct_index
-              ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800'
-              : 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800'
-          } space-y-2 fade-in">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-extrabold ${chosen === q.correct_index ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">
-                ${chosen === q.correct_index ? '✓ सही उत्तर! (+2.0 marks)' : '✗ गलत उत्तर — Exam Mode impact: -0.20 marks'}
-              </span>
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300">
-                ${escapeHtml(q.ncert_ref || 'BPSSC Blueprint')}
-              </span>
+    <!-- Options -->
+    <div id="quizOptionsList" class="space-y-2.5 pt-1">
+      ${q.hi.options.map((optHi, idx) => {
+        const optEn = q.en.options[idx] || optHi;
+        const letter = ['A', 'B', 'C', 'D'][idx];
+        const { btnCls, badgeCls } = getQuizOptionClasses(idx, q, chosen, showSolution);
+        return `
+          <button data-opt="${idx}" class="opt-btn w-full text-left p-3 rounded-xl border flex items-start gap-3 ${btnCls}">
+            <span class="opt-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${badgeCls}">${letter}</span>
+            <div class="text-xs sm:text-sm font-medium leading-snug flex-1">
+              ${renderBi(optHi, optEn)}
             </div>
-            <div class="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
-              ${renderBi(q.hi.explanation, q.en.explanation)}
-            </div>
-          </div>
-        ` : ''}
-      </div>
+          </button>
+        `;
+      }).join('')}
+    </div>
 
-      <!-- Footer Navigation -->
-      <div class="flex items-center justify-between gap-2">
-        <button id="prevQBtn" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold disabled:opacity-40" ${activeQuiz.index === 0 ? 'disabled' : ''}>
-          ← Previous
-        </button>
-        <button id="clearOptBtn" class="px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200" ${!isAnswered || activeQuiz.mode === 'practice' ? 'disabled' : ''}>
-          Clear
-        </button>
-        ${activeQuiz.index < total - 1 ? `
-          <button id="nextQBtn" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold">
-            Next →
-          </button>
-        ` : `
-          <button id="finishQBtn" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold">
-            Finish &amp; Scorecard
-          </button>
-        `}
+    <!-- Smoothly Collapsible Instant Practice Explanation -->
+    <div id="quizExplanationSlot" class="exp-collapse ${showSolution ? 'open' : ''}">
+      <div id="quizExplanationInner" class="exp-collapse-inner">
+        ${showSolution ? buildQuizExplanationInnerHtml(q, chosen) : ''}
       </div>
     </div>
   `;
 
-  document.getElementById('exitQuizBtn').addEventListener('click', () => {
-    if (activeQuiz.intervalId) clearInterval(activeQuiz.intervalId);
-    activeQuiz = null;
-    renderApp();
-  });
+  if (direction === 'next' || direction === 'prev') {
+    bodyEl.classList.remove('quiz-slide-next', 'quiz-slide-prev');
+    void bodyEl.offsetWidth;
+    bodyEl.classList.add(direction === 'next' ? 'quiz-slide-next' : 'quiz-slide-prev');
+  }
 
-  document.getElementById('bmToggleBtn').addEventListener('click', () => {
-    if (state.bookmarks.includes(q.id)) {
-      state.bookmarks = state.bookmarks.filter(id => id !== q.id);
-      showToast('Bookmark हटाया गया', 'info');
-    } else {
-      state.bookmarks.push(q.id);
-      showToast('Question Bookmark हो गया ★', 'success');
-    }
-    saveState();
-    renderApp();
-  });
+  const bmBtn = document.getElementById('bmToggleBtn');
+  if (bmBtn) {
+    bmBtn.addEventListener('click', () => {
+      let nowBm = false;
+      if (state.bookmarks.includes(q.id)) {
+        state.bookmarks = state.bookmarks.filter(id => id !== q.id);
+        showToast('Bookmark हटाया गया', 'info');
+      } else {
+        state.bookmarks.push(q.id);
+        nowBm = true;
+        showToast('Question Bookmark हो गया ★', 'success');
+      }
+      saveState();
+      bmBtn.className = `p-1.5 rounded-lg border bm-pop ${nowBm ? 'bg-amber-50 border-amber-300 text-amber-600 dark:bg-amber-950/40 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700 text-slate-400 hover:text-amber-500'}`;
+      const bmIcon = bmBtn.querySelector('svg, [data-lucide]');
+      if (bmIcon) bmIcon.classList.toggle('fill-current', nowBm);
+      bmBtn.classList.remove('bm-pop');
+      void bmBtn.offsetWidth;
+      bmBtn.classList.add('bm-pop');
+    });
+  }
 
-  document.querySelectorAll('.opt-btn').forEach(btn => {
+  bodyEl.querySelectorAll('.opt-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       if (activeQuiz.mode === 'practice' && activeQuiz.answers[q.id] !== undefined) return;
       const optIdx = Number(btn.dataset.opt);
@@ -6937,20 +7131,111 @@ function renderQuizView(container) {
         playSoftSound('click');
         triggerBuddyReaction('think');
       }
-      renderApp();
+      updateQuizOptionVisuals(q, optIdx, 'select');
     });
   });
 
-  const prevBtn = document.getElementById('prevQBtn');
-  if (prevBtn) prevBtn.addEventListener('click', () => { activeQuiz.index--; renderApp(); });
-  const nextBtn = document.getElementById('nextQBtn');
-  if (nextBtn) nextBtn.addEventListener('click', () => { activeQuiz.index++; renderApp(); });
-  const finBtn = document.getElementById('finishQBtn');
-  if (finBtn) finBtn.addEventListener('click', finishQuiz);
+  if (window.lucide && bodyEl.querySelector('[data-lucide]')) {
+    lucide.createIcons();
+  }
+}
+
+function renderQuizView(container) {
+  if (activeQuiz.finished) {
+    renderQuizSummary(container);
+    return;
+  }
+
+  const existingShell = container.querySelector('#quizShell');
+  const launchKey = String(activeQuiz.launchId || activeQuiz.setKey || 'quiz');
+  if (existingShell && existingShell.dataset.launchId === launchKey) {
+    renderQuizQuestion('none');
+    return;
+  }
+
+  const total = activeQuiz.questions.length;
+  container.innerHTML = `
+    <div id="quizShell" data-launch-id="${escapeHtml(launchKey)}" class="space-y-3.5 fade-in w-full">
+      <!-- Quiz Top Bar (persistent — never flashes on option clicks or next/prev) -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="exitQuizBtn" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Exit Quiz">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </button>
+          <div class="min-w-0">
+            <p class="text-xs sm:text-sm font-bold truncate">${escapeHtml(activeQuiz.title)}</p>
+            <p id="quizCounterText" class="text-[11px] text-slate-500">Q ${activeQuiz.index + 1} / ${total} • ${activeQuiz.mode === 'exam' ? 'Exam Mode (+2 / -0.2)' : 'Practice Mode'}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          ${activeQuiz.timerSec > 0 ? `
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold flex items-center gap-1">
+              <i data-lucide="clock" class="w-3.5 h-3.5 text-brand-600"></i>
+              <span id="quizTimerDisplay">${formatTimer(activeQuiz.timerSec)}</span>
+            </span>
+          ` : ''}
+          <button id="paletteBtn" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800">
+            Grid
+          </button>
+          <button id="submitQuizTopBtn" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+            Submit
+          </button>
+        </div>
+      </div>
+
+      <!-- GPU-Accelerated Progress Bar -->
+      <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+        <div id="quizProgressBar" class="quiz-progress-fill h-full w-full bg-brand-600" style="transform: scaleX(${((activeQuiz.index + 1) / Math.max(total, 1)).toFixed(4)})"></div>
+      </div>
+
+      <!-- Question Card -->
+      <div id="quizQuestionCard" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs overflow-hidden">
+        <div id="quizQuestionBody" class="space-y-4"></div>
+      </div>
+
+      <!-- Persistent Footer Navigation -->
+      <div class="flex items-center justify-between gap-2">
+        <button id="prevQBtn" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold disabled:opacity-40 disabled:pointer-events-none" ${activeQuiz.index === 0 ? 'disabled' : ''}>
+          ← Previous
+        </button>
+        <button id="clearOptBtn" class="px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-rose-600 dark:hover:text-rose-400 disabled:opacity-35 disabled:pointer-events-none" disabled>
+          Clear
+        </button>
+        <button id="nextQBtn" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold">
+          Next →
+        </button>
+        <button id="finishQBtn" class="hidden px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold">
+          Finish &amp; Scorecard
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('exitQuizBtn').addEventListener('click', () => {
+    if (activeQuiz.intervalId) clearInterval(activeQuiz.intervalId);
+    activeQuiz = null;
+    renderApp();
+  });
+
+  document.getElementById('prevQBtn').addEventListener('click', () => {
+    if (!activeQuiz || activeQuiz.index <= 0) return;
+    activeQuiz.index--;
+    renderQuizQuestion('prev');
+  });
+  document.getElementById('nextQBtn').addEventListener('click', () => {
+    if (!activeQuiz || activeQuiz.index >= activeQuiz.questions.length - 1) return;
+    activeQuiz.index++;
+    renderQuizQuestion('next');
+  });
+  document.getElementById('finishQBtn').addEventListener('click', finishQuiz);
   document.getElementById('submitQuizTopBtn').addEventListener('click', finishQuiz);
   document.getElementById('clearOptBtn').addEventListener('click', () => {
+    if (!activeQuiz) return;
+    const q = activeQuiz.questions[activeQuiz.index];
+    if (activeQuiz.answers[q.id] === undefined) return;
     delete activeQuiz.answers[q.id];
-    renderApp();
+    playSoftSound('click');
+    updateQuizOptionVisuals(q, -1, 'clear');
   });
 
   document.getElementById('paletteBtn').addEventListener('click', () => {
@@ -6972,12 +7257,16 @@ function renderQuizView(container) {
     openModal('Question Palette', gridHtml);
     document.querySelectorAll('.jump-q-btn').forEach(b => {
       b.addEventListener('click', () => {
-        activeQuiz.index = Number(b.dataset.jump);
+        const target = Number(b.dataset.jump);
+        const dir = target > activeQuiz.index ? 'next' : (target < activeQuiz.index ? 'prev' : 'none');
+        activeQuiz.index = target;
         closeModal();
-        renderApp();
+        renderQuizQuestion(dir);
       });
     });
   });
+
+  renderQuizQuestion('none');
 }
 
 function renderQuestionPatternBlock(q) {
