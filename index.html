@@ -5577,6 +5577,10 @@ function renderHomeView(container) {
     ? Math.round((state.stats.totalCorrect / state.stats.totalAttempted) * 100)
     : 0;
   const netScore = (state.stats.totalCorrect * 2 - state.stats.totalWrong * 0.2).toFixed(1);
+  const latestSaved = getLatestSavedQuizSession();
+  const savedAnsN = latestSaved ? Object.keys(latestSaved.answers || {}).length : 0;
+  const savedTotalN = latestSaved ? (latestSaved.questionCount || (latestSaved.questionIds || []).length) : 0;
+  const savedPct = savedTotalN > 0 ? Math.min(1, savedAnsN / savedTotalN) : 0;
 
   container.innerHTML = `
     <div class="space-y-4 fade-in">
@@ -5607,6 +5611,38 @@ function renderHomeView(container) {
           </button>
         </div>
       </div>
+
+      ${latestSaved ? `
+      <!-- In-Progress Quiz Resume Banner -->
+      <div id="resumeQuizBanner" class="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/70 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <i data-lucide="play" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">Unfinished Quiz</span>
+              <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">${latestSaved.mode === 'exam' ? 'Exam Mode' : 'Practice Mode'}${latestSaved.mode === 'exam' && latestSaved.timerSec > 0 ? ` • ⏱ ${formatTimer(latestSaved.timerSec)}` : ''}</span>
+            </div>
+            <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(latestSaved.title)}</p>
+            <div class="flex items-center gap-2">
+              <div class="flex-1 max-w-[180px] h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                <div class="quiz-progress-fill h-full w-full bg-gradient-to-r from-brand-600 to-indigo-600" style="transform: scaleX(${savedPct.toFixed(4)})"></div>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">${savedAnsN}/${savedTotalN} • Q${Math.min((latestSaved.index || 0) + 1, Math.max(1, savedTotalN))}</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="discardHomeResumeBtn" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 dark:hover:bg-rose-950/30">
+            Discard
+          </button>
+          <button id="resumeHomeBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-extrabold shadow-sm">
+            Resume →
+          </button>
+        </div>
+      </div>
+      ` : ''}
 
       <!-- Hero Daily 5:00 PM Auto Set Card -->
       <section class="bg-gradient-to-br from-brand-800 via-brand-700 to-indigo-800 text-white rounded-3xl p-4 sm:p-6 shadow-lg relative overflow-hidden">
@@ -5798,6 +5834,38 @@ function renderHomeView(container) {
     state.dailyMode = 'exam';
     saveState();
     renderApp();
+  });
+  document.getElementById('resumeHomeBtn')?.addEventListener('click', () => {
+    const saved = getLatestSavedQuizSession();
+    if (!saved) { renderApp(); return; }
+    const qs = resolveSavedQuizQuestions(saved);
+    if (!qs.length) {
+      clearSavedQuizSession(saved.sessionId);
+      showToast('Saved quiz questions unavailable — fresh start karein.', 'warn');
+      renderApp();
+      return;
+    }
+    launchQuiz({
+      title: saved.title,
+      mode: saved.mode,
+      setKey: saved.setKey,
+      questions: [],
+      timerSec: saved.totalTimerSec || saved.timerSec || 0,
+      _skipResumeCheck: true,
+      _resumeSession: saved
+    });
+  });
+  document.getElementById('discardHomeResumeBtn')?.addEventListener('click', () => {
+    const saved = getLatestSavedQuizSession();
+    if (saved) clearSavedQuizSession(saved.sessionId);
+    const banner = document.getElementById('resumeQuizBanner');
+    if (banner) {
+      banner.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
+      banner.style.opacity = '0';
+      banner.style.transform = 'scale(0.98)';
+      setTimeout(() => banner.remove(), 190);
+    }
+    showToast('Saved quiz progress discarded.', 'info');
   });
   document.getElementById('startDailySetBtn').addEventListener('click', () => {
     startDailySet('2026-12-23', state.dailyMode);
@@ -7035,19 +7103,236 @@ function startDailySet(dateKey, mode) {
   });
 }
 
-function launchQuiz({ title, mode, setKey, questions, timerSec }) {
+const QUIZ_SESSIONS_KEY = 'bihar_si_quiz_sessions_v1';
+const QUIZ_SESSIONS_MAX = 5;
+
+function getQuizSessionId({ title, mode, setKey }) {
+  const base = String(setKey || title || 'quiz').toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 64) || 'quiz';
+  return `${String(mode || 'practice').toLowerCase()}::${base}`;
+}
+
+function loadQuizSessions() {
+  try {
+    const raw = localStorage.getItem(QUIZ_SESSIONS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveQuizSessions(map) {
+  try {
+    const entries = Object.entries(map || {}).filter(([, v]) => v && typeof v === 'object');
+    entries.sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+    const pruned = {};
+    entries.slice(0, QUIZ_SESSIONS_MAX).forEach(([k, v]) => { pruned[k] = v; });
+    localStorage.setItem(QUIZ_SESSIONS_KEY, JSON.stringify(pruned));
+  } catch (e) {}
+}
+
+function hasMeaningfulQuizProgress(session) {
+  if (!session || session.finished) return false;
+  const ansCount = Object.keys(session.answers || {}).length;
+  const idx = Number(session.index || 0);
+  const totalT = Number(session.totalTimerSec || 0);
+  const remT = Number(session.timerSec || 0);
+  return ansCount > 0 || idx > 0 || (totalT > 0 && remT > 0 && remT < totalT - 5);
+}
+
+function getSavedQuizSession(sessionId) {
+  const map = loadQuizSessions();
+  const s = map[sessionId];
+  return hasMeaningfulQuizProgress(s) ? s : null;
+}
+
+function getLatestSavedQuizSession() {
+  const list = Object.values(loadQuizSessions()).filter(hasMeaningfulQuizProgress);
+  if (!list.length) return null;
+  list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return list[0];
+}
+
+function clearSavedQuizSession(sessionId) {
+  if (!sessionId) return;
+  const map = loadQuizSessions();
+  if (sessionId in map) {
+    delete map[sessionId];
+    saveQuizSessions(map);
+  }
+}
+
+function saveActiveQuizSession() {
+  if (!activeQuiz || activeQuiz.finished) return;
+  const sessionId = activeQuiz.sessionId || getQuizSessionId(activeQuiz);
+  const snapshot = {
+    sessionId,
+    title: activeQuiz.title,
+    mode: activeQuiz.mode,
+    setKey: activeQuiz.setKey || null,
+    questionIds: (activeQuiz.questions || []).map(q => q.id).filter(Boolean),
+    shuffleSeed: activeQuiz.shuffleSeed || '',
+    shuffleOpts: activeQuiz.shuffleOpts !== false,
+    questionCount: (activeQuiz.questions || []).length,
+    index: activeQuiz.index || 0,
+    answers: { ...(activeQuiz.answers || {}) },
+    combo: activeQuiz.combo || 0,
+    timerSec: activeQuiz.timerSec || 0,
+    totalTimerSec: activeQuiz.totalTimerSec || 0,
+    updatedAt: Date.now()
+  };
+  if (!hasMeaningfulQuizProgress(snapshot)) return;
+  const map = loadQuizSessions();
+  map[sessionId] = snapshot;
+  saveQuizSessions(map);
+}
+
+function buildQuizQuestionLookup(extraQuestions = []) {
+  const lookup = new Map();
+  const sources = [
+    extraQuestions,
+    getAllQuestions(),
+    typeof OFFICIAL_PYQ_2026_QUESTIONS !== 'undefined' ? OFFICIAL_PYQ_2026_QUESTIONS : [],
+    typeof SET3_QUESTIONS !== 'undefined' ? SET3_QUESTIONS : [],
+    ...Object.values(typeof datedSectionCache !== 'undefined' && datedSectionCache ? datedSectionCache : {}).map(d => (d && d.questions) || [])
+  ];
+  sources.forEach(arr => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(q => {
+      if (q && q.id && !lookup.has(q.id)) lookup.set(q.id, q);
+    });
+  });
+  return lookup;
+}
+
+function resolveSavedQuizQuestions(saved, extraQuestions = []) {
+  if (!saved || !Array.isArray(saved.questionIds) || !saved.questionIds.length) return [];
+  const lookup = buildQuizQuestionLookup(extraQuestions);
+  const ordered = saved.questionIds.map(id => lookup.get(id)).filter(Boolean);
+  if (!ordered.length) return [];
+  if (saved.shuffleSeed) {
+    return buildBalancedQuizQuestions(ordered, saved.shuffleSeed, saved.shuffleOpts !== false);
+  }
+  return ordered;
+}
+
+function openResumeQuizModal(cfg, saved) {
+  const total = saved.questionCount || (saved.questionIds || []).length || (cfg.questions || []).length;
+  const answered = Object.keys(saved.answers || {}).length;
+  const pct = total > 0 ? Math.min(1, answered / total) : 0;
+  const modeLabel = saved.mode === 'exam' ? 'Exam Mode (+2 / -0.2)' : 'Practice Mode';
+  const curQ = Math.min(Math.max(1, (saved.index || 0) + 1), Math.max(1, total));
+  const timerInfo = (saved.mode === 'exam' && saved.timerSec > 0)
+    ? `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-mono text-[11px] font-bold">⏱ ${formatTimer(saved.timerSec)} left</span>`
+    : '';
+
+  const bodyHtml = `
+    <div class="space-y-3.5">
+      <div class="space-y-1">
+        <p class="font-bold text-slate-900 dark:text-white leading-snug">${escapeHtml(saved.title || cfg.title)}</p>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200 text-[11px] font-bold">${modeLabel}</span>
+          ${timerInfo}
+        </div>
+      </div>
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <span>${answered} / ${total} Answered</span>
+          <span>Stopped at Q ${curQ}</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+          <div class="quiz-progress-fill h-full w-full bg-gradient-to-r from-brand-600 to-indigo-600" style="transform: scaleX(${pct.toFixed(4)})"></div>
+        </div>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        Pichhla quiz wahin se continue karna hai (Resume), ya naye sire se Q1 se shuru karna hai (Start Fresh)?
+      </p>
+    </div>
+  `;
+  const footerHtml = `
+    <button id="startFreshConfirmBtn" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 dark:hover:bg-rose-950/30 text-xs font-bold">
+      Start Fresh
+    </button>
+    <button id="resumeQuizConfirmBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-extrabold shadow-sm">
+      Resume Quiz →
+    </button>
+  `;
+  openModal('Unfinished Quiz Found', bodyHtml, footerHtml);
+
+  document.getElementById('resumeQuizConfirmBtn')?.addEventListener('click', () => {
+    closeModal();
+    launchQuiz({ ...cfg, _skipResumeCheck: true, _resumeSession: saved });
+  });
+  document.getElementById('startFreshConfirmBtn')?.addEventListener('click', () => {
+    closeModal();
+    clearSavedQuizSession(saved.sessionId);
+    launchQuiz({ ...cfg, _skipResumeCheck: true });
+  });
+}
+
+function launchQuiz(cfg) {
+  const { title, mode, setKey, questions, timerSec, _skipResumeCheck, _resumeSession } = cfg;
+  const sessionId = getQuizSessionId({ title, mode, setKey });
+
+  if (!_skipResumeCheck) {
+    const saved = getSavedQuizSession(sessionId);
+    if (saved) {
+      const checkQs = resolveSavedQuizQuestions(saved, questions);
+      if (checkQs.length > 0) {
+        openResumeQuizModal(cfg, saved);
+        return;
+      }
+      clearSavedQuizSession(sessionId);
+    }
+  }
+
   if (activeQuiz && activeQuiz.intervalId) clearInterval(activeQuiz.intervalId);
-  const preparedQuestions = buildBalancedQuizQuestions(questions, 'quiz_' + Date.now() + '_' + (setKey || 'custom'), state.smartShuffle !== false);
+
+  let preparedQuestions;
+  let shuffleSeed;
+  let shuffleOpts;
+  let startIndex = 0;
+  let startAnswers = {};
+  let startCombo = 0;
+  let startTimer = timerSec || 0;
+  let totalTimer = timerSec || 0;
+
+  if (_resumeSession) {
+    const resolved = resolveSavedQuizQuestions(_resumeSession, questions);
+    if (resolved.length > 0) {
+      preparedQuestions = resolved;
+      shuffleSeed = _resumeSession.shuffleSeed || '';
+      shuffleOpts = _resumeSession.shuffleOpts !== false;
+      startIndex = Math.min(Math.max(0, Number(_resumeSession.index || 0)), resolved.length - 1);
+      startAnswers = { ...(_resumeSession.answers || {}) };
+      startCombo = Number(_resumeSession.combo || 0);
+      totalTimer = Number(_resumeSession.totalTimerSec || timerSec || 0);
+      startTimer = (mode === 'exam' && _resumeSession.timerSec > 0) ? Number(_resumeSession.timerSec) : totalTimer;
+    }
+  }
+
+  if (!preparedQuestions) {
+    shuffleSeed = 'quiz_' + Date.now() + '_' + (setKey || 'custom');
+    shuffleOpts = state.smartShuffle !== false;
+    preparedQuestions = buildBalancedQuizQuestions(questions, shuffleSeed, shuffleOpts);
+  }
+
   activeQuiz = {
     launchId: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 6),
+    sessionId,
     title,
     mode,
-    setKey,
+    setKey: setKey || null,
+    shuffleSeed,
+    shuffleOpts,
     questions: preparedQuestions,
-    index: 0,
-    answers: {}, // qId -> selectedOptionIndex
+    index: startIndex,
+    answers: startAnswers, // qId -> selectedOptionIndex
     flagged: {},
-    timerSec: timerSec || 0,
+    combo: startCombo,
+    timerSec: startTimer,
+    totalTimerSec: totalTimer,
     intervalId: null,
     finished: false,
     statsRecorded: false
@@ -7059,6 +7344,7 @@ function launchQuiz({ title, mode, setKey, questions, timerSec }) {
       activeQuiz.timerSec--;
       const tEl = document.getElementById('quizTimerDisplay');
       if (tEl) tEl.textContent = formatTimer(activeQuiz.timerSec);
+      if (activeQuiz.timerSec % 5 === 0) saveActiveQuizSession();
       if (activeQuiz.timerSec <= 0) {
         finishQuiz();
       }
@@ -7291,6 +7577,7 @@ function renderQuizQuestion(direction = 'none') {
         triggerBuddyReaction('think');
       }
       updateQuizOptionVisuals(q, optIdx, 'select');
+      saveActiveQuizSession();
     });
   });
 
@@ -7371,6 +7658,10 @@ function renderQuizView(container) {
   `;
 
   document.getElementById('exitQuizBtn').addEventListener('click', () => {
+    if (activeQuiz && hasMeaningfulQuizProgress(activeQuiz)) {
+      saveActiveQuizSession();
+      showToast('Progress save ho gaya — Resume anytime!', 'info');
+    }
     if (activeQuiz.intervalId) clearInterval(activeQuiz.intervalId);
     activeQuiz = null;
     renderApp();
@@ -7379,11 +7670,13 @@ function renderQuizView(container) {
   document.getElementById('prevQBtn').addEventListener('click', () => {
     if (!activeQuiz || activeQuiz.index <= 0) return;
     activeQuiz.index--;
+    saveActiveQuizSession();
     renderQuizQuestion('prev');
   });
   document.getElementById('nextQBtn').addEventListener('click', () => {
     if (!activeQuiz || activeQuiz.index >= activeQuiz.questions.length - 1) return;
     activeQuiz.index++;
+    saveActiveQuizSession();
     renderQuizQuestion('next');
   });
   document.getElementById('finishQBtn').addEventListener('click', finishQuiz);
@@ -7395,6 +7688,11 @@ function renderQuizView(container) {
     delete activeQuiz.answers[q.id];
     playSoftSound('click');
     updateQuizOptionVisuals(q, -1, 'clear');
+    if (hasMeaningfulQuizProgress(activeQuiz)) {
+      saveActiveQuizSession();
+    } else {
+      clearSavedQuizSession(activeQuiz.sessionId);
+    }
   });
 
   document.getElementById('paletteBtn').addEventListener('click', () => {
@@ -7419,6 +7717,7 @@ function renderQuizView(container) {
         const target = Number(b.dataset.jump);
         const dir = target > activeQuiz.index ? 'next' : (target < activeQuiz.index ? 'prev' : 'none');
         activeQuiz.index = target;
+        saveActiveQuizSession();
         closeModal();
         renderQuizQuestion(dir);
       });
@@ -7494,6 +7793,7 @@ function finishQuiz() {
     activeQuiz.intervalId = null;
   }
   activeQuiz.finished = true;
+  clearSavedQuizSession(activeQuiz.sessionId);
 
   if (!activeQuiz.statsRecorded) {
     activeQuiz.statsRecorded = true;
@@ -7796,7 +8096,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.scrollY > 60) window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
-      if (activeQuiz && activeQuiz.intervalId) clearInterval(activeQuiz.intervalId);
+      if (activeQuiz) {
+        if (hasMeaningfulQuizProgress(activeQuiz)) {
+          saveActiveQuizSession();
+          showToast('Quiz progress saved — Resume anytime!', 'info');
+        }
+        if (activeQuiz.intervalId) clearInterval(activeQuiz.intervalId);
+      }
       activeQuiz = null;
       const curIdx = TAB_ORDER.indexOf(state.tab);
       const nextIdx = TAB_ORDER.indexOf(nextTab);
@@ -7807,6 +8113,13 @@ document.addEventListener('DOMContentLoaded', () => {
       renderApp();
       if (window.scrollY > 60) window.scrollTo({ top: 0, behavior: 'smooth' });
     });
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && activeQuiz && !activeQuiz.finished) saveActiveQuizSession();
+  });
+  window.addEventListener('pagehide', () => {
+    if (activeQuiz && !activeQuiz.finished) saveActiveQuizSession();
   });
 
   document.querySelectorAll('.lang-btn').forEach(btn => {

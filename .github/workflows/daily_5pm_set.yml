@@ -5,6 +5,12 @@ on:
     # 11:15 UTC = 4:45 PM IST daily
     - cron: '15 11 * * *'
   workflow_dispatch:
+    inputs:
+      force_section_bank:
+        description: 'Force regenerate weekly NCERT section-wise bank today?'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -27,12 +33,13 @@ jobs:
           pip install --upgrade requests "google-genai>=2.25.0" "edge-tts>=7.0.0"
           which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
 
-      - name: Generate Daily 100Q Set, Section Bank, 10 PIB/CA Notes & Study-Group Audio Quiz MP3
+      - name: Generate Daily 100Q Set, Weekly Section Bank, 10 PIB/CA Notes & Study-Group Audio Quiz MP3
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           APP_URL: ${{ secrets.APP_URL }}
+          FORCE_SECTION_BANK: ${{ github.event.inputs.force_section_bank || 'false' }}
         run: python scripts/generate_daily_set.py
 
       - name: Commit and push updated sets & audio podcast

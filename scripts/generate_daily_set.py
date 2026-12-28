@@ -41,6 +41,7 @@ CA_LATEST_FILE = SETS_DIR / "ca_latest.json"
 CA_ARCHIVE_FILE = SETS_DIR / "ca_archive.json"
 LATEST_PODCAST_FILE = SETS_DIR / "latest_ca_podcast.mp3"
 ARCHIVE_MANIFEST_FILE = SETS_DIR / "archive_manifest.json"
+SECTION_BANK_INTERVAL_DAYS = max(1, int(os.environ.get("SECTION_BANK_INTERVAL_DAYS", "7") or "7"))
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 MODEL_NAME = "gemini-helium"
@@ -690,18 +691,77 @@ def synthesize_ca_podcast(
         return False
 
 
-def send_telegram(set_no: int, date_label: str, daily_n: int, sec_n: int, ca_q_n: int, app_url: str) -> None:
+def should_generate_section_bank(
+    now_ist: datetime.datetime,
+    existing_latest: Dict[str, Any],
+    existing_bank: Dict[str, Any],
+    force: bool = False,
+    interval_days: int = SECTION_BANK_INTERVAL_DAYS,
+) -> tuple[bool, str]:
+    """Generate the NCERT section-wise quiz bank once a week (Sunday IST, >=7 days, empty bank, or forced)."""
+    if force:
+        return True, "forced by FORCE_SECTION_BANK"
+    if not isinstance(existing_bank, dict) or not existing_bank.get("questions"):
+        return True, "section bank is empty"
+
+    last_date: datetime.date | None = None
+    for raw_val in (
+        existing_bank.get("last_generated_date"),
+        existing_latest.get("date") if isinstance(existing_latest, dict) else "",
+    ):
+        s = str(raw_val or "").strip()
+        if s:
+            try:
+                last_date = datetime.date.fromisoformat(s[:10])
+                break
+            except ValueError:
+                pass
+    if last_date is None:
+        raw_lbl = str(existing_bank.get("updated_at") or "").strip()
+        if raw_lbl:
+            try:
+                last_date = datetime.datetime.strptime(raw_lbl, "%d %b %Y").date()
+            except ValueError:
+                pass
+
+    if last_date is None:
+        return True, "no previous generation date found"
+
+    days_since = (now_ist.date() - last_date).days
+    if now_ist.weekday() == 6 and days_since >= 1:
+        return True, f"weekly Sunday run (last: {last_date.isoformat()}, {days_since}d ago)"
+    if days_since >= interval_days:
+        return True, f"{days_since}d elapsed since last run ({last_date.isoformat()})"
+
+    next_due = (last_date + datetime.timedelta(days=interval_days)).strftime("%d %b %Y")
+    return False, f"last generated {last_date.isoformat()} ({days_since}d ago); next weekly run ~{next_due} (or Sunday)"
+
+
+def send_telegram(
+    set_no: int,
+    date_label: str,
+    daily_n: int,
+    sec_n: int,
+    ca_q_n: int,
+    app_url: str,
+    sec_note: str = "",
+) -> None:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token or not chat_id:
         print("Telegram credentials not set; skipping alert.")
         return
 
+    sec_line = (
+        f"• Weekly Section-wise NCERT + PYQs: *+{sec_n} Naye Qs*\n"
+        if sec_n > 0
+        else f"• Section-wise NCERT Bank: _{sec_note or 'Weekly only — skipped today'}_\n"
+    )
     msg = (
         f"🚨 *Bihar SI Mains Pro — 4:55 PM Update!*\n\n"
         f"📘 *Daily Mains Set #{set_no}* ({date_label}) live hone wala hai:\n"
         f"• Full Mains Set: *{daily_n} Bilingual Qs* (Balanced A/B/C/D)\n"
-        f"• Fresh Section-wise NCERT + Bihar SI PYQs: *+{sec_n} Naye Qs*\n"
+        f"{sec_line}"
         f"• Daily PIB & Current Affairs: *10 Bilingual Notes (with Memory Tricks) + {ca_q_n} CA MCQs*\n"
         f"• 🎙️ *Daily Study-Group Audio Quiz* (Ananya & Aarav) Ready!\n"
     )
@@ -795,92 +855,111 @@ def main() -> None:
         ("Section — Maths & Reasoning (20 Qs)", "maths_reasoning", 20, "10 maths (subject='maths') + 10 reasoning (subject='reasoning'), mix of 8 Bihar SI PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 12 Expected (source_type='expected_ncert', pyq_tag='NCERT Expected')"),
     ]
 
-    sec_qs_raw = []
-    for s_name, s_key, s_cnt, s_desc in section_batches:
-        subj_rule = (
-            "Set subject='maths' for 10 questions and subject='reasoning' for 10 questions."
-            if s_key == "maths_reasoning"
-            else f"Set subject='{s_key}' for ALL {s_cnt} questions."
-        )
-        sec_prompt = (
-            f"Generate EXACTLY {s_cnt} brand-new, high-yield bilingual section-wise quiz questions for {date_str} "
-            f"(COMPLETELY DIFFERENT from the Daily Mains Set above).\n"
-            f"Subject Rule: {subj_rule}\n"
-            f"Source Mix: {s_desc}\n"
-            f"Pattern Mix: include assertion_reason, multi_statement, match_columns, chronology, and standard_mcq.\n"
-            f"Avoid repeating these recent stems: {json.dumps(excluded[-120:], ensure_ascii=False)}\n"
-            f"Return ONLY a JSON array of {s_cnt} question objects."
-        )
-        try:
-            batch_qs = generate_question_batch(client, s_name, s_cnt, sec_prompt)
-            for q in batch_qs:
-                if s_key != "maths_reasoning":
-                    q["subject"] = s_key
-            sec_qs_raw.extend(batch_qs)
-            excluded.extend([q["en"]["stem"][:90] for q in batch_qs])
-        except Exception as exc:
-            print(f"[WARN] Full batch failed for {s_name} ({exc}); falling back to 2x10 micro-batches...")
-            half_qs: List[Dict[str, Any]] = []
-            half_cnt = max(1, s_cnt // 2)
-            for part_idx in (1, 2):
-                if s_key == "maths_reasoning":
-                    p_subj = "maths" if part_idx == 1 else "reasoning"
-                    p_rule = f"Set subject='{p_subj}' for ALL {half_cnt} questions."
-                    p_desc = f"4 Bihar SI PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 6 Expected (source_type='expected_ncert', pyq_tag='NCERT Expected') for {p_subj}"
-                else:
-                    p_rule = f"Set subject='{s_key}' for ALL {half_cnt} questions."
-                    p_desc = f"4 Bihar SI/BPSC PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 6 NCERT Expected (source_type='expected_ncert', pyq_tag='NCERT Expected')"
-                micro_prompt = (
-                    f"Generate EXACTLY {half_cnt} brand-new, high-yield bilingual section-wise quiz questions for {date_str} (Part {part_idx}/2).\n"
-                    f"Subject Rule: {p_rule}\n"
-                    f"Source Mix: {p_desc}\n"
-                    f"Pattern Mix: include assertion_reason, multi_statement, match_columns, chronology, and standard_mcq.\n"
-                    f"Avoid repeating these recent stems: {json.dumps(excluded[-120:], ensure_ascii=False)}\n"
-                    f"Return ONLY a JSON array of {half_cnt} question objects."
-                )
-                try:
-                    part_qs = generate_question_batch(client, f"{s_name} [Part {part_idx}/2]", half_cnt, micro_prompt)
-                    for q in part_qs:
-                        if s_key != "maths_reasoning":
-                            q["subject"] = s_key
-                        else:
-                            q["subject"] = "maths" if part_idx == 1 else "reasoning"
-                    half_qs.extend(part_qs)
-                    excluded.extend([q["en"]["stem"][:90] for q in part_qs])
-                except Exception as micro_exc:
-                    print(f"[WARN] Micro-batch {part_idx}/2 also failed for {s_name}: {micro_exc}")
-                time.sleep(2)
-            if half_qs:
-                sec_qs_raw.extend(half_qs)
-                print(f"[RECOVERY] Recovered {len(half_qs)}/{s_cnt} questions for {s_name} via micro-batches.")
-        time.sleep(3)
-
-    final_sec_qs = balance_options(sec_qs_raw, date_str + "_sec", "sec") if sec_qs_raw else []
-
-    sec_by_subject = {}
-    for q in final_sec_qs:
-        subj = q.get("subject", "other")
-        sec_by_subject[subj] = sec_by_subject.get(subj, 0) + 1
-
-    sec_latest_payload = {
-        "set_no": set_no,
-        "date": date_str,
-        "date_label": date_label,
-        "count": len(final_sec_qs),
-        "by_subject": sec_by_subject,
-        "questions": final_sec_qs,
-    }
-    (day_dir / "section_wise_set.json").write_text(json.dumps(sec_latest_payload, ensure_ascii=False), encoding="utf-8")
-    SECTION_LATEST_FILE.write_text(json.dumps(sec_latest_payload, ensure_ascii=False), encoding="utf-8")
-
+    existing_sec_latest = load_json(SECTION_LATEST_FILE, {})
     existing_sec_bank = load_json(SECTION_BANK_FILE, {"updated_at": "", "questions": []})
-    old_sec_qs = existing_sec_bank.get("questions", [])
-    seen_stems = {q["en"]["stem"][:80].lower() for q in final_sec_qs}
-    merged_sec_qs = final_sec_qs + [q for q in old_sec_qs if q.get("en", {}).get("stem", "")[:80].lower() not in seen_stems]
-    SECTION_BANK_FILE.write_text(
-        json.dumps({"updated_at": date_label, "total": len(merged_sec_qs[:1500]), "questions": merged_sec_qs[:1500]}, ensure_ascii=False),
-        encoding="utf-8",
+    force_sec = os.environ.get("FORCE_SECTION_BANK", "").strip().lower() in ("1", "true", "yes")
+    run_section_bank, sec_reason = should_generate_section_bank(
+        now_ist, existing_sec_latest, existing_sec_bank, force=force_sec
     )
+
+    sec_qs_raw = []
+    final_sec_qs: List[Dict[str, Any]] = []
+    sec_by_subject: Dict[str, int] = {}
+    if not run_section_bank:
+        print(f"[SKIP] Weekly NCERT Section-wise Bank skipped ({sec_reason}). Preserving existing {len(existing_sec_bank.get('questions', []))} Qs.")
+    else:
+        print(f"[RUN] Generating Weekly NCERT Section-wise Bank ({sec_reason})...")
+        for s_name, s_key, s_cnt, s_desc in section_batches:
+            subj_rule = (
+                "Set subject='maths' for 10 questions and subject='reasoning' for 10 questions."
+                if s_key == "maths_reasoning"
+                else f"Set subject='{s_key}' for ALL {s_cnt} questions."
+            )
+            sec_prompt = (
+                f"Generate EXACTLY {s_cnt} brand-new, high-yield bilingual section-wise quiz questions for {date_str} "
+                f"(COMPLETELY DIFFERENT from the Daily Mains Set above).\n"
+                f"Subject Rule: {subj_rule}\n"
+                f"Source Mix: {s_desc}\n"
+                f"Pattern Mix: include assertion_reason, multi_statement, match_columns, chronology, and standard_mcq.\n"
+                f"Avoid repeating these recent stems: {json.dumps(excluded[-120:], ensure_ascii=False)}\n"
+                f"Return ONLY a JSON array of {s_cnt} question objects."
+            )
+            try:
+                batch_qs = generate_question_batch(client, s_name, s_cnt, sec_prompt)
+                for q in batch_qs:
+                    if s_key != "maths_reasoning":
+                        q["subject"] = s_key
+                sec_qs_raw.extend(batch_qs)
+                excluded.extend([q["en"]["stem"][:90] for q in batch_qs])
+            except Exception as exc:
+                print(f"[WARN] Full batch failed for {s_name} ({exc}); falling back to 2x10 micro-batches...")
+                half_qs: List[Dict[str, Any]] = []
+                half_cnt = max(1, s_cnt // 2)
+                for part_idx in (1, 2):
+                    if s_key == "maths_reasoning":
+                        p_subj = "maths" if part_idx == 1 else "reasoning"
+                        p_rule = f"Set subject='{p_subj}' for ALL {half_cnt} questions."
+                        p_desc = f"4 Bihar SI PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 6 Expected (source_type='expected_ncert', pyq_tag='NCERT Expected') for {p_subj}"
+                    else:
+                        p_rule = f"Set subject='{s_key}' for ALL {half_cnt} questions."
+                        p_desc = f"4 Bihar SI/BPSC PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 6 NCERT Expected (source_type='expected_ncert', pyq_tag='NCERT Expected')"
+                    micro_prompt = (
+                        f"Generate EXACTLY {half_cnt} brand-new, high-yield bilingual section-wise quiz questions for {date_str} (Part {part_idx}/2).\n"
+                        f"Subject Rule: {p_rule}\n"
+                        f"Source Mix: {p_desc}\n"
+                        f"Pattern Mix: include assertion_reason, multi_statement, match_columns, chronology, and standard_mcq.\n"
+                        f"Avoid repeating these recent stems: {json.dumps(excluded[-120:], ensure_ascii=False)}\n"
+                        f"Return ONLY a JSON array of {half_cnt} question objects."
+                    )
+                    try:
+                        part_qs = generate_question_batch(client, f"{s_name} [Part {part_idx}/2]", half_cnt, micro_prompt)
+                        for q in part_qs:
+                            if s_key != "maths_reasoning":
+                                q["subject"] = s_key
+                            else:
+                                q["subject"] = "maths" if part_idx == 1 else "reasoning"
+                        half_qs.extend(part_qs)
+                        excluded.extend([q["en"]["stem"][:90] for q in part_qs])
+                    except Exception as micro_exc:
+                        print(f"[WARN] Micro-batch {part_idx}/2 also failed for {s_name}: {micro_exc}")
+                    time.sleep(2)
+                if half_qs:
+                    sec_qs_raw.extend(half_qs)
+                    print(f"[RECOVERY] Recovered {len(half_qs)}/{s_cnt} questions for {s_name} via micro-batches.")
+            time.sleep(3)
+
+        final_sec_qs = balance_options(sec_qs_raw, date_str + "_sec", "sec") if sec_qs_raw else []
+        for q in final_sec_qs:
+            subj = q.get("subject", "other")
+            sec_by_subject[subj] = sec_by_subject.get(subj, 0) + 1
+
+        if final_sec_qs:
+            sec_latest_payload = {
+                "set_no": set_no,
+                "date": date_str,
+                "date_label": date_label,
+                "count": len(final_sec_qs),
+                "by_subject": sec_by_subject,
+                "questions": final_sec_qs,
+            }
+            (day_dir / "section_wise_set.json").write_text(json.dumps(sec_latest_payload, ensure_ascii=False), encoding="utf-8")
+            SECTION_LATEST_FILE.write_text(json.dumps(sec_latest_payload, ensure_ascii=False), encoding="utf-8")
+
+            old_sec_qs = existing_sec_bank.get("questions", [])
+            seen_stems = {q["en"]["stem"][:80].lower() for q in final_sec_qs}
+            merged_sec_qs = final_sec_qs + [q for q in old_sec_qs if q.get("en", {}).get("stem", "")[:80].lower() not in seen_stems]
+            SECTION_BANK_FILE.write_text(
+                json.dumps(
+                    {
+                        "updated_at": date_label,
+                        "last_generated_date": date_str,
+                        "total": len(merged_sec_qs[:1500]),
+                        "questions": merged_sec_qs[:1500],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
 
     # ------------------------------------------------------------
     # PART 3: Daily PIB & Current Affairs (10 Bilingual Notes + Memory Tricks + 10 CA MCQs)
@@ -1010,7 +1089,7 @@ def main() -> None:
         "set_no": set_no,
         "folder": f"sets/{date_str}",
         "mains_file": f"sets/{date_str}/mains_set_100q.json",
-        "section_file": f"sets/{date_str}/section_wise_set.json",
+        "section_file": f"sets/{date_str}/section_wise_set.json" if final_sec_qs else "",
         "ca_file": f"sets/{date_str}/current_affairs.json",
         "podcast_file": podcast_audio_rel,
         "mains_count": len(final_daily_qs),
@@ -1026,8 +1105,17 @@ def main() -> None:
     hist["recent_stems"] = excluded[-1800:]
     HISTORY_FILE.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"DONE | Daily: {len(final_daily_qs)} Qs | Section Bank: +{len(final_sec_qs)} Qs | CA: {len(ca_notes)} notes + {len(final_ca_qs)} MCQs")
-    send_telegram(set_no, date_label, len(final_daily_qs), len(final_sec_qs), len(final_ca_qs), os.environ.get("APP_URL", "").strip())
+    sec_summary = f"+{len(final_sec_qs)} Qs" if final_sec_qs else f"SKIPPED ({sec_reason})"
+    print(f"DONE | Daily: {len(final_daily_qs)} Qs | Section Bank: {sec_summary} | CA: {len(ca_notes)} notes + {len(final_ca_qs)} MCQs")
+    send_telegram(
+        set_no,
+        date_label,
+        len(final_daily_qs),
+        len(final_sec_qs),
+        len(final_ca_qs),
+        os.environ.get("APP_URL", "").strip(),
+        sec_note="" if final_sec_qs else f"Weekly only ({sec_reason})",
+    )
 
 
 if __name__ == "__main__":
