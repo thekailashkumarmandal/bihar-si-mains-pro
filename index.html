@@ -2238,6 +2238,257 @@ function screenToWorld(sx, sy, zPlane = 0) {
   return { x: pos.x, y: pos.y };
 }
 
+// Shared 4-band toon gradient singleton (never disposed during character swaps)
+let _toonGradMap = null;
+function getToonGradientMap() {
+  if (_toonGradMap) return _toonGradMap;
+  const bands = [118, 178, 228, 255];
+  const data = new Uint8Array(bands.length * 4);
+  for (let i = 0; i < bands.length; i++) {
+    const v = bands[i];
+    data[i * 4] = v;
+    data[i * 4 + 1] = v;
+    data[i * 4 + 2] = v;
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, bands.length, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.userData = { shared: true };
+  tex.needsUpdate = true;
+  _toonGradMap = tex;
+  return _toonGradMap;
+}
+
+function createCanvasTex(size, drawFn) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  drawFn(ctx, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function makeBodyTexture(charId) {
+  return createCanvasTex(256, (ctx, s) => {
+    const g = ctx.createLinearGradient(0, 0, 0, s);
+    if (charId === 'sprout') {
+      g.addColorStop(0, '#5ef246');
+      g.addColorStop(0.55, '#38d22b');
+      g.addColorStop(1, '#1da420');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, s, s);
+      // Soft leaf-mottled highlights and forest spots
+      ctx.fillStyle = 'rgba(183, 247, 99, 0.30)';
+      [[42, 60, 22], [186, 52, 18], [120, 118, 28], [64, 178, 16]].forEach(([x, y, r]) => {
+        ctx.beginPath(); ctx.ellipse(x, y, r * 1.25, r * 0.72, 0.35, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = 'rgba(17, 54, 28, 0.14)';
+      [[28, 130, 12], [218, 136, 14], [154, 198, 18]].forEach(([x, y, r]) => {
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      });
+    } else if (charId === 'spark') {
+      g.addColorStop(0, '#ffef42');
+      g.addColorStop(0.5, '#ffda08');
+      g.addColorStop(1, '#ffb300');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, s, s);
+      // Warm sunlit shoulder sheen
+      const rad = ctx.createRadialGradient(s * 0.5, s * 0.25, 10, s * 0.5, s * 0.3, s * 0.45);
+      rad.addColorStop(0, 'rgba(255, 255, 210, 0.45)');
+      rad.addColorStop(1, 'rgba(255, 255, 210, 0)');
+      ctx.fillStyle = rad;
+      ctx.fillRect(0, 0, s, s);
+      // Subtle espresso dorsal stripes wrapped at UV back seam (u ~ 0.75)
+      ctx.fillStyle = '#3b1e0e';
+      [0.40, 0.62].forEach((vy) => {
+        ctx.beginPath();
+        ctx.ellipse(s * 0.75, s * vy, s * 0.19, s * 0.055, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (charId === 'fluffy') {
+      g.addColorStop(0, '#f08733');
+      g.addColorStop(0.55, '#d66a1f');
+      g.addColorStop(1, '#9d3d10');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, s, s);
+      // Painterly directional fur strokes
+      for (let i = 0; i < 64; i++) {
+        const x = ((i * 37) % s);
+        const y = ((i * 53) % s);
+        ctx.strokeStyle = i % 3 === 0 ? 'rgba(255, 240, 194, 0.28)' : 'rgba(92, 34, 8, 0.16)';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + 4, y + 10, x - 2, y + 20);
+        ctx.stroke();
+      }
+    } else if (charId === 'blaze') {
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.62, '#fff5ed');
+      g.addColorStop(1, '#ffd4bf');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, s, s);
+      // Subtle warm peach blush shading so ivory pops on light cards
+      const cheekGrad = ctx.createRadialGradient(s * 0.5, s * 0.85, 16, s * 0.5, s * 0.85, s * 0.55);
+      cheekGrad.addColorStop(0, 'rgba(255, 129, 58, 0.22)');
+      cheekGrad.addColorStop(1, 'rgba(255, 129, 58, 0)');
+      ctx.fillStyle = cheekGrad;
+      ctx.fillRect(0, 0, s, s);
+    } else {
+      // Aqua glossy cerulean-to-turquoise gradient with dorsal cobalt spots
+      g.addColorStop(0, '#38e8ff');
+      g.addColorStop(0.5, '#06b6f4');
+      g.addColorStop(1, '#0268b8');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, s, s);
+      ctx.fillStyle = 'rgba(2, 72, 136, 0.34)';
+      [[172, 54, 15], [198, 102, 20], [166, 154, 16], [210, 186, 12], [68, 72, 10]].forEach(([x, y, r]) => {
+        ctx.beginPath(); ctx.ellipse(x, y, r * 1.15, r * 0.85, 0.2, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = 'rgba(224, 252, 255, 0.28)';
+      [[90, 48, 18], [136, 92, 11]].forEach(([x, y, r]) => {
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+  });
+}
+
+function makeLeafTexture() {
+  return createCanvasTex(128, (ctx, s) => {
+    const g = ctx.createLinearGradient(0, s, s, 0);
+    g.addColorStop(0, '#16a34a');
+    g.addColorStop(0.55, '#4ade80');
+    g.addColorStop(1, '#bef264');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+    // Midrib and lateral veins
+    ctx.strokeStyle = 'rgba(20, 83, 45, 0.48)';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(8, s * 0.5); ctx.lineTo(s - 8, s * 0.5); ctx.stroke();
+    ctx.lineWidth = 2.5;
+    for (let x = 26; x < s - 16; x += 22) {
+      ctx.beginPath(); ctx.moveTo(x, s * 0.5); ctx.lineTo(x + 14, s * 0.2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, s * 0.5); ctx.lineTo(x + 14, s * 0.8); ctx.stroke();
+    }
+  });
+}
+
+function makeFinTexture() {
+  return createCanvasTex(128, (ctx, s) => {
+    const g = ctx.createLinearGradient(0, 0, 0, s);
+    g.addColorStop(0, '#fff066');
+    g.addColorStop(0.55, '#ffd000');
+    g.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = 'rgba(180, 83, 9, 0.42)';
+    ctx.lineWidth = 3.5;
+    for (let x = 16; x < s; x += 20) {
+      ctx.beginPath(); ctx.moveTo(x, s); ctx.quadraticCurveTo(x + 6, s * 0.45, x - 4, 8); ctx.stroke();
+    }
+  });
+}
+
+function makeEyeIrisTexture(irisHex = '#15803d', rimHex = '#052e16', pupilScale = 0.54) {
+  return createCanvasTex(256, (ctx, s) => {
+    const cx = s * 0.5;
+    const cy = s * 0.5;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, s, s);
+    // Deep iris outer ring
+    const ir = s * 0.40;
+    const g = ctx.createRadialGradient(cx, cy + ir * 0.18, ir * 0.12, cx, cy, ir);
+    g.addColorStop(0, irisHex);
+    g.addColorStop(0.72, irisHex);
+    g.addColorStop(1, rimHex);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, ir, 0, Math.PI * 2); ctx.fill();
+    // Bright lower crescent bounce (anime jewel eye glow)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.beginPath(); ctx.ellipse(cx, cy + ir * 0.42, ir * 0.58, ir * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+    // Crisp dark upper lash shadow
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.55)';
+    ctx.beginPath(); ctx.arc(cx, cy - ir * 0.14, ir * 0.92, Math.PI, Math.PI * 2); ctx.fill();
+    // Deep glossy pupil
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath(); ctx.arc(cx, cy, ir * pupilScale, 0, Math.PI * 2); ctx.fill();
+    // Double anime catchlights + tiny twinkle
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(cx + ir * 0.30, cy - ir * 0.30, ir * 0.22, ir * 0.17, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx - ir * 0.28, cy + ir * 0.28, ir * 0.10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + ir * 0.08, cy + ir * 0.44, ir * 0.05, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+function makeAuraRingTexture(innerRgba = 'rgba(74, 222, 128, 0.55)', outerRgba = 'rgba(74, 222, 128, 0)') {
+  return createCanvasTex(256, (ctx, s) => {
+    const cx = s * 0.5;
+    const cy = s * 0.5;
+    ctx.clearRect(0, 0, s, s);
+    const g = ctx.createRadialGradient(cx, cy, s * 0.10, cx, cy, s * 0.49);
+    g.addColorStop(0, innerRgba);
+    g.addColorStop(0.55, innerRgba.replace(/[\d.]+\)$/, '0.24)'));
+    g.addColorStop(1, outerRgba);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, s * 0.49, 0, Math.PI * 2); ctx.fill();
+    // Crisp rune ring dots (subtle live-wallpaper glow ring)
+    ctx.strokeStyle = innerRgba.replace(/[\d.]+\)$/, '0.70)');
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(cx, cy, s * 0.38, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * s * 0.38, cy + Math.sin(a) * s * 0.38, i % 2 === 0 ? 5 : 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+function addToonOutline(mesh, colorHex, thickness = 1.065) {
+  if (!mesh || !mesh.geometry) return null;
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.BackSide });
+  const outline = new THREE.Mesh(mesh.geometry, mat);
+  if (Array.isArray(thickness)) {
+    outline.scale.set(thickness[0], thickness[1], thickness[2]);
+  } else {
+    outline.scale.setScalar(thickness);
+  }
+  outline.userData.isOutline = true;
+  mesh.add(outline);
+  return outline;
+}
+
+function dispose3DRig(rig) {
+  if (!rig || !rig.root) return;
+  const geos = new Set();
+  const mats = new Set();
+  const texs = new Set();
+  rig.root.traverse((obj) => {
+    if (obj.geometry) geos.add(obj.geometry);
+    if (obj.material) {
+      const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+      list.forEach((m) => {
+        if (!m) return;
+        mats.add(m);
+        ['map', 'emissiveMap', 'alphaMap', 'gradientMap', 'roughnessMap', 'metalnessMap'].forEach((k) => {
+          const t = m[k];
+          if (t && (!t.userData || !t.userData.shared)) texs.add(t);
+        });
+      });
+    }
+  });
+  texs.forEach((t) => { if (typeof t.dispose === 'function') t.dispose(); });
+  mats.forEach((m) => { if (typeof m.dispose === 'function') m.dispose(); });
+  geos.forEach((g) => { if (typeof g.dispose === 'function') g.dispose(); });
+}
+
 function build3DSidekickRig(charId) {
   if (typeof THREE === 'undefined') return null;
   const root = new THREE.Group();
@@ -2590,24 +2841,24 @@ function initWebGLSidekick() {
   glRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   glRenderer.setSize(window.innerWidth, window.innerHeight);
   glRenderer.outputEncoding = THREE.sRGBEncoding;
-  glRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-  glRenderer.toneMappingExposure = 1.08;
+  glRenderer.toneMapping = THREE.NoToneMapping;
+  glRenderer.toneMappingExposure = 1.0;
 
   glScene = new THREE.Scene();
   glCamera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(window.innerHeight, 1), 0.1, 100);
   glCamera.position.set(0, 0.35, 14.5);
 
-  // Rich, Punchy Pixar Studio Lighting (No washed-out fade!)
-  const hemi = new THREE.HemisphereLight(0xfff7ed, 0x1e293b, 0.62);
+  // Crisp, Saturated Anime-Toy Studio Lighting (zero ACES washout!)
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x334155, 0.78);
   glScene.add(hemi);
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.38);
-  keyLight.position.set(5, 9, 9);
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+  keyLight.position.set(4.5, 8.5, 10);
   glScene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.85);
-  rimLight.position.set(-7, 4, -5);
+  const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.72);
+  rimLight.position.set(-7, 4.5, -5.5);
   glScene.add(rimLight);
-  const warmBounce = new THREE.PointLight(0xfbbf24, 0.42, 22);
-  warmBounce.position.set(3, -3, 6);
+  const warmBounce = new THREE.PointLight(0xfde68a, 0.35, 20);
+  warmBounce.position.set(3, -2.5, 6);
   glScene.add(warmBounce);
 
   swap3DCharacter(activeSidekickId);
@@ -2622,7 +2873,10 @@ function initWebGLSidekick() {
 
 function swap3DCharacter(charId) {
   if (!glScene) return;
-  if (glRig && glRig.root) glScene.remove(glRig.root);
+  if (glRig && glRig.root) {
+    glScene.remove(glRig.root);
+    dispose3DRig(glRig);
+  }
   glRig = build3DSidekickRig(charId);
   if (glRig) glScene.add(glRig.root);
 }
