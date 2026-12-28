@@ -2494,41 +2494,79 @@ function build3DSidekickRig(charId) {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, charId === 'blaze' ? 0.82 : 0.72, 0.04);
+  headGroup.position.set(0, charId === 'blaze' ? 0.84 : 0.73, 0.04);
   bodyGroup.add(headGroup);
   root.add(bodyGroup);
 
-  const satMat = (hex, rough = 0.44, emissiveHex = 0x000000, emissiveInt = 0.08) =>
-    new THREE.MeshStandardMaterial({
+  const gradMap = getToonGradientMap();
+  const bodyTex = makeBodyTexture(charId);
+
+  const toonMat = (hex, opts = {}) =>
+    new THREE.MeshToonMaterial({
+      color: opts.map ? 0xffffff : hex,
+      map: opts.map || null,
+      gradientMap: gradMap,
+      emissive: opts.emissive !== undefined ? opts.emissive : hex,
+      emissiveIntensity: opts.emissiveIntensity !== undefined ? opts.emissiveIntensity : 0.11,
+      side: opts.side || undefined
+    });
+  const glossMat = (hex, rough = 0.08, coat = 1.0) =>
+    new THREE.MeshPhysicalMaterial({
       color: hex,
       roughness: rough,
-      metalness: 0.04,
-      emissive: emissiveHex || hex,
-      emissiveIntensity: emissiveInt
+      metalness: 0.06,
+      clearcoat: coat,
+      clearcoatRoughness: 0.05
     });
-  const glossMat = (hex, rough = 0.07) =>
-    new THREE.MeshPhysicalMaterial({ color: hex, roughness: rough, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.04 });
 
-  // Vibrant, Punchy, Non-Faded Palettes
+  // Saturated Anime-Toy Palettes + Colored Figurine Ink Outlines
   const themes = {
-    sprout: { main: 0x3eb828, belly: 0x86ef46, accent: 0xd9621a, face: 0xdcf77e, cheek: 0xff4d6d },
-    spark:  { main: 0xffcc00, belly: 0xffe44d, accent: 0x1e130c, face: 0xffcc00, cheek: 0xff1e2d },
-    fluffy: { main: 0xc26322, belly: 0xfff0c2, accent: 0x5c2608, face: 0xc26322, cheek: 0xff5c7c },
-    blaze:  { main: 0xf8fafc, belly: 0xffffff, accent: 0xff5a00, face: 0xf8fafc, cheek: 0xff7b29 },
-    aqua:   { main: 0x0ea5e9, belly: 0x7dd3fc, accent: 0xffd60a, face: 0x0ea5e9, cheek: 0x0369a1 }
+    sprout: {
+      main: 0x38d22b, belly: 0xb7f763, accent: 0xe6681c, face: 0xdff982, cheek: 0xff4f7b,
+      outline: 0x11361c, iris: '#16a34a', irisRim: '#052e16', pad: 0xffe8c2,
+      auraHex: 0x4ade80, auraRgba: 'rgba(74, 222, 128, 0.52)'
+    },
+    spark: {
+      main: 0xffda08, belly: 0xfff078, accent: 0x3b1e0e, face: 0xffda08, cheek: 0xff1e3c,
+      outline: 0x2e170a, iris: '#92400e', irisRim: '#2e170a', pad: 0xffb347,
+      auraHex: 0xfde047, auraRgba: 'rgba(250, 204, 21, 0.54)'
+    },
+    fluffy: {
+      main: 0xd66a1f, belly: 0xfff3cf, accent: 0x4b1f09, face: 0xd66a1f, cheek: 0xff6289,
+      outline: 0x2f1508, iris: '#7c2d12', irisRim: '#2f1508', pad: 0xfda4af,
+      auraHex: 0xfb923c, auraRgba: 'rgba(251, 146, 60, 0.48)'
+    },
+    blaze: {
+      main: 0xfffdfc, belly: 0xfff5ed, accent: 0xff4d00, face: 0xfffdfc, cheek: 0xff813a,
+      outline: 0x3b1818, iris: '#ea580c', irisRim: '#431407', pad: 0xfeb272,
+      auraHex: 0xff6b1a, auraRgba: 'rgba(255, 107, 26, 0.52)'
+    },
+    aqua: {
+      main: 0x06b6f4, belly: 0x8be9ff, accent: 0xffd000, face: 0x06b6f4, cheek: 0x0284c7,
+      outline: 0x0a2540, iris: '#f59e0b', irisRim: '#78350f', pad: 0xe0f2fe,
+      auraHex: 0x38bdf8, auraRgba: 'rgba(56, 189, 248, 0.52)'
+    }
   };
   const th = themes[charId] || themes.sprout;
+  const ol = th.outline;
 
   const mainM = charId === 'aqua'
-    ? new THREE.MeshPhysicalMaterial({ color: th.main, roughness: 0.24, metalness: 0.04, clearcoat: 0.65, clearcoatRoughness: 0.14, emissive: th.main, emissiveIntensity: 0.09 })
-    : satMat(th.main, 0.46, th.main, 0.08);
-  const bellyM = satMat(th.belly, 0.52, th.belly, 0.05);
-  const accentM = satMat(th.accent, 0.38, th.accent, 0.08);
-  const cheekM = satMat(th.cheek, 0.32, th.cheek, charId === 'spark' ? 0.32 : 0.12);
-  const eyeM = glossMat(0x090d16);
+    ? new THREE.MeshPhysicalMaterial({
+        color: 0xffffff, map: bodyTex, roughness: 0.22, metalness: 0.04,
+        clearcoat: 0.72, clearcoatRoughness: 0.12, emissive: th.main, emissiveIntensity: 0.12
+      })
+    : toonMat(th.main, { map: bodyTex, emissiveIntensity: charId === 'blaze' ? 0.08 : 0.12 });
+  const mainSolidM = toonMat(th.main, { emissiveIntensity: 0.10 });
+  const bellyM = toonMat(th.belly, { emissiveIntensity: 0.10 });
+  const accentM = toonMat(th.accent, { emissiveIntensity: charId === 'blaze' ? 0.16 : 0.08 });
+  const cheekM = toonMat(th.cheek, { emissiveIntensity: charId === 'spark' ? 0.36 : 0.16 });
+  const padM = toonMat(th.pad, { emissiveIntensity: 0.10 });
+  const noseGlossM = glossMat(charId === 'blaze' ? 0xf472b6 : (charId === 'spark' ? 0x1c1917 : th.accent), 0.12, 0.9);
   const whiteM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const cheekMeshes = [];
+  const accentParts = { headCrest: null, scarfTail: null, cheekMeshes };
 
-  // Soft 3D Contact Shadow
+  // Soft Ground Contact Shadow
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(0.68, 28),
     new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.24, depthWrite: false })
@@ -2537,227 +2575,428 @@ function build3DSidekickRig(charId) {
   shadow.position.set(0, -0.58, 0);
   root.add(shadow);
 
+  // Subtle Live-Wallpaper Elemental Aura Halo Ring under feet
+  const auraGroupObj = new THREE.Group();
+  auraGroupObj.position.set(0, -0.565, 0);
+  const auraTex = makeAuraRingTexture(th.auraRgba, 'rgba(255, 255, 255, 0)');
+  const auraDisc = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.22, 2.22),
+    new THREE.MeshBasicMaterial({
+      map: auraTex, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide
+    })
+  );
+  auraDisc.rotation.x = -Math.PI / 2;
+  auraGroupObj.add(auraDisc);
+  const innerRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.84, 0.022, 10, 44),
+    new THREE.MeshBasicMaterial({ color: th.auraHex, transparent: true, opacity: 0.42, depthWrite: false })
+  );
+  innerRing.rotation.x = Math.PI / 2;
+  innerRing.position.y = 0.03;
+  auraGroupObj.add(innerRing);
+  root.add(auraGroupObj);
+  const auraGroup = { group: auraGroupObj, ring: auraDisc, innerRing };
+
   // Distinct Torso Proportions per Character
   const torso = new THREE.Mesh(new THREE.SphereGeometry(0.48, 32, 24), mainM);
   if (charId === 'blaze') {
-    torso.scale.set(0.80, 1.24, 0.78); // taller athletic bunny torso
+    torso.scale.set(0.80, 1.24, 0.78);
     torso.position.set(0, 0.02, 0);
   } else if (charId === 'spark') {
-    torso.scale.set(1.04, 1.02, 0.94); // chubby classic electric mouse
+    torso.scale.set(1.04, 1.02, 0.94);
     torso.position.set(0, -0.06, 0);
   } else if (charId === 'fluffy') {
-    torso.scale.set(0.88, 0.96, 0.96); // compact agile fox body
+    torso.scale.set(0.88, 0.96, 0.96);
     torso.position.set(0, -0.08, 0);
   } else {
     torso.scale.set(0.95, 1.05, 0.88);
     torso.position.set(0, -0.05, 0);
   }
+  addToonOutline(torso, ol, 1.055);
   bodyGroup.add(torso);
 
-  // Soft Belly Patch
+  // Sculpted Belly Patch
   const belly = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 18), bellyM);
-  belly.scale.set(charId === 'blaze' ? 0.78 : 0.90, 0.96, 0.52);
-  belly.position.set(0, -0.06, 0.26);
+  belly.scale.set(charId === 'blaze' ? 0.76 : 0.88, 0.94, 0.50);
+  belly.position.set(0, -0.06, charId === 'blaze' ? 0.24 : 0.28);
   bodyGroup.add(belly);
 
   // Character-Specific Torso Details
-  if (charId === 'spark') {
-    // Classic 2 dark brown stripes on back
-    [-0.14, 0.08].forEach(yOff => {
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.11, 0.12), accentM);
-      stripe.position.set(0, yOff, -0.40);
+  if (charId === 'sprout') {
+    // Woven leaf-collar band + tiny golden sprout brooch
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.062, 12, 28), toonMat(0x16a34a, { emissiveIntensity: 0.14 }));
+    band.rotation.x = Math.PI / 2;
+    band.position.set(0, 0.31, 0.03);
+    addToonOutline(band, ol, 1.08);
+    bodyGroup.add(band);
+    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.082, 16, 12), toonMat(0xfde047, { emissiveIntensity: 0.32 }));
+    gem.position.set(0, 0.30, 0.39);
+    addToonOutline(gem, ol, 1.12);
+    bodyGroup.add(gem);
+  } else if (charId === 'spark') {
+    // Flush curved dorsal stripes wrapping around back (replaces boxy bars)
+    [0.08, -0.14].forEach((yOff, idx) => {
+      const stripe = new THREE.Mesh(
+        new THREE.TorusGeometry(idx === 0 ? 0.43 : 0.46, 0.048, 10, 22, Math.PI * 0.52),
+        accentM
+      );
+      stripe.rotation.x = Math.PI / 2;
+      stripe.rotation.z = Math.PI * 0.24 + Math.PI;
+      stripe.scale.set(1.04, 0.92, 0.82);
+      stripe.position.set(0, yOff, -0.02);
       bodyGroup.add(stripe);
     });
   } else if (charId === 'fluffy') {
-    // Huge fluffy cloud-like cream fox mane / neck ruff!
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 14), bellyM);
-      tuft.position.set(Math.cos(a) * 0.36, 0.28 + (i % 2) * 0.05, Math.sin(a) * 0.30 + 0.08);
+    // Lush layered cloud-cream fox neck ruff (11 varied tufts!)
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2;
+      const r = 0.20 + (i % 3) * 0.035;
+      const tuft = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), bellyM);
+      tuft.scale.set(1.05, 0.92 + (i % 2) * 0.14, 1.0);
+      tuft.position.set(Math.cos(a) * 0.36, 0.27 + (i % 2) * 0.055, Math.sin(a) * 0.30 + 0.07);
+      addToonOutline(tuft, ol, 1.065);
       bodyGroup.add(tuft);
     }
   } else if (charId === 'blaze') {
-    // Fiery orange sporty neck collar/scarf band
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 14, 28), accentM);
+    // Sporty crimson-orange collar scarf + fluttering double ribbon tail
+    const scarfM = toonMat(0xff4d00, { emissiveIntensity: 0.18 });
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.086, 14, 28), scarfM);
     collar.rotation.x = Math.PI / 2;
     collar.position.set(0, 0.38, 0.03);
+    addToonOutline(collar, ol, 1.07);
     bodyGroup.add(collar);
+    const scarfTail = new THREE.Group();
+    scarfTail.position.set(0.24, 0.36, -0.24);
+    const rib1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.05), scarfM);
+    rib1.position.set(0.06, -0.18, -0.06);
+    rib1.rotation.set(0.28, 0.2, 0.28);
+    addToonOutline(rib1, ol, 1.12);
+    const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.32, 0.05), toonMat(0xfbbf24, { emissiveIntensity: 0.22 }));
+    rib2.position.set(-0.04, -0.16, -0.09);
+    rib2.rotation.set(0.34, -0.15, 0.08);
+    addToonOutline(rib2, ol, 1.12);
+    scarfTail.add(rib1, rib2);
+    bodyGroup.add(scarfTail);
+    accentParts.scarfTail = scarfTail;
+  } else if (charId === 'aqua') {
+    // Curved teal-mint belly scale stripes
+    [-0.22, -0.06, 0.10].forEach((yOff, idx) => {
+      const band = new THREE.Mesh(
+        new THREE.TorusGeometry(idx === 1 ? 0.29 : 0.24, 0.024, 8, 20, Math.PI * 0.72),
+        toonMat(0x0284c7, { emissiveIntensity: 0.12 })
+      );
+      band.position.set(0, yOff, 0.30);
+      band.rotation.x = Math.PI * 0.42;
+      band.rotation.z = Math.PI * 0.14;
+      band.scale.set(1.0, 0.55, 1.0);
+      bodyGroup.add(band);
+    });
   }
 
-  // Distinct Feet
-  const footGeo = new THREE.SphereGeometry(0.16, 20, 16);
-  const footMat = (charId === 'sprout' || charId === 'blaze' || charId === 'fluffy') ? accentM : mainM;
-  const leftFoot = new THREE.Mesh(footGeo, footMat);
-  if (charId === 'blaze') {
-    leftFoot.scale.set(0.85, 0.58, 1.85); // long rabbit feet!
-    leftFoot.position.set(-0.22, -0.49, 0.28);
-  } else {
-    leftFoot.scale.set(0.95, 0.65, 1.35);
-    leftFoot.position.set(-0.24, -0.46, 0.20);
-  }
-  bodyGroup.add(leftFoot);
-  const rightFoot = leftFoot.clone();
-  rightFoot.position.x = -leftFoot.position.x;
-  bodyGroup.add(rightFoot);
+  // Distinct Sculpted Feet + Cute Paw Pads / Toe Beans
+  const makeFoot = (side) => {
+    const fg = new THREE.Group();
+    const footMat = (charId === 'sprout' || charId === 'fluffy') ? accentM : (charId === 'blaze' ? mainSolidM : mainSolidM);
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14), footMat);
+    if (charId === 'blaze') {
+      foot.scale.set(0.86, 0.58, 1.88);
+      fg.position.set(side * 0.22, -0.49, 0.26);
+    } else {
+      foot.scale.set(0.95, 0.65, 1.36);
+      fg.position.set(side * 0.24, -0.46, 0.20);
+    }
+    addToonOutline(foot, ol, 1.07);
+    fg.add(foot);
+    if (charId === 'blaze') {
+      // Flame-orange bunny sole pad + tiny golden heel spark spur
+      const sole = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), accentM);
+      sole.scale.set(0.76, 0.36, 1.48);
+      sole.position.set(0, -0.055, 0.06);
+      fg.add(sole);
+      const spur = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 10), toonMat(0xfde047, { emissiveIntensity: 0.30 }));
+      spur.rotation.x = -Math.PI * 0.58;
+      spur.position.set(0, 0.03, -0.27);
+      fg.add(spur);
+    } else if (charId === 'aqua') {
+      // Cute 3 webbed cyan toe nubs
+      [-0.08, 0, 0.08].forEach((tx, idx) => {
+        const toe = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), toonMat(0xffd000, { emissiveIntensity: 0.2 }));
+        toe.position.set(tx, -0.04, 0.21 + (idx === 1 ? 0.025 : 0));
+        fg.add(toe);
+      });
+    } else {
+      // Cream/pink main paw pad + 3 tiny toe beans visible on front-underside during spin
+      const mainPad = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), padM);
+      mainPad.scale.set(1.1, 0.45, 0.9);
+      mainPad.position.set(0, -0.065, 0.10);
+      fg.add(mainPad);
+      [-0.065, 0, 0.065].forEach((tx, idx) => {
+        const toe = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), padM);
+        toe.position.set(tx, -0.015, 0.195 + (idx === 1 ? 0.02 : 0));
+        fg.add(toe);
+      });
+    }
+    return fg;
+  };
+  bodyGroup.add(makeFoot(-1), makeFoot(1));
 
-  // Articulated 3D Arms
+  // Articulated 3D Arms + Socked Paws & Pads
   const makeArm = (side) => {
     const pivot = new THREE.Group();
     pivot.position.set(side * (charId === 'blaze' ? 0.36 : 0.42), 0.16, 0.08);
-    const arm = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 14), mainM);
+    const arm = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 14), mainSolidM);
     arm.scale.set(0.82, charId === 'blaze' ? 1.75 : 1.5, 0.82);
     arm.position.set(side * 0.06, -0.14, 0.08);
     arm.rotation.z = side * 0.32;
+    addToonOutline(arm, ol, 1.075);
     pivot.add(arm);
-    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), (charId === 'sprout' || charId === 'blaze' || charId === 'fluffy') ? accentM : mainM);
+    const pawMat = (charId === 'sprout' || charId === 'blaze' || charId === 'fluffy') ? accentM : mainSolidM;
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.112, 16, 12), pawMat);
     paw.position.set(side * 0.12, charId === 'blaze' ? -0.34 : -0.30, 0.14);
+    addToonOutline(paw, ol, 1.08);
     pivot.add(paw);
+    const pPad = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), padM);
+    pPad.position.set(side * 0.12, charId === 'blaze' ? -0.35 : -0.31, 0.235);
+    pPad.scale.set(1.0, 0.9, 0.45);
+    pivot.add(pPad);
     return pivot;
   };
   const leftArm = makeArm(-1);
   const rightArm = makeArm(1);
   bodyGroup.add(leftArm, rightArm);
 
-  // Sculpted 3D Head (distinct shape per character)
+  // Sculpted 3D Head (distinct proportions per character)
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.57, 36, 28), mainM);
   if (charId === 'fluffy') {
-    head.scale.set(1.10, 0.90, 0.96); // wider fluffy fox cheeks
+    head.scale.set(1.10, 0.90, 0.96);
   } else if (charId === 'blaze') {
-    head.scale.set(0.96, 1.02, 0.94); // sleek oval bunny head
+    head.scale.set(0.96, 1.02, 0.94);
   } else if (charId === 'aqua') {
-    head.scale.set(1.06, 0.94, 1.04); // round adorable chameleon head
+    head.scale.set(1.06, 0.94, 1.04);
   } else {
     head.scale.set(1.06, 0.96, 0.96);
   }
+  addToonOutline(head, ol, 1.052);
   headGroup.add(head);
+
+  // Z-offset tuned per character so features always clear the colored head outline
+  const faceZ = charId === 'aqua' ? 0.51 : 0.48;
 
   // Distinct Snouts / Muzzles / Face Features
   if (charId === 'sprout') {
-    const mask = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 20), satMat(th.face, 0.48, th.face, 0.06));
-    mask.scale.set(1.08, 0.72, 0.52);
-    mask.position.set(0, -0.02, 0.34);
+    const mask = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 20), toonMat(th.face, { emissiveIntensity: 0.08 }));
+    mask.scale.set(1.08, 0.72, 0.50);
+    mask.position.set(0, -0.02, 0.355);
     headGroup.add(mask);
     const snout = new THREE.Mesh(new THREE.SphereGeometry(0.20, 20, 16), accentM);
-    snout.scale.set(1.15, 0.88, 0.78);
-    snout.position.set(0, -0.14, 0.48);
+    snout.scale.set(1.18, 0.86, 0.78);
+    snout.position.set(0, -0.14, 0.495);
+    addToonOutline(snout, ol, 1.065);
     headGroup.add(snout);
+    [-0.06, 0.06].forEach((nx) => {
+      const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), toonMat(0x5c1d05, { emissiveIntensity: 0 }));
+      nostril.position.set(nx, -0.10, 0.655);
+      headGroup.add(nostril);
+    });
   } else if (charId === 'fluffy') {
-    // Pointed Fox Muzzle + Cream Lower Cheeks!
-    const muzzle = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.36, 20), bellyM);
+    // Pointed Cream Fox Muzzle + Fluffy Cheek Ruffs + Glossy Button Nose
+    const muzzle = new THREE.Mesh(new THREE.ConeGeometry(0.215, 0.36, 20), bellyM);
     muzzle.rotation.x = Math.PI / 2;
-    muzzle.position.set(0, -0.11, 0.56);
+    muzzle.position.set(0, -0.11, 0.58);
+    addToonOutline(muzzle, ol, 1.06);
     headGroup.add(muzzle);
-    const foxNose = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 12), accentM);
-    foxNose.position.set(0, -0.09, 0.73);
+    [-1, 1].forEach((side) => {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.30, 14), bellyM);
+      tuft.rotation.z = -side * Math.PI * 0.44;
+      tuft.rotation.y = side * 0.25;
+      tuft.position.set(side * 0.54, -0.12, 0.24);
+      addToonOutline(tuft, ol, 1.065);
+      headGroup.add(tuft);
+    });
+    const foxNose = new THREE.Mesh(new THREE.SphereGeometry(0.064, 14, 12), noseGlossM);
+    foxNose.position.set(0, -0.085, 0.765);
     headGroup.add(foxNose);
   } else if (charId === 'blaze') {
-    // Cute Bunny Cheeks + Pink Nose + Iconic Orange Plaster Band + Buck Tooth!
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), satMat(0xf472b6, 0.35));
+    // Iconic Orange Plaster Band (offset safely ahead of outline) + Pink Nose + Buck Tooth
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), noseGlossM);
     nose.scale.set(1.3, 0.85, 0.85);
-    nose.position.set(0, -0.05, 0.56);
+    nose.position.set(0, -0.055, 0.595);
     headGroup.add(nose);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.085, 0.06), accentM);
-    band.position.set(0, 0.04, 0.55);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.088, 0.045), toonMat(0xff5a00, { emissiveIntensity: 0.22 }));
+    band.position.set(0, 0.045, 0.58);
     headGroup.add(band);
-    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 0.04), whiteM);
-    tooth.position.set(0, -0.19, 0.53);
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.072, 0.036), whiteM);
+    tooth.position.set(0, -0.20, 0.568);
     headGroup.add(tooth);
+  } else if (charId === 'aqua') {
+    // Side aqua cheek fins + cute cyan snout ridge
+    [-1, 1].forEach((side) => {
+      const cFin = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), toonMat(0x7dd3fc, { emissiveIntensity: 0.16 }));
+      cFin.scale.set(0.32, 0.85, 1.05);
+      cFin.rotation.z = side * 0.45;
+      cFin.position.set(side * 0.61, -0.04, 0.08);
+      addToonOutline(cFin, ol, 1.08);
+      headGroup.add(cFin);
+    });
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), noseGlossM);
+    nose.scale.set(1.35, 0.80, 0.82);
+    nose.position.set(0, -0.045, 0.625);
+    headGroup.add(nose);
   } else {
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), accentM);
-    nose.scale.set(1.3, 0.82, 0.82);
-    nose.position.set(0, -0.05, 0.56);
+    // Spark tiny glossy black triangle nose
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.056, 3), noseGlossM);
+    nose.rotation.x = Math.PI * 0.55;
+    nose.rotation.z = Math.PI;
+    nose.position.set(0, -0.048, 0.595);
     headGroup.add(nose);
   }
 
-  // Glossy 3D Soulful Eyes with Specular Catchlights + Blinking Eyelids
+  // Multi-Layer Glossy Anime Iris Eyes + Cursor-Tracking Pupils + Blinking Eyelids + Expressive Brows
+  const eyeTex = makeEyeIrisTexture(th.iris, th.irisRim, 0.52);
   const eyelids = [];
-  [-1, 1].forEach(side => {
+  const pupils = [];
+  const eyebrows = [];
+  [-1, 1].forEach((side) => {
     const eyeGroup = new THREE.Group();
-    eyeGroup.position.set(side * 0.23, 0.04, 0.46);
+    eyeGroup.position.set(side * 0.23, 0.05, faceZ);
     const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.148, 22, 18), whiteM);
-    sclera.scale.set(1.0, 1.14, 0.65);
+    sclera.scale.set(1.0, 1.14, 0.60);
     eyeGroup.add(sclera);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.112, 20, 16), eyeM);
-    pupil.scale.set(1.0, 1.14, 0.62);
-    pupil.position.set(0, 0, 0.046);
-    eyeGroup.add(pupil);
-    const spec1 = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), whiteM);
-    spec1.position.set(0.036, 0.046, 0.11);
-    eyeGroup.add(spec1);
-    const spec2 = new THREE.Mesh(new THREE.SphereGeometry(0.019, 10, 8), whiteM);
-    spec2.position.set(-0.03, -0.036, 0.106);
-    eyeGroup.add(spec2);
-    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.158, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), mainM);
-    lid.scale.set(1.02, 1.15, 0.72);
+
+    const irisDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.132, 24),
+      new THREE.MeshBasicMaterial({ map: eyeTex })
+    );
+    irisDisc.scale.set(0.96, 1.10, 1);
+    irisDisc.position.set(0, 0, 0.095);
+    eyeGroup.add(irisDisc);
+    pupils.push(irisDisc);
+
+    // Subtle crisp glossy rim glint dome
+    const spec = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), whiteM);
+    spec.position.set(0.042, 0.052, 0.112);
+    eyeGroup.add(spec);
+
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.160, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), mainSolidM);
+    lid.scale.set(1.04, 1.16, 0.72);
     lid.rotation.x = -Math.PI * 0.55;
     eyeGroup.add(lid);
     eyelids.push(lid);
     headGroup.add(eyeGroup);
 
-    // Character-specific Cheeks
-    const cheekSize = charId === 'spark' ? 0.135 : 0.095;
+    // Cute expressive rounded Eyebrows floating cleanly above eyes
+    const brow = new THREE.Mesh(
+      new THREE.BoxGeometry(0.145, 0.036, 0.032),
+      toonMat(th.outline, { emissiveIntensity: 0.0 })
+    );
+    const baseY = 0.255;
+    const baseRotZ = side * 0.08;
+    brow.position.set(side * 0.23, baseY, faceZ + 0.065);
+    brow.rotation.z = baseRotZ;
+    headGroup.add(brow);
+    eyebrows.push({ mesh: brow, baseY, baseRotZ, side });
+
+    // Character-specific Glowing Cheeks (safely pushed past outline)
+    const cheekSize = charId === 'spark' ? 0.138 : 0.098;
     const cheek = new THREE.Mesh(new THREE.SphereGeometry(cheekSize, 16, 12), cheekM);
-    cheek.scale.set(1.12, 0.92, 0.45);
-    cheek.position.set(side * 0.37, -0.10, 0.40);
+    cheek.scale.set(1.14, 0.90, 0.44);
+    cheek.position.set(side * 0.37, -0.095, faceZ - 0.055);
     headGroup.add(cheek);
+    cheekMeshes.push(cheek);
   });
 
-  // Cute 3D Smile Arc
-  const smile = new THREE.Mesh(
-    new THREE.TorusGeometry(0.10, 0.023, 10, 20, Math.PI),
-    satMat(0x7c2d12, 0.35)
-  );
-  smile.rotation.z = Math.PI;
-  smile.position.set(0, charId === 'fluffy' ? -0.18 : -0.15, charId === 'fluffy' ? 0.62 : (charId === 'sprout' ? 0.58 : 0.53));
+  // Cute 3D Smile Arc (Spark gets classic cat 'w' smile via CatmullRomCurve3!)
+  let smile;
+  if (charId === 'spark') {
+    const wPts = [
+      new THREE.Vector3(-0.11, -0.145, 0.565),
+      new THREE.Vector3(-0.055, -0.195, 0.59),
+      new THREE.Vector3(0, -0.15, 0.595),
+      new THREE.Vector3(0.055, -0.195, 0.59),
+      new THREE.Vector3(0.11, -0.145, 0.565)
+    ];
+    const wCurve = new THREE.CatmullRomCurve3(wPts);
+    smile = new THREE.Mesh(new THREE.TubeGeometry(wCurve, 18, 0.018, 8, false), toonMat(0x3b1e0e, { emissiveIntensity: 0 }));
+  } else {
+    smile = new THREE.Mesh(
+      new THREE.TorusGeometry(0.098, 0.022, 10, 20, Math.PI),
+      toonMat(0x5c1f0a, { emissiveIntensity: 0 })
+    );
+    smile.rotation.z = Math.PI;
+    smile.position.set(
+      0,
+      charId === 'fluffy' ? -0.175 : -0.15,
+      charId === 'fluffy' ? 0.65 : (charId === 'sprout' ? 0.61 : (charId === 'aqua' ? 0.61 : 0.57))
+    );
+  }
   headGroup.add(smile);
 
-  // Completely Distinct 3D Ears / Crest per Character
+  // Completely Distinct 3D Ears / Veined Crests per Character
   const leftEar = new THREE.Group();
   const rightEar = new THREE.Group();
   if (charId === 'sprout') {
     const eGeo = new THREE.SphereGeometry(0.19, 18, 14);
-    const lE = new THREE.Mesh(eGeo, accentM); lE.scale.set(0.85, 1.0, 0.45); leftEar.add(lE);
-    const rE = lE.clone(); rightEar.add(rE);
-    leftEar.position.set(-0.56, 0.06, -0.04);
-    rightEar.position.set(0.56, 0.06, -0.04);
-    const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.044, 0.44, 12), satMat(0x78350f, 0.6));
-    twig.position.set(0, 0.68, 0); twig.rotation.z = 0.1;
-    headGroup.add(twig);
-    const leafM = satMat(0x22c55e, 0.35, 0x22c55e, 0.12);
-    const lf1 = new THREE.Mesh(new THREE.SphereGeometry(0.23, 18, 12), leafM);
-    lf1.scale.set(1.3, 0.42, 0.68); lf1.position.set(-0.23, 0.85, 0.02); lf1.rotation.z = 0.38;
-    const lf2 = lf1.clone(); lf2.position.set(0.23, 0.89, 0.02); lf2.rotation.z = -0.35;
-    headGroup.add(lf1, lf2);
+    const lE = new THREE.Mesh(eGeo, accentM); lE.scale.set(0.85, 1.0, 0.45); addToonOutline(lE, ol, 1.08); leftEar.add(lE);
+    const rE = new THREE.Mesh(eGeo, accentM); rE.scale.set(0.85, 1.0, 0.45); addToonOutline(rE, ol, 1.08); rightEar.add(rE);
+    leftEar.position.set(-0.58, 0.06, -0.04);
+    rightEar.position.set(0.58, 0.06, -0.04);
+
+    // Sculpted Twig + Veined Twin Sprout Leaves + Tiny Golden Flower Bud!
+    const crest = new THREE.Group();
+    crest.position.set(0, 0.52, 0);
+    const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.048, 0.40, 12), toonMat(0x78350f, { emissiveIntensity: 0.06 }));
+    twig.position.set(0, 0.17, 0);
+    twig.rotation.z = 0.08;
+    addToonOutline(twig, ol, 1.12);
+    crest.add(twig);
+    const leafTex = makeLeafTexture();
+    const leafM = toonMat(0x22c55e, { map: leafTex, emissive: 0x22c55e, emissiveIntensity: 0.18 });
+    const lf1 = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 12), leafM);
+    lf1.scale.set(1.36, 0.36, 0.68); lf1.position.set(-0.25, 0.36, 0.02); lf1.rotation.z = 0.38;
+    addToonOutline(lf1, ol, 1.075);
+    const lf2 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 12), leafM);
+    lf2.scale.set(1.28, 0.35, 0.64); lf2.position.set(0.24, 0.40, 0.02); lf2.rotation.z = -0.35;
+    addToonOutline(lf2, ol, 1.075);
+    const bud = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), toonMat(0xfde047, { emissiveIntensity: 0.35 }));
+    bud.position.set(0, 0.36, 0.06);
+    addToonOutline(bud, ol, 1.12);
+    crest.add(lf1, lf2, bud);
+    headGroup.add(crest);
+    accentParts.headCrest = crest;
   } else if (charId === 'spark') {
-    // Sleek angled Pikachu-style paddle ears with sharp black tips!
     const makeSparkEar = (side) => {
       const g = new THREE.Group();
-      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 0.52, 18), mainM);
+      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.145, 0.54, 18), mainSolidM);
       lower.scale.set(1.0, 1.0, 0.55);
-      lower.position.set(0, 0.26, 0);
+      lower.position.set(0, 0.27, 0);
+      addToonOutline(lower, ol, 1.075);
       g.add(lower);
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.28, 18), accentM);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.30, 18), accentM);
       tip.scale.set(1.0, 1.0, 0.55);
-      tip.position.set(0, 0.64, 0);
+      tip.position.set(0, 0.66, 0);
+      addToonOutline(tip, ol, 1.07);
       g.add(tip);
       g.position.set(side * 0.34, 0.40, -0.02);
-      g.rotation.z = -side * 0.62; // wide swept electric ears!
+      g.rotation.z = -side * 0.64;
       return g;
     };
     leftEar.add(makeSparkEar(-1));
     rightEar.add(makeSparkEar(1));
   } else if (charId === 'fluffy') {
-    // Wide Diamond-Leaf Fox Ears with Dark Brown Inner Fur!
     const makeFoxEar = (side) => {
       const g = new THREE.Group();
-      const outer = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), mainM);
-      outer.scale.set(0.68, 1.45, 0.28);
+      const outer = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), mainSolidM);
+      outer.scale.set(0.68, 1.48, 0.28);
       outer.position.set(0, 0.36, 0);
+      addToonOutline(outer, ol, 1.065);
       g.add(outer);
       const inner = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), accentM);
       inner.scale.set(0.56, 1.25, 0.22);
-      inner.position.set(0, 0.34, 0.06);
+      inner.position.set(0, 0.34, 0.065);
       g.add(inner);
+      const fuzz = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), bellyM);
+      fuzz.position.set(0, 0.14, 0.085);
+      g.add(fuzz);
       g.position.set(side * 0.36, 0.34, -0.04);
       g.rotation.z = -side * 0.48;
       return g;
@@ -2765,72 +3004,126 @@ function build3DSidekickRig(charId) {
     leftEar.add(makeFoxEar(-1));
     rightEar.add(makeFoxEar(1));
   } else if (charId === 'blaze') {
-    // Very Tall Upright Rabbit Ears with Pink Inner & Bright Flame-Orange Tips!
-    const pinkM = satMat(0xfda4af, 0.45);
+    const pinkM = toonMat(0xfda4af, { emissiveIntensity: 0.12 });
     const makeBunnyEar = (side) => {
       const g = new THREE.Group();
-      const shaft = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 16), mainM);
+      const shaft = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 16), mainSolidM);
       shaft.scale.set(0.75, 2.55, 0.42);
       shaft.position.set(0, 0.46, 0);
+      addToonOutline(shaft, ol, 1.065);
       g.add(shaft);
       const inner = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), pinkM);
       inner.scale.set(0.62, 2.0, 0.28);
-      inner.position.set(0, 0.44, 0.055);
+      inner.position.set(0, 0.44, 0.06);
       g.add(inner);
-      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), accentM);
-      tip.scale.set(0.76, 1.1, 0.44);
-      tip.position.set(0, 0.86, 0);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 12), accentM);
+      tip.scale.set(0.76, 1.15, 0.44);
+      tip.position.set(0, 0.87, 0);
+      addToonOutline(tip, ol, 1.07);
       g.add(tip);
       g.position.set(side * 0.22, 0.48, -0.02);
-      g.rotation.z = -side * 0.14; // tall nearly upright bunny ears!
+      g.rotation.z = -side * 0.14;
+      g.rotation.x = 0.06;
       return g;
     };
     leftEar.add(makeBunnyEar(-1));
     rightEar.add(makeBunnyEar(1));
   } else if (charId === 'aqua') {
-    // Bold Golden Curved Chameleon Head Fin
-    const fin = new THREE.Mesh(new THREE.SphereGeometry(0.35, 22, 16), accentM);
-    fin.scale.set(0.24, 1.48, 1.12);
-    fin.position.set(0, 0.65, -0.04);
+    // Ribbed Golden Curved Chameleon Head Fin with FinTexture
+    const finTex = makeFinTexture();
+    const crest = new THREE.Group();
+    crest.position.set(0, 0.48, -0.04);
+    const fin = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 22, 16),
+      toonMat(0xffd000, { map: finTex, emissive: 0xf59e0b, emissiveIntensity: 0.22 })
+    );
+    fin.scale.set(0.24, 1.52, 1.14);
+    fin.position.set(0, 0.18, 0);
     fin.rotation.x = -0.22;
-    headGroup.add(fin);
+    addToonOutline(fin, ol, 1.07);
+    crest.add(fin);
+    headGroup.add(crest);
+    accentParts.headCrest = crest;
     leftEar.position.set(-0.4, 0.2, 0);
     rightEar.position.set(0.4, 0.2, 0);
   }
   headGroup.add(leftEar, rightEar);
 
-  // Distinct 3D Tails
+  // Distinct Sculpted 3D Tails
   const tailGroup = new THREE.Group();
   tailGroup.position.set(0, -0.26, -0.38);
   if (charId === 'spark') {
-    // 3-Segment Iconic Zig-Zag Lightning Bolt Tail!
-    const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.30, 0.07), accentM);
-    t1.position.set(0.10, 0.10, -0.06); t1.rotation.z = -0.65;
-    const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.07), mainM);
-    t2.position.set(0.26, 0.28, -0.09); t2.rotation.z = 0.45;
-    const t3 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.48, 0.07), mainM);
-    t3.position.set(0.42, 0.56, -0.12); t3.rotation.z = -0.52;
-    tailGroup.add(t1, t2, t3);
+    // Sharp Beveled ExtrudeGeometry Iconic Lightning Bolt Tail!
+    const boltShape = new THREE.Shape();
+    boltShape.moveTo(0.0, 0.0);
+    boltShape.lineTo(0.18, 0.06);
+    boltShape.lineTo(0.10, 0.28);
+    boltShape.lineTo(0.34, 0.34);
+    boltShape.lineTo(0.22, 0.62);
+    boltShape.lineTo(0.56, 0.72);
+    boltShape.lineTo(0.38, 1.06);
+    boltShape.lineTo(0.06, 0.90);
+    boltShape.lineTo(0.20, 0.68);
+    boltShape.lineTo(-0.08, 0.56);
+    boltShape.lineTo(0.06, 0.34);
+    boltShape.lineTo(-0.12, 0.24);
+    boltShape.closePath();
+    const boltGeo = new THREE.ExtrudeGeometry(boltShape, {
+      depth: 0.06, bevelEnabled: true, bevelThickness: 0.016, bevelSize: 0.014, bevelSegments: 2
+    });
+    const bolt = new THREE.Mesh(boltGeo, mainSolidM);
+    bolt.position.set(0.04, 0.02, -0.10);
+    bolt.rotation.y = -0.32;
+    addToonOutline(bolt, ol, 1.055);
+    const boltBase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.10), accentM);
+    boltBase.position.set(0.05, 0.08, -0.07);
+    boltBase.rotation.set(0, -0.32, -0.45);
+    tailGroup.add(bolt, boltBase);
   } else if (charId === 'fluffy') {
-    // Huge Fluffy Multi-Puff Fox Tail with Big Cream Tip!
-    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), mainM);
-    b1.scale.set(0.95, 1.35, 0.95); b1.position.set(0.24, 0.22, -0.18); b1.rotation.z = -0.38;
-    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 14), bellyM);
-    b2.scale.set(0.95, 1.15, 0.92); b2.position.set(0.42, 0.50, -0.22); b2.rotation.z = -0.2;
-    tailGroup.add(b1, b2);
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), mainSolidM);
+    b1.scale.set(0.96, 1.38, 0.96); b1.position.set(0.24, 0.22, -0.18); b1.rotation.z = -0.38;
+    addToonOutline(b1, ol, 1.06);
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.29, 18, 14), bellyM);
+    b2.scale.set(0.98, 1.18, 0.94); b2.position.set(0.42, 0.52, -0.22); b2.rotation.z = -0.2;
+    addToonOutline(b2, ol, 1.06);
+    const bTip = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.28, 14), bellyM);
+    bTip.position.set(0.48, 0.80, -0.22); bTip.rotation.z = -0.18;
+    addToonOutline(bTip, ol, 1.07);
+    tailGroup.add(b1, b2, bTip);
   } else if (charId === 'blaze') {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.20, 18, 14), bellyM);
-    puff.position.set(0, 0.05, -0.14);
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 14), bellyM);
+    puff.position.set(0, 0.06, -0.14);
+    addToonOutline(puff, ol, 1.08);
     tailGroup.add(puff);
+  } else if (charId === 'aqua') {
+    // Tightly curled glossy chameleon spiral tail with golden tip orb
+    const curl = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.072, 14, 24, Math.PI * 1.7), mainSolidM);
+    curl.position.set(0.22, 0.20, -0.12);
+    curl.rotation.y = 0.35;
+    addToonOutline(curl, ol, 1.075);
+    const tipOrb = new THREE.Mesh(new THREE.SphereGeometry(0.088, 14, 12), accentM);
+    tipOrb.position.set(0.35, 0.04, -0.16);
+    addToonOutline(tipOrb, ol, 1.10);
+    tailGroup.add(curl, tipOrb);
   } else {
-    const curl = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.078, 14, 24, Math.PI * 1.55), mainM);
+    // Sprout vine tail with tiny leaf tip
+    const curl = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.070, 14, 24, Math.PI * 1.5), mainSolidM);
     curl.position.set(0.22, 0.18, -0.10);
     curl.rotation.y = 0.35;
-    tailGroup.add(curl);
+    addToonOutline(curl, ol, 1.075);
+    const tailLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), toonMat(0x4ade80, { emissiveIntensity: 0.22 }));
+    tailLeaf.scale.set(1.4, 0.45, 0.72);
+    tailLeaf.position.set(0.18, 0.42, -0.06);
+    tailLeaf.rotation.z = 0.4;
+    addToonOutline(tailLeaf, ol, 1.10);
+    tailGroup.add(curl, tailLeaf);
   }
   bodyGroup.add(tailGroup);
 
-  return { root, bodyGroup, headGroup, leftEar, rightEar, leftArm, rightArm, tailGroup, eyelids, shadow, smile };
+  return {
+    root, bodyGroup, headGroup, leftEar, rightEar, leftArm, rightArm, tailGroup,
+    eyelids, shadow, smile, eyebrows, pupils, auraGroup, accentParts
+  };
 }
 
 function initWebGLSidekick() {
