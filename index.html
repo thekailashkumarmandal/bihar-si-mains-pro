@@ -495,6 +495,32 @@
     .ticker-track { display: inline-flex; width: max-content; animation: tickerScroll 34s linear infinite; }
     .ticker-track:hover { animation-play-state: paused; }
     .shooting-star { animation: shootingStar 7.5s ease-in-out infinite; }
+    @keyframes heroBirdDrift1 {
+      0% { transform: translate3d(-90px, 0px, 0); }
+      50% { transform: translate3d(420px, -8px, 0); }
+      100% { transform: translate3d(900px, 2px, 0); }
+    }
+    @keyframes heroBirdDrift2 {
+      0% { transform: translate3d(-130px, 4px, 0); }
+      50% { transform: translate3d(380px, -6px, 0); }
+      100% { transform: translate3d(910px, 0px, 0); }
+    }
+    @keyframes heroWingFlap {
+      0%, 100% { transform: scaleY(1); }
+      50% { transform: scaleY(-0.55); }
+    }
+    @keyframes heroMeteor {
+      0%, 72% { transform: translate3d(0, 0, 0) scale(0.5); opacity: 0; }
+      75% { opacity: 1; }
+      88% { transform: translate3d(175px, 68px, 0) scale(1); opacity: 0; }
+      100% { opacity: 0; }
+    }
+    .hero-bird-flock-1 { animation: heroBirdDrift1 26s linear infinite; will-change: transform; }
+    .hero-bird-flock-2 { animation: heroBirdDrift2 34s linear infinite; animation-delay: -13s; will-change: transform; }
+    .hero-bird-wing { transform-box: fill-box; transform-origin: center; animation: heroWingFlap 0.95s ease-in-out infinite; }
+    .hero-meteor-1 { animation: heroMeteor 6.2s ease-out infinite; will-change: transform, opacity; }
+    .hero-meteor-2 { animation: heroMeteor 8.6s ease-out infinite; animation-delay: -3.4s; will-change: transform, opacity; }
+    .hero-meteor-3 { animation: heroMeteor 11.5s ease-out infinite; animation-delay: -6.8s; will-change: transform, opacity; }
     .ring-anim { animation: ringDraw 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     .stagger-card { animation: staggerPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
@@ -5104,6 +5130,16 @@ function renderMountainHeroCard() {
               <stop offset="60%" stop-color="${pal.orb}" stop-opacity="0.3" />
               <stop offset="100%" stop-color="${pal.orb}" stop-opacity="0" />
             </radialGradient>
+            <linearGradient id="heroMeteorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+              <stop offset="70%" stop-color="#e0f2fe" stop-opacity="0.72" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="1" />
+            </linearGradient>
+            <radialGradient id="heroMeteorHead" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+              <stop offset="45%" stop-color="#bae6fd" stop-opacity="0.7" />
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+            </radialGradient>
           </defs>
 
           <!-- Sky -->
@@ -5123,24 +5159,55 @@ function renderMountainHeroCard() {
             </g>
           ` : ''}
 
+          <!-- Shooting Stars & Glowing Meteor (Night / Dusk) -->
+          ${tod === 'night' || tod === 'dusk' ? `
+            <g opacity="${tod === 'night' ? 0.95 : 0.65}">
+              <g class="hero-meteor-1">
+                <line x1="95" y1="22" x2="148" y2="43" stroke="url(#heroMeteorGrad)" stroke-width="1.8" stroke-linecap="round" />
+                <circle cx="148" cy="43" r="4.2" fill="url(#heroMeteorHead)" />
+              </g>
+              <g class="hero-meteor-2">
+                <line x1="360" y1="16" x2="404" y2="33" stroke="url(#heroMeteorGrad)" stroke-width="1.4" stroke-linecap="round" />
+                <circle cx="404" cy="33" r="3" fill="url(#heroMeteorHead)" />
+              </g>
+              ${tod === 'night' ? `
+              <g class="hero-meteor-3">
+                <line x1="210" y1="10" x2="278" y2="36" stroke="url(#heroMeteorGrad)" stroke-width="2.4" stroke-linecap="round" />
+                <circle cx="278" cy="36" r="6" fill="url(#heroMeteorHead)" />
+              </g>
+              ` : ''}
+            </g>
+          ` : ''}
+
           <!-- Sun / Moon -->
           <circle cx="${pal.orbX}" cy="${pal.orbY}" r="38" fill="url(#orbGlow)" />
           <circle cx="${pal.orbX}" cy="${pal.orbY}" r="${tod === 'night' || tod === 'dusk' ? 14 : 18}" fill="${pal.orb}" />
           ${tod === 'night' ? `<circle cx="${pal.orbX + 5}" cy="${pal.orbY - 3}" r="12" fill="${pal.sky1}" />` : ''}
 
-          <!-- Drifting Clouds -->
-          <g class="cloud-1" opacity="${tod === 'night' ? 0.2 : 0.78}">
-            <ellipse cx="0" cy="52" rx="34" ry="12" fill="#ffffff" />
-            <ellipse cx="22" cy="46" rx="22" ry="11" fill="#ffffff" />
-            <ellipse cx="-20" cy="50" rx="18" ry="9" fill="#ffffff" />
-          </g>
-          <g class="cloud-2" opacity="${tod === 'night' ? 0.16 : 0.65}">
-            <ellipse cx="0" cy="84" rx="40" ry="13" fill="#ffffff" />
-            <ellipse cx="26" cy="78" rx="24" ry="11" fill="#ffffff" />
-          </g>
-          <g class="cloud-3" opacity="${tod === 'night' ? 0.15 : 0.55}">
-            <ellipse cx="0" cy="36" rx="28" ry="10" fill="#ffffff" />
-            <ellipse cx="18" cy="32" rx="18" ry="8" fill="#ffffff" />
+          <!-- Soaring Flying Birds (replaces drifting clouds) -->
+          <g fill="none" stroke="${tod === 'night' || tod === 'dusk' ? '#e2e8f0' : tod === 'dawn' || tod === 'sunset' ? '#4c1d95' : '#334155'}" stroke-linecap="round" opacity="${tod === 'night' ? 0.52 : tod === 'dusk' ? 0.62 : 0.72}">
+            <g class="hero-bird-flock-1">
+              <g transform="translate(0, 52)">
+                <path d="M-9,0 Q-4.5,-4.5 0,0 Q4.5,-4.5 9,0" stroke-width="1.6" class="hero-bird-wing" />
+              </g>
+              <g transform="translate(20, 44)">
+                <path d="M-7,0 Q-3.5,-3.6 0,0 Q3.5,-3.6 7,0" stroke-width="1.4" class="hero-bird-wing" style="animation-delay:-0.25s" />
+              </g>
+              <g transform="translate(-18, 60)">
+                <path d="M-6,0 Q-3,-3.2 0,0 Q3,-3.2 6,0" stroke-width="1.3" class="hero-bird-wing" style="animation-delay:-0.5s" />
+              </g>
+            </g>
+            <g class="hero-bird-flock-2">
+              <g transform="translate(0, 82)">
+                <path d="M-8,0 Q-4,-4 0,0 Q4,-4 8,0" stroke-width="1.5" class="hero-bird-wing" style="animation-delay:-0.15s" />
+              </g>
+              <g transform="translate(17, 90)">
+                <path d="M-6,0 Q-3,-3 0,0 Q3,-3 6,0" stroke-width="1.25" class="hero-bird-wing" style="animation-delay:-0.4s" />
+              </g>
+              <g transform="translate(32, 76)">
+                <path d="M-5.5,0 Q-2.8,-2.8 0,0 Q2.8,-2.8 5.5,0" stroke-width="1.2" class="hero-bird-wing" style="animation-delay:-0.65s" />
+              </g>
+            </g>
           </g>
 
           <!-- Distant Mountains -->
