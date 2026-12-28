@@ -108,7 +108,7 @@ Return ONLY a valid JSON array of bilingual (Hindi + English) question objects w
     "list_2": ["(only if match_columns, 4 items)"],
     "events": ["(only if chronology, 4 items)"],
     "options": ["4 Hindi options"],
-    "explanation": "Concise accurate Hindi explanation"
+    "explanation": "Detailed exam-ready Hindi explanation (3-4 sentences, ~280-420 chars): (1) core concept/fact with exact NCERT/Article/Year/Formula or step-by-step calculation, (2) why key wrong option(s) are incorrect, (3) 1 bonus high-yield BPSSC/BPSC exam fact."
   },
   "en": {
     "stem": "English question",
@@ -119,12 +119,13 @@ Return ONLY a valid JSON array of bilingual (Hindi + English) question objects w
     "list_2": ["(only if match_columns, 4 items)"],
     "events": ["(only if chronology, 4 items)"],
     "options": ["4 English options"],
-    "explanation": "Concise accurate English explanation"
+    "explanation": "Detailed exam-ready English explanation (3-4 sentences, ~280-420 chars): (1) core concept/fact with exact NCERT/Article/Year/Formula or step-by-step calculation, (2) why key wrong option(s) are incorrect, (3) 1 bonus high-yield BPSSC/BPSC exam fact."
   },
   "correct_index": 0
 }
 Rules: exactly 4 options in both hi and en, double-checked Maths/Reasoning answers, zero duplicate stems.
-- Follow the EXACT BPSSC Post 1799 (27.05.2026 Mains) official exam style: NCERT Class 9-12 analytical questions, SHUFFLED Assertion-Reason option templates (do NOT always put "Both true & correct explanation" at index 0 — vary A/B/C/D order just like official BPSSC papers!), Maths Assertion-Reason & S1/S2 statements, Case-based NCERT hint questions, Chronology/Area descending order, Match the Columns, and Computer/IT basics."""
+- Follow the EXACT BPSSC Post 1799 (27.05.2026 Mains) official exam style: NCERT Class 9-12 analytical questions, SHUFFLED Assertion-Reason option templates (do NOT always put "Both true & correct explanation" at index 0 — vary A/B/C/D order just like official BPSSC papers!), Maths Assertion-Reason & S1/S2 statements, Case-based NCERT hint questions, Chronology/Area descending order, Match the Columns, and Computer/IT basics.
+- EXPLANATION DEPTH RULE (STRICT): Never write 1-line stub explanations (<180 chars). Every hi.explanation and en.explanation MUST be 3-4 informative sentences (~280-420 chars) covering: (a) the exact reason/concept/step-by-step Maths-Reasoning solution, (b) distractor elimination for at least one tempting wrong option, and (c) one related high-yield BPSSC/BPSC exam fact or NCERT/Constitutional reference."""
 
 CA_SYSTEM_INSTRUCTION = """You are a senior BPSSC Bihar SI Mains, BPSC & PIB National Daily Current Affairs editor.
 Return ONLY a single valid JSON object with two keys: "notes" (array of EXACTLY 10 bilingual current affairs notes) and "questions" (array of EXACTLY 10 bilingual MCQs).
@@ -157,8 +158,8 @@ Schema:
       "source_type": "expected_2026",
       "pyq_tag": "Daily PIB & CA",
       "ncert_ref": "PIB / Current Affairs Digest",
-      "hi": {"stem": "...", "options": ["4 Hindi options"], "explanation": "..."},
-      "en": {"stem": "...", "options": ["4 English options"], "explanation": "..."},
+      "hi": {"stem": "...", "options": ["4 Hindi options"], "explanation": "Detailed 2-3 sentence Hindi explanation with Ministry/Date/Fact + static GK exam link"},
+      "en": {"stem": "...", "options": ["4 English options"], "explanation": "Detailed 2-3 sentence English explanation with Ministry/Date/Fact + static GK exam link"},
       "correct_index": 0
     }
   ]
@@ -307,14 +308,39 @@ def call_gemini_json(
 
 
 def generate_question_batch(client: genai.Client, label: str, count: int, prompt: str) -> List[Dict[str, Any]]:
-    for outer in range(1, 3):
-        data = call_gemini_json(client, prompt, QUESTION_SYSTEM_INSTRUCTION, f"{label} (try {outer})")
+    collected: List[Dict[str, Any]] = []
+    seen_stems = set()
+    for outer in range(1, 4):
+        need = count - len(collected)
+        if need <= 0:
+            break
+        iter_prompt = (
+            prompt
+            if outer == 1 or not collected
+            else (
+                f"{prompt}\n\nIMPORTANT: Previous attempt returned only {len(collected)} valid items. "
+                f"Generate {need} MORE unique valid questions (do NOT repeat: "
+                f"{json.dumps([q['en']['stem'][:75] for q in collected], ensure_ascii=False)})."
+            )
+        )
+        data = call_gemini_json(client, iter_prompt, QUESTION_SYSTEM_INSTRUCTION, f"{label} (try {outer})")
         if isinstance(data, list):
             valid = [q for q in data if validate_question(q)]
-            print(f"[{label}] Received {len(data)}, valid {len(valid)}")
-            if len(valid) >= max(1, count - 3):
-                return valid[:count]
-    raise RuntimeError(f"Insufficient valid questions for {label}")
+            added = 0
+            for q in valid:
+                key = q["en"]["stem"][:80].strip().lower()
+                if key not in seen_stems:
+                    seen_stems.add(key)
+                    collected.append(q)
+                    added += 1
+            print(f"[{label}] Try {outer}: received {len(data)}, valid {len(valid)}, merged total {len(collected)}/{count} (+{added})")
+            if len(collected) >= count:
+                return collected[:count]
+        if outer >= 2 and len(collected) >= max(1, count - 2):
+            return collected[:count]
+    if len(collected) >= max(1, count - 3):
+        return collected[:count]
+    raise RuntimeError(f"Insufficient valid questions for {label} (got {len(collected)}/{count})")
 
 
 def balance_options(questions: List[Dict[str, Any]], seed_str: str, prefix: str) -> List[Dict[str, Any]]:
@@ -793,7 +819,40 @@ def main() -> None:
             sec_qs_raw.extend(batch_qs)
             excluded.extend([q["en"]["stem"][:90] for q in batch_qs])
         except Exception as exc:
-            print(f"[WARN] Skipping {s_name} after retries: {exc}")
+            print(f"[WARN] Full batch failed for {s_name} ({exc}); falling back to 2x10 micro-batches...")
+            half_qs: List[Dict[str, Any]] = []
+            half_cnt = max(1, s_cnt // 2)
+            for part_idx in (1, 2):
+                if s_key == "maths_reasoning":
+                    p_subj = "maths" if part_idx == 1 else "reasoning"
+                    p_rule = f"Set subject='{p_subj}' for ALL {half_cnt} questions."
+                    p_desc = f"4 Bihar SI PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 6 Expected (source_type='expected_ncert', pyq_tag='NCERT Expected') for {p_subj}"
+                else:
+                    p_rule = f"Set subject='{s_key}' for ALL {half_cnt} questions."
+                    p_desc = f"4 Bihar SI/BPSC PYQ (source_type='pyq', pyq_tag='Bihar SI PYQ') + 6 NCERT Expected (source_type='expected_ncert', pyq_tag='NCERT Expected')"
+                micro_prompt = (
+                    f"Generate EXACTLY {half_cnt} brand-new, high-yield bilingual section-wise quiz questions for {date_str} (Part {part_idx}/2).\n"
+                    f"Subject Rule: {p_rule}\n"
+                    f"Source Mix: {p_desc}\n"
+                    f"Pattern Mix: include assertion_reason, multi_statement, match_columns, chronology, and standard_mcq.\n"
+                    f"Avoid repeating these recent stems: {json.dumps(excluded[-120:], ensure_ascii=False)}\n"
+                    f"Return ONLY a JSON array of {half_cnt} question objects."
+                )
+                try:
+                    part_qs = generate_question_batch(client, f"{s_name} [Part {part_idx}/2]", half_cnt, micro_prompt)
+                    for q in part_qs:
+                        if s_key != "maths_reasoning":
+                            q["subject"] = s_key
+                        else:
+                            q["subject"] = "maths" if part_idx == 1 else "reasoning"
+                    half_qs.extend(part_qs)
+                    excluded.extend([q["en"]["stem"][:90] for q in part_qs])
+                except Exception as micro_exc:
+                    print(f"[WARN] Micro-batch {part_idx}/2 also failed for {s_name}: {micro_exc}")
+                time.sleep(2)
+            if half_qs:
+                sec_qs_raw.extend(half_qs)
+                print(f"[RECOVERY] Recovered {len(half_qs)}/{s_cnt} questions for {s_name} via micro-batches.")
         time.sleep(3)
 
     final_sec_qs = balance_options(sec_qs_raw, date_str + "_sec", "sec") if sec_qs_raw else []
