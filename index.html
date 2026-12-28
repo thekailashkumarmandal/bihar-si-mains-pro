@@ -2,7 +2,7 @@
 <html lang="hi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Bihar SI Mains Pro — Personal BPSSC 2026 Prep App</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -409,28 +409,64 @@
       border-color: #3b82f6;
       transform: scale(1.12);
     }
+
+    /* === MOBILE RESPONSIVE POLISH (v6.8) === */
+    html, body {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+    main#appMain {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+    @media (max-width: 639px) {
+      #floatingHeaderBar {
+        border-radius: 20px;
+      }
+      #studyBuddyWrap {
+        right: 8px;
+        bottom: 8px;
+      }
+      #studyBuddyBtn {
+        width: 86px;
+        height: 86px;
+      }
+      #buddySpeech {
+        max-width: 185px;
+        white-space: normal;
+        text-align: center;
+        font-size: 10.5px;
+        padding: 5px 10px;
+      }
+      #buddySwitcher {
+        padding: 2px 4px;
+        gap: 2px;
+      }
+      .sk-dot {
+        width: 19px;
+        height: 19px;
+        font-size: 10px;
+      }
+    }
   </style>
-  <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#1e3a8a">
-<link rel="apple-touch-icon" href="./icons/icon-192.png">
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-12">
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-28 sm:pb-14">
   <!-- Full-Page Live Animated Mountain Landscape (5 Time-of-Day Scenes) -->
   <div id="mountainBackdrop" aria-hidden="true"></div>
 
   <!-- Single Unified Floating Pill Header -->
-  <header class="sticky top-2.5 sm:top-3.5 z-30 px-3 sm:px-6 lg:px-8 pointer-events-none">
-    <div id="floatingHeaderBar" class="pointer-events-auto floating-pill-bar w-full px-3 sm:px-5 py-2 rounded-[26px] lg:rounded-full border border-white/85 dark:border-slate-700/70 flex flex-col gap-2">
+  <header class="sticky top-2 sm:top-3.5 z-30 px-2 sm:px-6 lg:px-8 pointer-events-none">
+    <div id="floatingHeaderBar" class="pointer-events-auto floating-pill-bar w-full px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-[20px] sm:rounded-[26px] lg:rounded-full border border-white/85 dark:border-slate-700/70 flex flex-col gap-1.5 sm:gap-2">
       <!-- Top Row: Brand + Unified Nav Pill (Desktop) + Controls -->
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
         <!-- Brand -->
-        <div class="flex items-center gap-2 min-w-0 pl-0.5">
-          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-brand-600 to-indigo-600 text-white flex items-center justify-center font-extrabold text-xs shrink-0 shadow-md shadow-brand-600/30">
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 pl-0.5">
+          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-brand-600 to-indigo-600 text-white flex items-center justify-center font-extrabold text-[11px] sm:text-xs shrink-0 shadow-md shadow-brand-600/30">
             SI
           </div>
           <div class="min-w-0">
-            <h1 class="text-xs sm:text-sm font-bold leading-tight truncate">Bihar SI Mains Pro</h1>
-            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.8</p>
+            <h1 class="text-[11px] sm:text-sm font-bold leading-tight truncate">Bihar SI Mains Pro</h1>
+            <p class="text-[9.5px] sm:text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.8</p>
           </div>
         </div>
 
@@ -454,39 +490,39 @@
         </nav>
 
         <!-- Controls -->
-        <div class="flex items-center gap-1 shrink-0">
-          <div class="flex pill-track p-0.5 rounded-full text-[11px] font-semibold" role="group" aria-label="Language Switcher">
-            <button id="langBoth" data-lang="both" class="lang-btn px-2 py-1 rounded-full transition-all">HI+EN</button>
-            <button id="langHi" data-lang="hi" class="lang-btn px-2 py-1 rounded-full transition-all">हिं</button>
-            <button id="langEn" data-lang="en" class="lang-btn px-2 py-1 rounded-full transition-all">EN</button>
+        <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
+          <div class="flex pill-track p-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold" role="group" aria-label="Language Switcher">
+            <button id="langBoth" data-lang="both" class="lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full transition-all">HI+EN</button>
+            <button id="langHi" data-lang="hi" class="lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full transition-all">हिं</button>
+            <button id="langEn" data-lang="en" class="lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full transition-all">EN</button>
           </div>
-          <button id="soundToggle" class="p-1.5 rounded-full hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 transition-all" title="Toggle Soft Sounds" aria-label="Toggle Soft Sounds">
-            <i data-lucide="volume-2" class="w-4 h-4" id="soundOnIcon"></i>
-            <i data-lucide="volume-x" class="w-4 h-4 hidden" id="soundOffIcon"></i>
+          <button id="soundToggle" class="p-1 sm:p-1.5 rounded-full hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 transition-all" title="Toggle Soft Sounds" aria-label="Toggle Soft Sounds">
+            <i data-lucide="volume-2" class="w-3.5 h-3.5 sm:w-4 sm:h-4" id="soundOnIcon"></i>
+            <i data-lucide="volume-x" class="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden" id="soundOffIcon"></i>
           </button>
-          <button id="darkToggle" class="p-1.5 rounded-full hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 transition-all" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
-            <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
-            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          <button id="darkToggle" class="p-1 sm:p-1.5 rounded-full hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 transition-all" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+            <i data-lucide="moon" class="w-3.5 h-3.5 sm:w-4 sm:h-4 dark:hidden"></i>
+            <i data-lucide="sun" class="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden dark:block"></i>
           </button>
         </div>
       </div>
 
-      <!-- Unified Segmented Pill Tabs Row (Mobile & iPad Portrait) -->
-      <nav class="flex lg:hidden items-center justify-between gap-0.5 p-1 rounded-full pill-track overflow-x-auto no-scrollbar" id="mobileTopNav" aria-label="Floating Tabs">
-        <button data-tab="home" class="nav-btn floating-tab-pill flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold shrink-0">
-          <i data-lucide="home" class="w-3.5 h-3.5 shrink-0"></i><span>Home</span>
+      <!-- Unified 5-Column Equal Grid Tabs Row (Mobile & iPad Portrait) -->
+      <nav class="grid grid-cols-5 lg:hidden gap-0.5 p-1 rounded-2xl sm:rounded-full pill-track" id="mobileTopNav" aria-label="Floating Tabs">
+        <button data-tab="home" class="nav-btn floating-tab-pill flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-xl sm:rounded-full text-[10px] sm:text-xs font-semibold min-w-0">
+          <i data-lucide="home" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">Home</span>
         </button>
-        <button data-tab="ncert" class="nav-btn floating-tab-pill flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold shrink-0">
-          <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i><span>NCERT</span>
+        <button data-tab="ncert" class="nav-btn floating-tab-pill flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-xl sm:rounded-full text-[10px] sm:text-xs font-semibold min-w-0">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">NCERT</span>
         </button>
-        <button data-tab="ca" class="nav-btn floating-tab-pill flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold shrink-0">
-          <i data-lucide="newspaper" class="w-3.5 h-3.5 shrink-0"></i><span>CA</span>
+        <button data-tab="ca" class="nav-btn floating-tab-pill flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-xl sm:rounded-full text-[10px] sm:text-xs font-semibold min-w-0">
+          <i data-lucide="newspaper" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">CA</span>
         </button>
-        <button data-tab="archive" class="nav-btn floating-tab-pill flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold shrink-0">
-          <i data-lucide="bookmark" class="w-3.5 h-3.5 shrink-0"></i><span>Saved</span>
+        <button data-tab="archive" class="nav-btn floating-tab-pill flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-xl sm:rounded-full text-[10px] sm:text-xs font-semibold min-w-0">
+          <i data-lucide="bookmark" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">Saved</span>
         </button>
-        <button data-tab="analytics" class="nav-btn floating-tab-pill flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold shrink-0">
-          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 shrink-0"></i><span>Stats</span>
+        <button data-tab="analytics" class="nav-btn floating-tab-pill flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-xl sm:rounded-full text-[10px] sm:text-xs font-semibold min-w-0">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">Stats</span>
         </button>
       </nav>
     </div>
@@ -1586,109 +1622,227 @@ function buildBalancedQuizQuestions(questions, seedStr, shuffleOpts = true) {
 // Grounded December 2026 Current Affairs Digest
 const CURRENT_AFFAIRS_DATA = [
   {
-    id: 'ca_news_1', date: '21 Dec 2026', category: 'bihar',
+    id: 'ca_news_1', date: '27 Dec 2026', category: 'pib_national',
     hi: {
-      title: 'बिहार पुलिस को मिला "प्रेसीडेंट्स कलर" सम्मान',
-      oneliner: '12 दिसंबर 2026 को पटना में गृह मंत्री अमित शाह ने बिहार पुलिस को प्रेसीडेंट्स कलर प्रदान किया; बिहार पुलिस यह सम्मान पाने वाला भारत का 21वां पुलिस बल बना।',
-      points: ['यह किसी भी पुलिस बल को दिया जाने वाला सर्वोच्च सम्मान है।', 'बिहार पुलिस का संस्थागत इतिहास 1861 से शुरू हुआ और 1912 में अलग प्रांत बनने के बाद स्वतंत्र नेतृत्व मिला।']
+      title: 'PIB National: कैबिनेट ने "पीएम-सूर्य घर" विस्तार व ग्रीन हाइड्रोजन कॉरिडोर को मंजूरी दी',
+      oneliner: 'केंद्रीय मंत्रिमंडल (PIB) ने राष्ट्रीय हरित हाइड्रोजन मिशन के तहत 3 नए ग्रीन हाइड्रोजन हब और रूफटॉप सोलर सब्सिडी विस्तार को मंजूरी दी।',
+      points: [
+        'नवीन एवं नवीकरणीय ऊर्जा मंत्रालय (MNRE) द्वारा कार्यान्वित; 2030 तक 5 MMT वार्षिक ग्रीन हाइड्रोजन उत्पादन लक्ष्य।',
+        'पीएम-सूर्य घर मुफ्त बिजली योजना के तहत 1 करोड़ परिवारों को 300 यूनिट तक मुफ्त बिजली का लक्ष्य।'
+      ],
+      memory_trick: 'इसको ऐसे याद रख सकते हो: "सूर्य + H2O = 2030 में 5 MMT" — सूरज की 300 यूनिट रोशनी से पानी (H2) ग्रीन बनेगा और 5 MMT लक्ष्य पूरा होगा!'
     },
     en: {
-      title: 'Bihar Police Receives the President\'s Colour',
-      oneliner: 'Union Home Minister Amit Shah presented the President\'s Colour to Bihar Police in Patna on 12 Dec 2026, making it the 21st police force in India to receive it.',
-      points: ['Highest regimental/organisational honour for a police force.', 'Institutional history dates back to 1861, with independent leadership since 1912.']
+      title: 'PIB National: Cabinet Approves PM-Surya Ghar Expansion & Green Hydrogen Hubs',
+      oneliner: 'The Union Cabinet (PIB) cleared three new Green Hydrogen Hubs under the National Green Hydrogen Mission alongside expanded rooftop solar subsidies.',
+      points: [
+        'Implemented by the Ministry of New and Renewable Energy (MNRE); targets 5 MMT annual green hydrogen production by 2030.',
+        'PM-Surya Ghar Muft Bijli Yojana targets up to 300 free units/month for 1 crore households.'
+      ],
+      memory_trick: 'Memory Hook: "SUN-300 + H2-5" — 300 free solar units (PM-Surya Ghar) + 5 MMT Green Hydrogen by 2030 (MNRE).'
     }
   },
   {
-    id: 'ca_news_2', date: '23 Dec 2026', category: 'bihar',
+    id: 'ca_news_2', date: '27 Dec 2026', category: 'pib_national',
     hi: {
-      title: 'बांका और सीवान में बिहार के दो परमाणु ऊर्जा संयंत्र प्रस्तावित',
+      title: 'PIB National: भारतीय वायुसेना में स्वदेशी HTT-40 प्रशिक्षक विमान "अंकुर" शामिल',
+      oneliner: 'रक्षा मंत्रालय (PIB) के अनुसार एयर फोर्स स्टेशन तांबरम में HAL द्वारा विकसित स्वदेशी बेसिक ट्रेनर विमान HTT-40 "अंकुर" को औपचारिक रूप से शामिल किया गया।',
+      points: [
+        'आधुनिक ग्लास कॉकपिट, जीरो-जीरो इजेक्शन सीट और उन्नत एवियोनिक्स से लैस।',
+        'आत्मनिर्भर भारत रक्षा विनिर्माण के तहत HAL (बेंगलुरु) द्वारा डिज़ाइन व निर्मित।'
+      ],
+      memory_trick: 'इसको ऐसे याद रख सकते हो: "40 साल के HAL अंकुर तांबरम में उड़े" — HTT-40 = अंकुर, निर्माता = HAL, स्थान = तांबरम!'
+    },
+    en: {
+      title: 'PIB National: IAF Inducts Indigenous HTT-40 Basic Trainer "Ankur"',
+      oneliner: 'Per Ministry of Defence (PIB), the Indian Air Force formally inducted the HAL-developed HTT-40 basic trainer aircraft "Ankur" at Air Force Station Tambaram.',
+      points: [
+        'Equipped with a modern glass cockpit, zero-zero ejection seats, and advanced avionics.',
+        'Designed and manufactured indigenously by HAL (Bengaluru) under Atmanirbhar Bharat.'
+      ],
+      memory_trick: 'Memory Hook: "HAL planted ANKUR-40 at Tambaram" — HAL + HTT-40 + Ankur + Tambaram AFS.'
+    }
+  },
+  {
+    id: 'ca_news_3', date: '27 Dec 2026', category: 'pib_national',
+    hi: {
+      title: 'PIB National: 6वां इंडिया इंटरनेट गवर्नेंस फोरम (IIGF 2026) व आयुष विश्व ध्यान दिवस',
+      oneliner: 'MeitY (PIB) के तत्वावधान में 6वां IIGF 2026 IIT मद्रास (चेन्नई) में आयोजित हुआ; वहीं आयुष मंत्रालय (CCRYN) ने 21 दिसंबर को विश्व ध्यान दिवस मनाया।',
+      points: [
+        'विश्व ध्यान दिवस संयुक्त राष्ट्र महासभा (UNGA) के प्रस्ताव A/RES/79/137 (6 दिसंबर 2024) द्वारा घोषित।',
+        'IIGF 2026 में सुरक्षित AI, डिजिटल पब्लिक इन्फ्रास्ट्रक्चर (DPI) और साइबर सुरक्षा पर फोकस रहा।'
+      ],
+      memory_trick: 'इसको ऐसे याद रख सकते हो: "21 Dec को ध्यान (AYUSH) लगाकर मद्रास में इंटरनेट (IIGF-6) चलाया" — 21 Dec = Meditation Day, 6th IIGF = IIT Madras!'
+    },
+    en: {
+      title: 'PIB National: 6th India Internet Governance Forum (IIT Madras) & World Meditation Day',
+      oneliner: 'Under MeitY (PIB), the 6th IIGF 2026 convened at IIT Madras, Chennai, while the Ministry of Ayush (CCRYN) observed World Meditation Day on 21 Dec.',
+      points: [
+        'World Meditation Day was proclaimed by UNGA Resolution A/RES/79/137 (6 Dec 2024).',
+        'IIGF 2026 focused on trustworthy AI, Digital Public Infrastructure (DPI), and cyber resilience.'
+      ],
+      memory_trick: 'Memory Hook: "Meditate on 21 Dec (Ayush/UNGA 79/137), then log in to 6th IIGF at IIT Madras."'
+    }
+  },
+  {
+    id: 'ca_news_4', date: '27 Dec 2026', category: 'pib_national',
+    hi: {
+      title: 'PIB National: भारत के तीन बड़े व्यापार समझौतों की "हैट्रिक" (कनाडा, US, EU)',
+      oneliner: 'वाणिज्य एवं उद्योग मंत्रालय (PIB) के अनुसार भारत ने कनाडा (CEPA वार्ता), अमेरिका (अंतरिम समझौता) और यूरोपीय संघ (FTA हस्ताक्षर) के साथ व्यापारिक हैट्रिक पूरी की।',
+      points: [
+        'रत्न एवं आभूषण, टेक्सटाइल और फार्मा क्षेत्र को ~$172 बिलियन के संयुक्त आयात बाजार तक सीधी पहुँच।',
+        'केंद्रीय वाणिज्य मंत्री पीयूष गोयल ने इसे "आर्थिक व कूटनीतिक हैट्रिक" बताया।'
+      ],
+      memory_trick: 'इसको ऐसे याद रख सकते हो: "C-U-E (क्यू) में लगा 172 बिलियन का व्यापार!" — C=Canada, U=US, E=EU, मार्केट = $172B!'
+    },
+    en: {
+      title: 'PIB National: India Completes Trade Agreement Hat-Trick (Canada, US & EU)',
+      oneliner: 'Per Commerce Ministry (PIB), India concluded Canada CEPA talks, US interim trade talks, and signed the India–EU Free Trade Agreement in Dec 2026.',
+      points: [
+        'Opens ~$172 billion combined import market access for gems & jewellery, textiles, and pharma.',
+        'Termed an economic and diplomatic hat-trick by Commerce Minister Piyush Goyal.'
+      ],
+      memory_trick: 'Memory Hook: "Right on C-U-E ($172B)" — Canada + US + EU trade hat-trick!'
+    }
+  },
+  {
+    id: 'ca_news_5', date: '27 Dec 2026', category: 'bihar',
+    hi: {
+      title: 'बिहार पुलिस को मिला सर्वोच्च "प्रेसीडेंट्स कलर" (निशान) सम्मान',
+      oneliner: 'पटना में केंद्रीय गृह मंत्री अमित शाह ने बिहार पुलिस को प्रेसीडेंट्स कलर प्रदान किया; बिहार पुलिस यह सम्मान पाने वाला भारत का 21वां पुलिस बल बना।',
+      points: [
+        'यह किसी भी सैन्य या पुलिस बल को असाधारण सेवा के लिए दिया जाने वाला सर्वोच्च सम्मान है।',
+        'बिहार पुलिस का संस्थागत इतिहास 1861 से शुरू हुआ और 1912 में अलग प्रांत बनने के बाद स्वतंत्र नेतृत्व मिला।'
+      ],
+      memory_trick: 'इसको ऐसे याद रख सकते हो: "21 तोपों की सलामी = 21वां पुलिस बल बिहार!" और 1912 में बिहार अलग हुआ, 1861 में पुलिस एक्ट आया!'
+    },
+    en: {
+      title: 'Bihar Police Receives the Prestigious President\'s Colour',
+      oneliner: 'Union Home Minister Amit Shah presented the President\'s Colour to Bihar Police in Patna, making it the 21st police force in India to receive the honour.',
+      points: [
+        'Highest regimental/organisational honour conferred on a police or armed force for exceptional service.',
+        'Institutional history traces to 1861, gaining independent leadership after Bihar became a separate province in 1912.'
+      ],
+      memory_trick: 'Memory Hook: "21-Gun Salute = 21st Police Force (Bihar Police)" — 1861 Police Act, 1912 Separate Province.'
+    }
+  },
+  {
+    id: 'ca_news_6', date: '27 Dec 2026', category: 'bihar',
+    hi: {
+      title: 'बांका और सीवान में बिहार के दो परमाणु ऊर्जा संयंत्र प्रस्तावित (5,600 MW)',
       oneliner: 'बिहार सरकार ने बांका और सीवान जिलों में ₹1.40 लाख करोड़ निवेश से 5,600 MW संयुक्त क्षमता के दो परमाणु ऊर्जा संयंत्र प्रस्तावित किए हैं।',
-      points: ['प्रत्येक संयंत्र पर ~₹70,000 करोड़ निवेश और ~1,500 एकड़ भूमि का अनुमान।', 'अन्य थर्मल प्रोजेक्ट: पीरपैंती (भागलपुर, 2,400 MW), नबीनगर विस्तार (औरंगाबाद, 2,400 MW), बरौनी (बेगूसराय, 800 MW)।']
+      points: [
+        'प्रत्येक संयंत्र पर ~₹70,000 करोड़ निवेश और ~1,500 एकड़ भूमि का अनुमान।',
+        'प्रमुख थर्मल प्रोजेक्ट: पीरपैंती (भागलपुर, 2,400 MW), नबीनगर विस्तार (औरंगाबाद, 2,400 MW), बरौनी (800 MW)।'
+      ],
+      memory_trick: 'इसको ऐसे याद रख सकते हो: "B-S (बांका-सीवान) ने 56 इंच का परमाणु पावर (5,600 MW) दिखाया!" — Banka + Siwan = 5,600 MW!'
     },
     en: {
-      title: 'Bihar Plans Two Nuclear Power Plants in Banka & Siwan',
+      title: 'Bihar Proposes Two Nuclear Power Plants in Banka & Siwan (5,600 MW)',
       oneliner: 'Bihar Govt proposed two nuclear power plants in Banka and Siwan with ₹1.40 lakh crore investment and 5,600 MW combined capacity.',
-      points: ['Estimated ₹70,000 crore investment and ~1,500 acres per plant.', 'Key thermal projects: Pirpainti (2,400 MW), Nabinagar expansion (2,400 MW), Barauni (800 MW).']
+      points: [
+        'Estimated ₹70,000 crore investment and ~1,500 acres per nuclear plant.',
+        'Major thermal projects: Pirpainti (2,400 MW), Nabinagar expansion (2,400 MW), Barauni (800 MW).'
+      ],
+      memory_trick: 'Memory Hook: "BS-56" — Banka & Siwan = 5,600 MW Nuclear Power (₹1.40 Lakh Cr).'
     }
   },
   {
-    id: 'ca_news_3', date: '23 Dec 2026', category: 'bihar',
+    id: 'ca_news_7', date: '27 Dec 2026', category: 'bihar',
     hi: {
-      title: 'बराबर और नागार्जुनी पहाड़ियों की गुफाएँ UNESCO अस्थायी सूची में',
-      oneliner: 'बिहार की तीसरी शताब्दी ईसा पूर्व की मौर्यकालीन बराबर (4 गुफाएँ) और नागार्जुनी (3 गुफाएँ) शैलकृत गुफाएँ भारत की UNESCO विश्व धरोहर अस्थायी सूची में शामिल हुईं।',
-      points: ['कुल 7 गुफाएँ: बराबर की गुफाएँ सम्राट अशोक और नागार्जुनी की गुफाएँ राजा दशरथ के शासनकाल में निर्मित।', 'भारत की सबसे प्राचीन संरक्षित शैलकृत वास्तुकला का उदाहरण।']
+      title: 'बराबर और नागार्जुनी पहाड़ियों की 7 गुफाएँ UNESCO अस्थायी सूची में शामिल',
+      oneliner: 'बिहार (जहानाबाद) की तीसरी शताब्दी ईसा पूर्व की मौर्यकालीन बराबर (4 गुफाएँ) और नागार्जुनी (3 गुफाएँ) शैलकृत गुफाएँ UNESCO अस्थायी सूची में शामिल हुईं।',
+      points: [
+        'बराबर की 4 गुफाएँ सम्राट अशोक और नागार्जुनी की 3 गुफाएँ उनके पौत्र दशरथ ने आजीवक संप्रदाय हेतु बनवाईं।',
+        'भारत की सबसे प्राचीन संरक्षित शैलकृत (Rock-cut) वास्तुकला का जीवंत उदाहरण।'
+      ],
+      memory_trick: 'इसको ऐसे याद रख सकते हो: "4 अशोक + 3 दशरथ = 7 आजीवक गुफाएँ (जहानाबाद)" — बराबर बड़ा नाम है तो 4, नागार्जुनी में 3!'
     },
     en: {
-      title: 'Barabar & Nagarjuni Caves Added to UNESCO Tentative List',
-      oneliner: 'Bihar\'s 3rd-century BCE Mauryan rock-cut caves at Barabar (4 caves, Ashoka) and Nagarjuni (3 caves, Dasharatha) entered India\'s UNESCO World Heritage Tentative List.',
-      points: ['Total 7 rock-cut caves representing India\'s earliest monumental rock-cut architecture.', 'Major milestone toward full UNESCO World Heritage recognition.']
+      title: 'Barabar & Nagarjuni Rock-Cut Caves Added to UNESCO Tentative List',
+      oneliner: 'Bihar\'s 3rd-century BCE Mauryan rock-cut caves at Barabar (4 caves, Ashoka) and Nagarjuni (3 caves, Dasharatha) entered India\'s UNESCO Tentative List.',
+      points: [
+        'Built for the Ajivika sect in Jehanabad district; total 7 monumental rock-cut caves.',
+        'Oldest surviving rock-cut architecture in India, paving the way for full World Heritage status.'
+      ],
+      memory_trick: 'Memory Hook: "4+3 = 7 Mauryan Caves" — Barabar (Ashoka, 4) + Nagarjuni (Dasharatha, 3) for Ajivikas.'
     }
   },
   {
-    id: 'ca_news_4', date: '21 Dec 2026', category: 'international',
+    id: 'ca_news_8', date: '27 Dec 2026', category: 'national',
     hi: {
-      title: 'भारत के तीन बड़े व्यापार समझौतों की "हैट्रिक" (कनाडा, US, EU)',
-      oneliner: 'दिसंबर 2026 में भारत ने कनाडा (CEPA वार्ता 12 Dec), अमेरिका (अंतरिम समझौता 14 Dec) और यूरोपीय संघ (FTA हस्ताक्षर 16 Dec) के साथ तीन बड़े व्यापार समझौते किए।',
-      points: ['रत्न एवं आभूषण क्षेत्र को लगभग $172 बिलियन के संयुक्त आयात बाजार तक पहुँच मिलने की उम्मीद।', 'केंद्रीय वाणिज्य मंत्री पीयूष गोयल ने इसे आर्थिक व कूटनीतिक हैट्रिक बताया।']
+      title: 'IISc बेंगलुरु ने यूरिया के विकल्प के रूप में प्लाज़्मा-एक्टिवेटेड वाटर (PAW) बनाया',
+      oneliner: 'IISc बेंगलुरु के वैज्ञानिकों ने रासायनिक यूरिया के पर्यावरण-अनुकूल नाइट्रोजन विकल्प के रूप में प्लाज़्मा-एक्टिवेटेड वाटर (PAW) तकनीक विकसित की।',
+      points: [
+        'यह हवा के नाइट्रोजन को प्लाज़्मा के जरिए पानी में घोलकर फसल के लिए प्राकृतिक खाद बनाता है।',
+        'मिट्टी की उर्वरता बचाता है और यूरिया सब्सिडी व भूजल प्रदूषण कम करने में मददगार।'
+      ],
+      memory_trick: 'इसको ऐसे याद रख सकते हो: "PAW (पाव) पानी से यूरिया गायब — IISc बेंगलुरु का जादू!" — PAW = Plasma-Activated Water!'
     },
     en: {
-      title: 'India\'s Trade Agreement Hat-Trick: Canada, US & EU',
-      oneliner: 'In Dec 2026, India concluded Canada CEPA talks (12 Dec), US interim trade talks (14 Dec), and signed the India–EU Free Trade Agreement (16 Dec).',
-      points: ['Gems & jewellery sector projected to access a ~$172 billion combined import market.', 'Described as a diplomatic and economic hat-trick by Commerce Minister Piyush Goyal.']
+      title: 'IISc Bengaluru Develops Plasma-Activated Water (PAW) as Urea Alternative',
+      oneliner: 'Scientists at IISc Bengaluru developed Plasma-Activated Water (PAW) technology as an eco-friendly nitrogen fertiliser alternative to chemical urea.',
+      points: [
+        'Fixes atmospheric nitrogen directly into water using cold plasma for crop nutrition.',
+        'Protects soil health while reducing chemical urea import dependence and groundwater runoff.'
+      ],
+      memory_trick: 'Memory Hook: "PAW replaces Urea" — Plasma-Activated Water by IISc Bengaluru.'
     }
   },
   {
-    id: 'ca_news_5', date: '22 Dec 2026', category: 'national',
+    id: 'ca_news_9', date: '27 Dec 2026', category: 'national',
     hi: {
-      title: 'भारतीय वायुसेना में स्वदेशी HTT-40 प्रशिक्षक विमान "अंकुर" शामिल',
-      oneliner: '22 दिसंबर 2026 को एयर फोर्स स्टेशन तांबरम में HAL द्वारा विकसित स्वदेशी बेसिक ट्रेनर विमान HTT-40 "अंकुर" को औपचारिक रूप से शामिल किया गया।',
-      points: ['आधुनिक ग्लास कॉकपिट और उन्नत एवियोनिक्स से लैस।', 'आत्मनिर्भर भारत रक्षा विनिर्माण को मजबूत करेगा।']
+      title: 'विश्व स्क्वैश टीम चैंपियनशिप 2026: भारतीय पुरुष टीम को ऐतिहासिक पहला कांस्य',
+      oneliner: 'दक्षिण कोरिया के चोंगजू (Cheongju) में आयोजित विश्व स्क्वैश टीम चैंपियनशिप 2026 में भारतीय पुरुष टीम ने अपना पहला कांस्य पदक जीता।',
+      points: [
+        'भारत पहली बार सेमीफाइनल में पहुँचा (दूसरे वरीय फ्रांस से 1-2 से हारकर कांस्य जीता)।',
+        'मिस्र (Egypt) ने पुरुष और महिला दोनों वर्गों के विश्व खिताब जीते।'
+      ],
+      memory_trick: 'इसको ऐसे याद रख सकते हो: "चोंगजू में स्क्वैश कांस्य, और मिस्र बना दोनों का बादशाह!" — Venue = Cheongju (South Korea), Gold = Egypt!'
     },
     en: {
-      title: 'IAF Inducts Indigenous HTT-40 Trainer "Ankur"',
-      oneliner: 'On 22 Dec 2026, the Indian Air Force formally inducted the HAL-developed HTT-40 basic trainer aircraft "Ankur" at Air Force Station Tambaram.',
-      points: ['Features modern glass cockpit and advanced avionics for basic pilot training.', 'Boosts indigenous defence manufacturing under Atmanirbhar Bharat.']
+      title: '2026 World Squash Team Championships: India Men Win Maiden Bronze',
+      oneliner: 'At the 2026 World Squash Team Championships in Cheongju, South Korea, India\'s men\'s team clinched its historic first-ever bronze medal.',
+      points: [
+        'India reached the semi-finals for the first time, narrowly losing 1–2 to second-seed France.',
+        'Egypt swept both the men\'s and women\'s championship titles.'
+      ],
+      memory_trick: 'Memory Hook: "Cheongju Bronze for India, Egypt Double Gold" in World Squash Team 2026.'
     }
   },
   {
-    id: 'ca_news_6', date: '23 Dec 2026', category: 'international',
-    hi: {
-      title: 'विश्व स्क्वैश टीम चैंपियनशिप 2026: भारत को पहला कांस्य पदक',
-      oneliner: 'दक्षिण कोरिया के चोंगजू (Cheongju) में आयोजित विश्व स्क्वैश टीम चैंपियनशिप 2026 में भारतीय पुरुष टीम ने ऐतिहासिक पहला कांस्य पदक जीता।',
-      points: ['सेमीफाइनल में भारत दूसरे वरीय फ्रांस से 1-2 से हारा।', 'मिस्र (Egypt) ने पुरुष और महिला दोनों खिताब जीते।']
-    },
-    en: {
-      title: 'India Men\'s Squash Team Wins Maiden World Bronze',
-      oneliner: 'At the 2026 World Squash Team Championships in Cheongju, South Korea, India\'s men\'s team secured its historic first bronze medal.',
-      points: ['Reached the semi-finals for the first time (lost 1–2 to France).', 'Egypt won both men\'s and women\'s titles.']
-    }
-  },
-  {
-    id: 'ca_news_7', date: '21 Dec 2026', category: 'national',
-    hi: {
-      title: 'विश्व ध्यान दिवस 2026 एवं 6वां IIGF (IIT मद्रास)',
-      oneliner: '21 दिसंबर 2026 को नई दिल्ली में CCRYN (आयुष मंत्रालय) ने विश्व ध्यान दिवस मनाया; वहीं 6वां इंडिया इंटरनेट गवर्नेंस फोरम (IIGF 2026) IIT मद्रास, चेन्नई में आयोजित हुआ।',
-      points: ['विश्व ध्यान दिवस UNGA प्रस्ताव A/RES/79/137 (6 दिसंबर 2024) द्वारा घोषित।', 'IISc बेंगलुरु ने यूरिया के विकल्प के रूप में प्लाज़्मा-एक्टिवेटेड वाटर (PAW) तकनीक विकसित की।']
-    },
-    en: {
-      title: 'World Meditation Day 2026 & 6th IIGF at IIT Madras',
-      oneliner: 'CCRYN (Ministry of Ayush) observed World Meditation Day on 21 Dec 2026 in New Delhi; the 6th India Internet Governance Forum (IIGF 2026) was held at IIT Madras, Chennai.',
-      points: ['World Meditation Day was proclaimed by UNGA Resolution A/RES/79/137 (6 Dec 2024).', 'IISc Bengaluru developed Plasma-Activated Water (PAW) as an eco-friendly nitrogen alternative to urea.']
-    }
-  },
-  {
-    id: 'ca_news_8', date: '22 Dec 2026', category: 'international',
+    id: 'ca_news_10', date: '27 Dec 2026', category: 'international',
     hi: {
       title: 'चौथा भारत-नेपाल सांस्कृतिक महोत्सव लुंबिनी में आयोजित',
-      oneliner: '20 दिसंबर 2026 को लुंबिनी (नेपाल) में चौथा भारत-नेपाल सांस्कृतिक महोत्सव आयोजित हुआ, जिसमें लुंबिनी, बोधगया, सारनाथ और कुशीनगर की साझा बौद्ध विरासत को रेखांकित किया गया।',
-      points: ['भारतीय दूतावास (नेपाल) द्वारा आयोजित।', 'विश्व एड्स दिवस 2026 (1 दिसंबर) की थीम: "Ending AIDS starts with access"।']
+      oneliner: 'नेपाल के लुंबिनी में चौथा भारत-नेपाल सांस्कृतिक महोत्सव आयोजित हुआ, जिसमें लुंबिनी, बोधगया, सारनाथ और कुशीनगर की साझा बौद्ध विरासत को रेखांकित किया गया।',
+      points: [
+        'काठमांडू स्थित भारतीय दूतावास द्वारा आयोजित; बौद्ध सर्किट पर्यटन को बड़ा बढ़ावा।',
+        'बुद्ध के जीवन के 4 महास्थल: जन्म (लुंबिनी), ज्ञान (बोधगया), प्रथम उपदेश (सारनाथ), महापरिनिर्वाण (कुशीनगर)।'
+      ],
+      memory_trick: 'इसको ऐसे याद रख सकते हो: "लू-बो-सा-कु (Lu-Bo-Sa-Ku)" — लुंबिनी (जन्म), बोधगया (ज्ञान), सारनाथ (उपदेश), कुशीनगर (निर्वाण)!'
     },
     en: {
-      title: '4th India-Nepal Cultural Festival Held in Lumbini',
-      oneliner: 'Held in Lumbini, Nepal on 20 Dec 2026, celebrating shared Buddhist heritage linking Lumbini with Bodh Gaya, Sarnath, and Kushinagar.',
-      points: ['Organised by the Embassy of India in Nepal.', 'World AIDS Day 2026 (1 Dec) theme: "Ending AIDS starts with access".']
+      title: '4th India-Nepal Cultural Festival Celebrated in Lumbini',
+      oneliner: 'The 4th India-Nepal Cultural Festival was held in Lumbini, Nepal, highlighting shared Buddhist heritage connecting Lumbini, Bodh Gaya, Sarnath, and Kushinagar.',
+      points: [
+        'Organised by the Embassy of India in Nepal to strengthen Buddhist Circuit cultural tourism.',
+        'Four sacred Buddhist sites: Birth (Lumbini), Enlightenment (Bodh Gaya), First Sermon (Sarnath), Mahaparinirvana (Kushinagar).'
+      ],
+      memory_trick: 'Memory Hook: "Lu-Bo-Sa-Ku" — Lumbini, Bodh Gaya, Sarnath, Kushinagar (4th Festival in Lumbini).'
     }
   }
+];
+
+const DEFAULT_CA_PODCAST_SCRIPT = [
+  { speaker: 'female', name: 'Meera', text: 'नमस्ते दोस्तों! स्वागत है बिहार SI मेंस प्रो के डेली PIB और करंट अफेयर्स ऑडियो शो में। मैं हूँ मीरा, और आज मेरे साथ हैं आपके मेंटर आरव। आरव, आज के 10 नोट्स में PIB नेशनल और बिहार स्पेशल का कॉम्बो कमाल का है!' },
+  { speaker: 'male', name: 'Aarav', text: 'बिल्कुल मीरा! चलिए सीधे पहली PIB नेशनल न्यूज़ से शुरू करते हैं। केंद्रीय मंत्रिमंडल ने राष्ट्रीय हरित हाइड्रोजन मिशन के तहत 3 नए ग्रीन हाइड्रोजन हब और पीएम-सूर्य घर मुफ्त बिजली योजना के विस्तार को मंजूरी दी है। इसमें 2030 तक 5 मिलियन मीट्रिक टन ग्रीन हाइड्रोजन और 1 करोड़ घरों को 300 यूनिट मुफ्त बिजली का लक्ष्य है।' },
+  { speaker: 'female', name: 'Meera', text: 'वाह, और दोस्तों इसको ऐसे याद रख सकते हो — सूर्य के 300 यूनिट से पानी यानी H2 ग्रीन बनेगा, और 2030 में 5 MMT पूरा होगा! यानी SUN-300 और H2-5, मंत्रालय MNRE!' },
+  { speaker: 'male', name: 'Aarav', text: 'क्या शानदार ट्रिक है मीरा! दूसरी बड़ी PIB खबर रक्षा क्षेत्र से है — वायुसेना ने तांबरम एयर फोर्स स्टेशन पर HAL का स्वदेशी ट्रेनर विमान HTT-40 अंकुर शामिल किया है। इसमें ग्लास कॉकपिट और जीरो-जीरो इजेक्शन सीट है।' },
+  { speaker: 'female', name: 'Meera', text: 'इसको ऐसे याद रख सकते हो — HAL ने तांबरम में अंकुर-40 का पौधा लगाया जो आसमान में उड़ गया! अब बताओ आरव, भारत की उस व्यापारिक हैट्रिक के बारे में जो PIB कॉमर्स मिनिस्ट्री ने जारी की है।' },
+  { speaker: 'male', name: 'Aarav', text: 'जी हाँ, भारत ने कनाडा के साथ CEPA वार्ता, अमेरिका के साथ अंतरिम समझौता और यूरोपीय संघ के साथ FTA साइन करके 172 बिलियन डॉलर के मार्केट की हैट्रिक लगाई है।' },
+  { speaker: 'female', name: 'Meera', text: 'बिल्कुल आसान ट्रिक है — C-U-E यानी क्यू में लगा 172 बिलियन का व्यापार! C से कनाडा, U से US और E से EU। अब बिहार स्पेशल की बात करते हैं आरव, बिहार पुलिस को सबसे बड़ा सम्मान मिला है!' },
+  { speaker: 'male', name: 'Aarav', text: 'हाँ मीरा, बिहार पुलिस को पटना में प्रेसीडेंट्स कलर मिला है और यह सम्मान पाने वाला बिहार भारत का 21वां पुलिस बल बन गया है। साथ ही बांका और सीवान में 5,600 मेगावाट के दो परमाणु ऊर्जा संयंत्र प्रस्तावित हैं, और जहानाबाद की बराबर व नागार्जुनी की 7 मौर्यकालीन गुफाएँ UNESCO की अस्थायी सूची में आ गई हैं।' },
+  { speaker: 'female', name: 'Meera', text: 'इन्हें ऐसे याद रख सकते हो — 21 तोपों की सलामी यानी 21वां बल बिहार पुलिस, B-S यानी बांका-सीवान का 56 इंच परमाणु पावर मतलब 5,600 MW, और 4 अशोक प्लस 3 दशरथ बराबर 7 आजीवक गुफाएँ! ऐसे ही रोज़ सुनते रहिए और 10 CA MCQs ज़रूर लगाइए। ऑल द बेस्ट!' }
 ];
 
 // ============================================================
@@ -1875,15 +2029,19 @@ async function launchDatedMainsSet(dateStr, mode) {
 function getCaArchiveList() {
   const list = Array.isArray(hostedCaArchive) ? hostedCaArchive.filter(d => d && d.date) : [];
   const builtInCaQs = BUILTIN_QUESTIONS.filter(q => q.subject === 'ca');
-  const hasBuiltInDate = list.some(d => d.date === '2026-12-23');
+  const hasBuiltInDate = list.some(d => d.date === '2026-12-27');
   if (!hasBuiltInDate) {
     return [
       ...list,
       {
-        date: '2026-12-23',
-        date_label: '23 Dec 2026 (Built-in)',
+        date: '2026-12-27',
+        date_label: '27 Dec 2026 (Built-in PIB + CA)',
         notes: CURRENT_AFFAIRS_DATA,
-        questions: builtInCaQs
+        questions: builtInCaQs,
+        podcast_title: 'Daily PIB & CA Interactive Audio Show (Meera & Aarav)',
+        podcast_audio: 'sets/latest_ca_podcast.mp3',
+        podcast_latest: 'sets/latest_ca_podcast.mp3',
+        podcast_script: DEFAULT_CA_PODCAST_SCRIPT
       }
     ];
   }
@@ -2064,9 +2222,9 @@ function getSidekickMeta(id) {
 function getBuddyHomePos() {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const padX = w < 640 ? 105 : 126;
-  const padY = h < 640 ? 100 : 118;
-  return { x: Math.max(85, w - padX), y: Math.max(110, h - padY) };
+  const padX = w < 640 ? 54 : 126;
+  const padY = w < 640 ? 64 : 118;
+  return { x: Math.max(54, w - padX), y: Math.max(90, h - padY) };
 }
 
 function screenToWorld(sx, sy, zPlane = 0) {
@@ -2604,7 +2762,7 @@ function startBuddyLoop() {
       const dt = (now - buddyPhys.phaseStart) / 1000;
       const t = now * 0.0025;
       const meta = getSidekickMeta(buddyPhys.charId);
-      const baseScale = window.innerWidth < 640 ? 0.68 : 0.84;
+      const baseScale = window.innerWidth < 640 ? 0.46 : 0.84;
 
       // Continuous natural 3D blinking
       const blinkProg = now > buddyPhys.blinkNext ? (now - buddyPhys.blinkNext) / 170 : -1;
@@ -4202,7 +4360,7 @@ function applyThemeAndLangUI() {
 
   document.querySelectorAll('.lang-btn').forEach(btn => {
     const active = btn.dataset.lang === state.lang;
-    btn.className = `lang-btn px-2 py-1 rounded-full transition-all ${
+    btn.className = `lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full transition-all ${
       active
         ? 'bg-gradient-to-r from-brand-600 to-indigo-600 text-white shadow-sm'
         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -4212,11 +4370,13 @@ function applyThemeAndLangUI() {
   document.querySelectorAll('.nav-btn').forEach(btn => {
     const active = !activeQuiz && btn.dataset.tab === state.tab;
     const isMobileRow = btn.closest('#mobileTopNav') !== null;
-    btn.className = `nav-btn floating-tab-pill ${isMobileRow ? 'flex-1 justify-center gap-1 px-2.5' : 'gap-1.5 px-3.5'} inline-flex items-center py-1.5 rounded-full text-[11px] sm:text-xs font-semibold shrink-0 ${
-      active
-        ? 'tab-active text-white'
-        : 'text-slate-700 dark:text-slate-200'
-    }`;
+    btn.className = isMobileRow
+      ? `nav-btn floating-tab-pill flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-xl sm:rounded-full text-[10px] sm:text-xs font-semibold min-w-0 ${
+          active ? 'tab-active text-white' : 'text-slate-700 dark:text-slate-200'
+        }`
+      : `nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 ${
+          active ? 'tab-active text-white' : 'text-slate-700 dark:text-slate-200'
+        }`;
   });
 
   document.querySelectorAll('.mnav-btn').forEach(btn => {
@@ -4302,7 +4462,7 @@ function renderHomeView(container) {
       </div>
 
       <!-- Hero Daily 5:00 PM Auto Set Card -->
-      <section class="bg-gradient-to-br from-brand-800 via-brand-700 to-indigo-800 text-white rounded-3xl p-5 sm:p-6 shadow-lg relative overflow-hidden">
+      <section class="bg-gradient-to-br from-brand-800 via-brand-700 to-indigo-800 text-white rounded-3xl p-4 sm:p-6 shadow-lg relative overflow-hidden">
         <div class="flex flex-wrap items-start justify-between gap-4 relative z-10">
           <div class="space-y-1.5 max-w-xl">
             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-xs font-semibold">
@@ -4316,7 +4476,7 @@ function renderHomeView(container) {
               Full 100 Questions • 200 Marks • 2 Hours • -0.2 Negative • Balanced A/B/C/D Shuffle • Total Bank: ${allQ.length} Verified BPSSC/BPSC Qs
             </p>
           </div>
-          <div class="bg-slate-950/30 backdrop-blur rounded-2xl px-4 py-3 text-center border border-white/15 shrink-0">
+          <div class="bg-slate-950/30 backdrop-blur rounded-2xl px-4 py-3 text-center border border-white/15 w-full sm:w-auto shrink-0">
             <p class="text-[11px] uppercase tracking-wider text-blue-200 font-semibold">
               ${cd.isLiveToday ? 'Next 5:00 PM Set In' : 'Unlocks at 5:00 PM IST'}
             </p>
@@ -4327,15 +4487,15 @@ function renderHomeView(container) {
 
         <!-- Mode Selector + CTA -->
         <div class="mt-5 pt-4 border-t border-white/15 flex flex-wrap items-center justify-between gap-3 relative z-10">
-          <div class="flex bg-slate-950/30 p-1 rounded-xl text-xs font-semibold">
-            <button id="modePracticeBtn" class="px-3 py-1.5 rounded-lg transition-colors ${state.dailyMode === 'practice' ? 'bg-white text-brand-800 shadow-xs' : 'text-blue-100 hover:text-white'}">
-              Practice Mode (Learning + 0.2 Alert)
+          <div class="grid grid-cols-2 sm:flex w-full sm:w-auto bg-slate-950/30 p-1 rounded-xl text-[11px] sm:text-xs font-semibold gap-1">
+            <button id="modePracticeBtn" class="px-2 sm:px-3 py-1.5 rounded-lg transition-colors text-center ${state.dailyMode === 'practice' ? 'bg-white text-brand-800 shadow-xs' : 'text-blue-100 hover:text-white'}">
+              Practice Mode
             </button>
-            <button id="modeExamBtn" class="px-3 py-1.5 rounded-lg transition-colors ${state.dailyMode === 'exam' ? 'bg-white text-brand-800 shadow-xs' : 'text-blue-100 hover:text-white'}">
-              Exam Mode (+2 / -0.2)
+            <button id="modeExamBtn" class="px-2 sm:px-3 py-1.5 rounded-lg transition-colors text-center ${state.dailyMode === 'exam' ? 'bg-white text-brand-800 shadow-xs' : 'text-blue-100 hover:text-white'}">
+              Exam Mode (+2/-0.2)
             </button>
           </div>
-          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
             <button id="startDailySetBtn" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs sm:text-sm shadow-md transition-colors flex items-center justify-center gap-1.5">
               <i data-lucide="play-circle" class="w-4 h-4"></i>
               <span>Daily 5 PM Auto Set (100 Qs)</span>
@@ -4684,13 +4844,13 @@ function renderNcertView(container) {
         <!-- Source Filter: PYQ vs NCERT Expected -->
         <div>
           <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Question Source (PYQ / NCERT Expected)</label>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
             ${[
               ['all', `All Mix (${subjPool.length})`],
               ['pyq', `Bihar SI PYQ (${pyqCount})`],
-              ['expected_ncert', `NCERT Expected (${expectedCount})`]
+              ['expected_ncert', `NCERT Exp. (${expectedCount})`]
             ].map(([val, label]) => `
-              <button data-src="${val}" class="src-btn py-2 px-2 rounded-xl text-xs font-bold border transition-colors ${
+              <button data-src="${val}" class="src-btn py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-xs font-bold border leading-tight transition-colors ${
                 state.ncertSource === val
                   ? 'bg-indigo-600 text-white border-indigo-600'
                   : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
@@ -4816,17 +4976,40 @@ function normalizeCaNote(item, fallbackDate = '') {
     if (typeof pts === 'string') pts = pts.split(/\n|•/).map(s => s.trim()).filter(Boolean);
     if (!Array.isArray(pts)) pts = [];
     pts = pts.map(p => String(p || '').trim()).filter(Boolean);
-    return { title: String(title).trim(), oneliner: String(oneliner).trim(), points: pts };
+    const memory_trick = src.memory_trick || src.trick || src.mnemonic || item.memory_trick || fb.memory_trick || fb.trick || '';
+    return { title: String(title).trim(), oneliner: String(oneliner).trim(), points: pts, memory_trick: String(memory_trick).trim() };
   };
   const hi = pickBlock(item.hi, item.en);
   const en = pickBlock(item.en, item.hi);
+  let cat = String(item.category || 'national').toLowerCase().trim().replace(/[\s-]+/g, '_');
+  if (cat === 'pib' || cat === 'pib_india' || cat === 'pib_national') cat = 'pib_national';
   return {
     id: item.id || ('ca_' + Math.random().toString(36).slice(2, 8)),
     date: item.date || fallbackDate || '',
-    category: String(item.category || 'national').toLowerCase(),
+    category: cat,
     hi,
     en
   };
+}
+
+function getCaCategoryBadge(cat) {
+  if (cat === 'pib_national') {
+    return { label: '🏛️ PIB National', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60' };
+  }
+  if (cat === 'bihar') {
+    return { label: 'Bihar Special', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' };
+  }
+  if (cat === 'national') {
+    return { label: 'National', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' };
+  }
+  return { label: 'International', cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' };
+}
+
+function formatPodcastTime(sec) {
+  if (!isFinite(sec) || sec < 0) return '00:00';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 function renderCaView(container) {
@@ -4854,6 +5037,13 @@ function renderCaView(container) {
     ? `All Saved Notes (${archiveDays.length} Days)`
     : (activeDay ? activeDay.date_label : 'Daily Current Affairs');
 
+  const podcastSourceDay = activeDay || archiveDays[0] || {};
+  const podcastAudioUrl = podcastSourceDay.podcast_audio || podcastSourceDay.podcast_latest || 'sets/latest_ca_podcast.mp3';
+  const podcastScript = (Array.isArray(podcastSourceDay.podcast_script) && podcastSourceDay.podcast_script.length)
+    ? podcastSourceDay.podcast_script
+    : DEFAULT_CA_PODCAST_SCRIPT;
+  const podcastTitle = podcastSourceDay.podcast_title || `Daily PIB & CA Audio Show — ${podcastSourceDay.date_label || 'Today'}`;
+
   container.innerHTML = `
     <div class="space-y-4 fade-in">
       <!-- Signature CA Tab Animation: Live News Radar Globe + Scrolling Ticker -->
@@ -4874,13 +5064,14 @@ function renderCaView(container) {
               </svg>
             </div>
             <div class="min-w-0">
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                  <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span> LIVE CA RADAR
+                  <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span> LIVE PIB + CA RADAR
                 </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">10 Bilingual Notes + Memory Tricks</span>
               </div>
-              <h2 class="text-lg font-extrabold truncate">Daily Current Affairs — ${escapeHtml(headingLabel)}</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Roz 10 naye CA MCQs auto-update hote hain aur pichhle dino ke notes date-wise save rehte hain.</p>
+              <h2 class="text-lg font-extrabold truncate">Daily PIB & Current Affairs — ${escapeHtml(headingLabel)}</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Roz 10 PIB + Bihar + National notes (with yaad rakhne ki trick), 10 CA MCQs aur Interactive Audio Podcast auto-update hota hai.</p>
             </div>
           </div>
           <button id="startCaQuizBtn" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-bold shadow-xs flex items-center gap-1.5">
@@ -4895,6 +5086,66 @@ function renderCaView(container) {
             </div>
           </div>
         ` : ''}
+      </div>
+
+      <!-- Daily Interactive Two-Speaker Audio Podcast Player (Meera & Aarav) -->
+      <div id="caPodcastCard" class="relative overflow-hidden rounded-3xl border border-indigo-200/80 dark:border-indigo-800/60 bg-gradient-to-br from-indigo-50/95 via-white/95 to-rose-50/90 dark:from-slate-900/95 dark:via-indigo-950/50 dark:to-slate-900/95 p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 via-fuchsia-600 to-indigo-600 text-white flex items-center justify-center shadow-md shrink-0">
+              <i data-lucide="headphones" class="w-6 h-6"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200">🎙️ Daily Auto Audio</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">Meera (Soothing) × Aarav (Mentor)</span>
+              </div>
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate mt-0.5">${escapeHtml(podcastTitle)}</h3>
+              <p id="caPodcastStatus" class="text-[11px] text-slate-500 dark:text-slate-400">Sabhi 10 PIB & CA notes detail me + "Isko aise yaad rakh sakte ho" memory tricks ke saath.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="caPodBackBtn" class="px-2.5 py-2 rounded-xl bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-indigo-400" title="Back 15s">-15s</button>
+            <button id="caPodPlayBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm flex items-center gap-1.5">
+              <i data-lucide="play" class="w-4 h-4"></i>
+              <span id="caPodPlayLabel">Play Podcast</span>
+            </button>
+            <button id="caPodFwdBtn" class="px-2.5 py-2 rounded-xl bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-indigo-400" title="Forward 15s">+15s</button>
+            <button id="caPodSpeedBtn" class="px-2.5 py-2 rounded-xl bg-indigo-100/80 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-200 text-xs font-extrabold">1x</button>
+          </div>
+        </div>
+
+        <audio id="caPodcastAudio" preload="metadata" src="./${escapeHtml(podcastAudioUrl)}"></audio>
+
+        <!-- Scrubber & Time -->
+        <div class="flex items-center gap-2.5">
+          <span id="caPodCurTime" class="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300 w-10">00:00</span>
+          <input id="caPodSeek" type="range" min="0" max="100" value="0" step="0.5" class="flex-1 accent-indigo-600 h-1.5 rounded-lg cursor-pointer" />
+          <span id="caPodDurTime" class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 w-10 text-right">00:00</span>
+        </div>
+
+        <!-- Collapsible Interactive Dialogue Script -->
+        <div class="pt-1 border-t border-indigo-200/60 dark:border-slate-800">
+          <button id="caPodScriptToggle" class="w-full flex items-center justify-between text-xs font-bold text-indigo-700 dark:text-indigo-300 py-1">
+            <span class="flex items-center gap-1.5"><i data-lucide="message-square-text" class="w-3.5 h-3.5"></i> Interactive Aarav & Meera Script (${podcastScript.length} Turns)</span>
+            <span id="caPodScriptChevron" class="text-[11px] opacity-80">Show Script ▾</span>
+          </button>
+          <div id="caPodScriptBox" class="hidden mt-2 space-y-2 max-h-72 overflow-y-auto pr-1">
+            ${podcastScript.map(turn => {
+              const isFem = String(turn.speaker || '').toLowerCase() === 'female';
+              return `
+                <div class="p-2.5 rounded-2xl text-xs leading-relaxed ${
+                  isFem
+                    ? 'bg-rose-50/90 dark:bg-rose-950/35 border border-rose-200/70 dark:border-rose-800/40'
+                    : 'bg-sky-50/90 dark:bg-sky-950/35 border border-sky-200/70 dark:border-sky-800/40'
+                }">
+                  <span class="font-extrabold ${isFem ? 'text-rose-700 dark:text-rose-300' : 'text-sky-700 dark:text-sky-300'}">${isFem ? '🎙️ Meera' : '🎧 Aarav'}:</span>
+                  <span class="text-slate-800 dark:text-slate-200 ml-1">${escapeHtml(turn.text)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
       </div>
 
       <!-- Saved Dates Archive Strip -->
@@ -4931,7 +5182,8 @@ function renderCaView(container) {
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
           ${[
-            ['all', 'All'],
+            ['all', 'All (10)'],
+            ['pib_national', '🏛️ PIB National'],
             ['bihar', 'Bihar Special'],
             ['national', 'National'],
             ['international', 'International']
@@ -4957,22 +5209,31 @@ function renderCaView(container) {
         </div>
       ` : state.caView === 'oneliner' ? `
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-          ${items.map((item, idx) => `
+          ${items.map((item, idx) => {
+            const badge = getCaCategoryBadge(item.category);
+            return `
             <div class="p-4 flex gap-3">
               <span class="w-6 h-6 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
-              <div class="text-sm leading-relaxed space-y-1 flex-1 min-w-0">
+              <div class="text-sm leading-relaxed space-y-1.5 flex-1 min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(item.category)}</span>
+                  <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${badge.cls}">${badge.label}</span>
                   <span class="text-[11px] text-slate-400">${escapeHtml(item.date)}</span>
                 </div>
                 <div>${renderBi(item.hi.oneliner || item.hi.title, item.en.oneliner || item.en.title, 'font-medium text-slate-900 dark:text-slate-100')}</div>
+                ${(item.hi.memory_trick || item.en.memory_trick) ? `
+                  <div class="text-xs text-indigo-800 dark:text-indigo-200 bg-indigo-50/80 dark:bg-indigo-950/40 px-2.5 py-1.5 rounded-lg">
+                    <span class="font-extrabold">💡 Trick:</span> ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
+                  </div>
+                ` : ''}
               </div>
             </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       ` : `
         <div class="space-y-4">
           ${items.map((item, idx) => {
+            const badge = getCaCategoryBadge(item.category);
             const maxPts = Math.max(item.hi.points.length, item.en.points.length);
             const mergedPts = [];
             for (let p = 0; p < maxPts; p++) {
@@ -4983,11 +5244,7 @@ function renderCaView(container) {
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-2">
                   <span class="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
-                  <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-md ${
-                    item.category === 'bihar' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' :
-                    item.category === 'national' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' :
-                    'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'
-                  }">${escapeHtml(item.category)}</span>
+                  <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-md ${badge.cls}">${badge.label}</span>
                 </div>
                 <span class="text-xs text-slate-500 dark:text-slate-400 font-semibold">${escapeHtml(item.date)}</span>
               </div>
@@ -5016,6 +5273,13 @@ function renderCaView(container) {
                   </ul>
                 </div>
               ` : ''}
+
+              ${(item.hi.memory_trick || item.en.memory_trick) ? `
+                <div class="text-xs sm:text-sm text-indigo-950 dark:text-indigo-100 leading-relaxed bg-gradient-to-r from-indigo-50/90 to-fuchsia-50/70 dark:from-indigo-950/50 dark:to-fuchsia-950/35 border border-indigo-200/80 dark:border-indigo-800/60 p-3 rounded-xl">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-1">💡 Isko Aise Yaad Rakh Sakte Ho / Memory Hook</div>
+                  ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
+                </div>
+              ` : ''}
             </article>
             `;
           }).join('')}
@@ -5023,6 +5287,80 @@ function renderCaView(container) {
       `}
     </div>
   `;
+
+  // Wire Podcast Audio Player Controls
+  const audioEl = document.getElementById('caPodcastAudio');
+  const playBtn = document.getElementById('caPodPlayBtn');
+  const playLbl = document.getElementById('caPodPlayLabel');
+  const seekEl = document.getElementById('caPodSeek');
+  const curEl = document.getElementById('caPodCurTime');
+  const durEl = document.getElementById('caPodDurTime');
+  const statusEl = document.getElementById('caPodcastStatus');
+  const speedBtn = document.getElementById('caPodSpeedBtn');
+  const speeds = [1, 1.25, 1.5];
+  let speedIdx = 0;
+  let triedFallback = false;
+
+  if (audioEl && playBtn) {
+    audioEl.addEventListener('loadedmetadata', () => {
+      durEl.textContent = formatPodcastTime(audioEl.duration);
+      statusEl.textContent = '🎧 Daily MP3 Ready! Play dabao aur Meera & Aarav ke saath 10 PIB + CA notes revise karo.';
+    });
+    audioEl.addEventListener('timeupdate', () => {
+      curEl.textContent = formatPodcastTime(audioEl.currentTime);
+      if (isFinite(audioEl.duration) && audioEl.duration > 0) {
+        seekEl.value = String((audioEl.currentTime / audioEl.duration) * 100);
+      }
+    });
+    audioEl.addEventListener('ended', () => {
+      playLbl.textContent = 'Replay Podcast';
+    });
+    audioEl.addEventListener('error', () => {
+      if (!triedFallback && !audioEl.src.endsWith('latest_ca_podcast.mp3')) {
+        triedFallback = true;
+        audioEl.src = './sets/latest_ca_podcast.mp3';
+      } else {
+        statusEl.textContent = '⏳ Aaj ka MP3 GitHub Actions run hote hi auto-load hoga — tab tak neeche Aarav & Meera ka Interactive Script padh sakte ho!';
+      }
+    });
+    playBtn.addEventListener('click', () => {
+      if (audioEl.paused) {
+        audioEl.play().then(() => {
+          playLbl.textContent = 'Pause';
+        }).catch(() => {
+          showToast('MP3 abhi generate nahi hua hai — GitHub Actions me "Run workflow" chalate hi audio live ho jayega!', 'info');
+        });
+      } else {
+        audioEl.pause();
+        playLbl.textContent = 'Resume';
+      }
+    });
+    document.getElementById('caPodBackBtn')?.addEventListener('click', () => {
+      audioEl.currentTime = Math.max(0, audioEl.currentTime - 15);
+    });
+    document.getElementById('caPodFwdBtn')?.addEventListener('click', () => {
+      if (isFinite(audioEl.duration)) audioEl.currentTime = Math.min(audioEl.duration, audioEl.currentTime + 15);
+    });
+    speedBtn?.addEventListener('click', () => {
+      speedIdx = (speedIdx + 1) % speeds.length;
+      audioEl.playbackRate = speeds[speedIdx];
+      speedBtn.textContent = speeds[speedIdx] + 'x';
+    });
+    seekEl?.addEventListener('input', () => {
+      if (isFinite(audioEl.duration) && audioEl.duration > 0) {
+        audioEl.currentTime = (Number(seekEl.value) / 100) * audioEl.duration;
+      }
+    });
+  }
+
+  document.getElementById('caPodScriptToggle')?.addEventListener('click', () => {
+    const box = document.getElementById('caPodScriptBox');
+    const chev = document.getElementById('caPodScriptChevron');
+    if (box) {
+      const hidden = box.classList.toggle('hidden');
+      if (chev) chev.textContent = hidden ? 'Show Script ▾' : 'Hide Script ▴';
+    }
+  });
 
   document.querySelectorAll('.cadate-btn').forEach(btn => {
     btn.addEventListener('click', () => { state.caDate = btn.dataset.cadate; renderApp(); });
@@ -6206,12 +6544,5 @@ document.addEventListener('DOMContentLoaded', () => {
   syncHostedDailySet();
 });
 </script>
-    <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js');
-      });
-    }
-  </script>
 </body>
 </html>
