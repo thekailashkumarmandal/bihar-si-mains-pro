@@ -90,32 +90,28 @@
       background: linear-gradient(145deg, #060b19 0%, #0b132b 50%, #020617 100%);
     }
 
-    /* Tuned Frosted Glass Look (fast GPU compositing without heavy fill-rate lag) */
-    main .bg-white {
-      background-color: rgba(255, 255, 255, 0.78) !important;
-      backdrop-filter: blur(10px) saturate(140%);
-      -webkit-backdrop-filter: blur(10px) saturate(140%);
-      box-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.13), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    /* iPadOS High-FPS Glass: crisp translucent cards (zero stacked blur readback lag) + lush blur on sticky bar & modals */
+    html:not(.dark) main .bg-white {
+      background-color: rgba(255, 255, 255, 0.87) !important;
+      box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.11), 0 1px 4px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.92);
     }
     .floating-pill-bar,
     #modalCard {
-      background-color: rgba(255, 255, 255, 0.8) !important;
-      backdrop-filter: blur(14px) saturate(145%);
-      -webkit-backdrop-filter: blur(14px) saturate(145%);
-      box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      background-color: rgba(255, 255, 255, 0.78) !important;
+      backdrop-filter: blur(16px) saturate(155%);
+      -webkit-backdrop-filter: blur(16px) saturate(155%);
+      box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.94);
     }
     .dark main .dark\:bg-slate-900 {
-      background-color: rgba(15, 23, 42, 0.78) !important;
-      backdrop-filter: blur(10px) saturate(135%);
-      -webkit-backdrop-filter: blur(10px) saturate(135%);
-      box-shadow: 0 12px 32px -10px rgba(2, 6, 23, 0.56), 0 2px 8px rgba(2, 6, 23, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      background-color: rgba(15, 23, 42, 0.85) !important;
+      box-shadow: 0 10px 28px -10px rgba(2, 6, 23, 0.52), 0 2px 6px rgba(2, 6, 23, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.09);
     }
     .dark .floating-pill-bar,
     .dark #modalCard {
-      background-color: rgba(15, 23, 42, 0.82) !important;
-      backdrop-filter: blur(14px) saturate(140%);
-      -webkit-backdrop-filter: blur(14px) saturate(140%);
-      box-shadow: 0 14px 34px -8px rgba(2, 6, 23, 0.58), 0 2px 10px rgba(2, 6, 23, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      background-color: rgba(15, 23, 42, 0.78) !important;
+      backdrop-filter: blur(16px) saturate(150%);
+      -webkit-backdrop-filter: blur(16px) saturate(150%);
+      box-shadow: 0 14px 36px -8px rgba(2, 6, 23, 0.58), 0 2px 10px rgba(2, 6, 23, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     .pill-track {
       background: rgba(15, 23, 42, 0.05);
@@ -125,11 +121,38 @@
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.08);
     }
+    #desktopNav,
+    #mobileTopNav {
+      position: relative;
+    }
+    .nav-pill-slider {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 0;
+      pointer-events: none;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+      opacity: 0;
+      will-change: transform, width, height, opacity;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+    #mobileTopNav .nav-pill-slider {
+      border-radius: 12px;
+    }
+    @media (min-width: 640px) {
+      #mobileTopNav .nav-pill-slider {
+        border-radius: 9999px;
+      }
+    }
     .floating-tab-pill {
-      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.14s ease, box-shadow 0.16s ease;
+      position: relative;
+      z-index: 1;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.18s ease, box-shadow 0.16s ease;
     }
     .floating-tab-pill:hover {
-      background: rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.55);
     }
     .dark .floating-tab-pill:hover {
       background: rgba(255, 255, 255, 0.08);
@@ -138,6 +161,10 @@
       background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
       color: #ffffff !important;
       box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+    }
+    nav[data-has-slider="1"] .floating-tab-pill.tab-active {
+      background: transparent !important;
+      box-shadow: none !important;
     }
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -239,6 +266,82 @@
       0% { transform: scale(0.84); }
       65% { transform: scale(1.12); }
       100% { transform: scale(1); }
+    }
+
+    /* Smooth Tab View Cross-Slide, Modal Spring, Toast, Accordion Chevron & iPad WebKit Scroll */
+    html {
+      overscroll-behavior-y: contain;
+      -webkit-text-size-adjust: 100%;
+    }
+    main#appMain {
+      contain: style;
+    }
+    .overflow-y-auto,
+    .overflow-x-auto {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    .view-slide-next {
+      animation: viewSlideNext 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .view-slide-prev {
+      animation: viewSlidePrev 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes viewSlideNext {
+      0% { opacity: 0; transform: translate3d(20px, 0, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes viewSlidePrev {
+      0% { opacity: 0; transform: translate3d(-20px, 0, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    #modalOverlay {
+      display: flex;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.2s ease;
+    }
+    #modalOverlay.modal-open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    #modalCard {
+      transform: translate3d(0, 14px, 0) scale(0.95);
+      opacity: 0;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      will-change: transform, opacity;
+    }
+    #modalOverlay.modal-open #modalCard {
+      transform: translate3d(0, 0, 0) scale(1);
+      opacity: 1;
+    }
+    .toast-item {
+      animation: toastSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .toast-item.toast-out {
+      opacity: 0;
+      transform: translate3d(0, -8px, 0) scale(0.96);
+    }
+    @keyframes toastSlideIn {
+      0% { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.96); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    .ca-chev-icon {
+      display: inline-block;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ca-chev-icon.open {
+      transform: rotate(180deg);
+    }
+    .theme-pop {
+      animation: themePop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes themePop {
+      0% { transform: scale(0.8) rotate(-25deg); }
+      100% { transform: scale(1) rotate(0deg); }
     }
 
     /* Live Animated Mountain Scene Keyframes */
@@ -594,6 +697,7 @@
 
         <!-- Unified Segmented Pill Tabs (Desktop & iPad Landscape) -->
         <nav class="hidden lg:flex items-center gap-0.5 p-1 rounded-full pill-track" id="desktopNav" aria-label="Main Navigation">
+          <span class="nav-pill-slider" aria-hidden="true"></span>
           <button data-tab="home" class="nav-btn floating-tab-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0">
             <i data-lucide="home" class="w-3.5 h-3.5 shrink-0"></i><span>Home</span>
           </button>
@@ -614,23 +718,24 @@
         <!-- Controls -->
         <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
           <div class="flex pill-track p-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold" role="group" aria-label="Language Switcher">
-            <button id="langBoth" data-lang="both" class="lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full transition-all">HI+EN</button>
-            <button id="langHi" data-lang="hi" class="lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full transition-all">हिं</button>
-            <button id="langEn" data-lang="en" class="lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full transition-all">EN</button>
+            <button id="langBoth" data-lang="both" class="lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full">HI+EN</button>
+            <button id="langHi" data-lang="hi" class="lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full">हिं</button>
+            <button id="langEn" data-lang="en" class="lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full">EN</button>
           </div>
-          <button id="soundToggle" class="p-1 sm:p-1.5 rounded-full hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 transition-all" title="Toggle Soft Sounds" aria-label="Toggle Soft Sounds">
+          <button id="soundToggle" class="p-1 sm:p-1.5 rounded-full hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200" title="Toggle Soft Sounds" aria-label="Toggle Soft Sounds">
             <i data-lucide="volume-2" class="w-3.5 h-3.5 sm:w-4 sm:h-4" id="soundOnIcon"></i>
             <i data-lucide="volume-x" class="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden" id="soundOffIcon"></i>
           </button>
-          <button id="darkToggle" class="p-1 sm:p-1.5 rounded-full hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 transition-all" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+          <button id="darkToggle" class="p-1 sm:p-1.5 rounded-full hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
             <i data-lucide="moon" class="w-3.5 h-3.5 sm:w-4 sm:h-4 dark:hidden"></i>
             <i data-lucide="sun" class="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden dark:block"></i>
           </button>
         </div>
       </div>
 
-      <!-- Unified 5-Column Equal Grid Tabs Row (Mobile & iPad Portrait) -->
+      <!-- Unified 5-Column Equal Grid Tabs Row (iPad Portrait) -->
       <nav class="grid grid-cols-5 lg:hidden gap-0.5 p-1 rounded-2xl sm:rounded-full pill-track" id="mobileTopNav" aria-label="Floating Tabs">
+        <span class="nav-pill-slider" aria-hidden="true"></span>
         <button data-tab="home" class="nav-btn floating-tab-pill flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-xl sm:rounded-full text-[10px] sm:text-xs font-semibold min-w-0">
           <i data-lucide="home" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">Home</span>
         </button>
@@ -694,7 +799,7 @@
   <div id="toastBox" class="fixed top-20 right-3 left-3 sm:left-auto sm:w-96 z-50 pointer-events-none flex flex-col gap-2"></div>
 
   <!-- Generic Modal Overlay -->
-  <div id="modalOverlay" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs hidden items-center justify-center p-4">
+  <div id="modalOverlay" class="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm items-center justify-center p-4" aria-hidden="true">
     <div id="modalCard" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden">
       <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <h3 id="modalTitle" class="font-bold text-base"></h3>
@@ -2185,14 +2290,13 @@ function showToast(msg, type = 'info') {
     error: 'bg-rose-600 text-white'
   };
   const el = document.createElement('div');
-  el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium fade-in flex items-center justify-between gap-2 ${colors[type] || colors.info}`;
+  el.className = `toast-item pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-2 ${colors[type] || colors.info}`;
   el.innerHTML = `<span>${escapeHtml(msg)}</span>`;
   box.appendChild(el);
   setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transition = 'opacity 0.25s';
-    setTimeout(() => el.remove(), 260);
-  }, 3200);
+    el.classList.add('toast-out');
+    setTimeout(() => el.remove(), 220);
+  }, 2900);
 }
 
 function escapeHtml(str) {
@@ -2209,15 +2313,15 @@ function openModal(title, bodyHtml, footerHtml = '') {
   document.getElementById('modalBody').innerHTML = bodyHtml;
   document.getElementById('modalFooter').innerHTML = footerHtml;
   const ov = document.getElementById('modalOverlay');
-  ov.classList.remove('hidden');
-  ov.classList.add('flex');
-  if (window.lucide) lucide.createIcons();
+  ov.setAttribute('aria-hidden', 'false');
+  requestAnimationFrame(() => ov.classList.add('modal-open'));
+  if (window.lucide && ov.querySelector('[data-lucide]')) lucide.createIcons();
 }
 
 function closeModal() {
   const ov = document.getElementById('modalOverlay');
-  ov.classList.add('hidden');
-  ov.classList.remove('flex');
+  ov.classList.remove('modal-open');
+  ov.setAttribute('aria-hidden', 'true');
 }
 
 function seededShuffle(arr, seedStr) {
@@ -3242,7 +3346,7 @@ function initWebGLSidekick() {
   const canvas = document.getElementById('buddyWebGLCanvas');
   if (!canvas) return;
   glRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-  glRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  glRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   glRenderer.setSize(window.innerWidth, window.innerHeight);
   glRenderer.outputEncoding = THREE.LinearEncoding;
   glRenderer.toneMapping = THREE.NoToneMapping;
@@ -4656,7 +4760,7 @@ function renderAmbientAuroraBackdrop() {
     const resize = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, w < 640 ? 1 : 1.25);
+      const dpr = 1;
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       canvas.style.width = w + 'px';
@@ -5348,13 +5452,51 @@ function formatTimer(sec) {
 // 4. GLOBAL THEME & NAVIGATION SYNC
 // ============================================================
 
+const TAB_ORDER = ['home', 'ncert', 'ca', 'archive', 'analytics'];
+let pendingViewDir = '';
+
+function syncNavPillSliders() {
+  ['desktopNav', 'mobileTopNav'].forEach(navId => {
+    const nav = document.getElementById(navId);
+    if (!nav || nav.offsetParent === null) return;
+    const slider = nav.querySelector('.nav-pill-slider');
+    if (!slider) return;
+    const activeBtn = nav.querySelector('.nav-btn.tab-active');
+    if (!activeBtn) {
+      slider.style.opacity = '0';
+      return;
+    }
+    nav.dataset.hasSlider = '1';
+    const x = activeBtn.offsetLeft;
+    const y = activeBtn.offsetTop;
+    const w = activeBtn.offsetWidth;
+    const h = activeBtn.offsetHeight;
+    if (!slider.dataset.placed) {
+      const prevTrans = slider.style.transition;
+      slider.style.transition = 'none';
+      slider.style.width = `${w}px`;
+      slider.style.height = `${h}px`;
+      slider.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      slider.style.opacity = '1';
+      void slider.offsetWidth;
+      slider.style.transition = prevTrans;
+      slider.dataset.placed = '1';
+    } else {
+      slider.style.width = `${w}px`;
+      slider.style.height = `${h}px`;
+      slider.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      slider.style.opacity = '1';
+    }
+  });
+}
+
 function applyThemeAndLangUI() {
   document.documentElement.classList.toggle('dark', !!state.dark);
   applySceneTheme();
 
   document.querySelectorAll('.lang-btn').forEach(btn => {
     const active = btn.dataset.lang === state.lang;
-    btn.className = `lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full transition-all ${
+    btn.className = `lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full ${
       active
         ? 'bg-gradient-to-r from-brand-600 to-indigo-600 text-white shadow-sm'
         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -5381,6 +5523,8 @@ function applyThemeAndLangUI() {
         : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800/70'
     }`;
   });
+
+  requestAnimationFrame(syncNavPillSliders);
 }
 
 // ============================================================
@@ -5410,7 +5554,16 @@ function renderApp() {
     renderAnalyticsView(main);
   }
 
-  if (window.lucide) lucide.createIcons();
+  if (!activeQuiz && pendingViewDir && main && main.firstElementChild) {
+    const rootEl = main.firstElementChild;
+    rootEl.classList.remove('fade-in', 'view-slide-next', 'view-slide-prev');
+    rootEl.classList.add(pendingViewDir === 'next' ? 'view-slide-next' : 'view-slide-prev');
+  }
+  pendingViewDir = '';
+
+  if (window.lucide && main && main.querySelector('[data-lucide]')) {
+    lucide.createIcons();
+  }
 }
 
 // ============================================================
@@ -6122,9 +6275,11 @@ function renderCaView(container) {
         <div class="pt-1 border-t border-indigo-200/60 dark:border-slate-800">
           <button id="caPodScriptToggle" class="w-full flex items-center justify-between text-xs font-bold text-indigo-700 dark:text-indigo-300 py-1">
             <span class="flex items-center gap-1.5"><i data-lucide="message-square-text" class="w-3.5 h-3.5"></i> Ananya & Aarav Study Script (${podcastScript.length} Turns)</span>
-            <span id="caPodScriptChevron" class="text-[11px] opacity-80">Show Script ▾</span>
+            <span id="caPodScriptChevron" class="text-[11px] opacity-80 inline-flex items-center gap-1"><span id="caPodScriptChevLbl">Show Script</span><span id="caPodScriptChevIcon" class="ca-chev-icon">▾</span></span>
           </button>
-          <div id="caPodScriptBox" class="hidden mt-2 space-y-2 max-h-72 overflow-y-auto pr-1">
+          <div id="caPodScriptBox" class="exp-collapse">
+            <div class="exp-collapse-inner">
+              <div class="pt-2 space-y-2 max-h-72 overflow-y-auto pr-1">
             ${podcastScript.map(turn => {
               const isFem = String(turn.speaker || '').toLowerCase() === 'female';
               const spkName = turn.name || (isFem ? 'Ananya' : 'Aarav');
@@ -6140,6 +6295,8 @@ function renderCaView(container) {
                 </div>
               `;
             }).join('')}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -6351,10 +6508,12 @@ function renderCaView(container) {
 
   document.getElementById('caPodScriptToggle')?.addEventListener('click', () => {
     const box = document.getElementById('caPodScriptBox');
-    const chev = document.getElementById('caPodScriptChevron');
+    const lbl = document.getElementById('caPodScriptChevLbl');
+    const icon = document.getElementById('caPodScriptChevIcon');
     if (box) {
-      const hidden = box.classList.toggle('hidden');
-      if (chev) chev.textContent = hidden ? 'Show Script ▾' : 'Hide Script ▴';
+      const isOpen = box.classList.toggle('open');
+      if (lbl) lbl.textContent = isOpen ? 'Hide Script' : 'Show Script';
+      if (icon) icon.classList.toggle('open', isOpen);
     }
   });
 
@@ -7631,17 +7790,29 @@ async function syncHostedDailySet() {
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.nav-btn, .mnav-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      const nextTab = btn.dataset.tab;
+      const wasQuiz = !!activeQuiz;
+      if (!wasQuiz && nextTab === state.tab) {
+        if (window.scrollY > 60) window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
       if (activeQuiz && activeQuiz.intervalId) clearInterval(activeQuiz.intervalId);
       activeQuiz = null;
+      const curIdx = TAB_ORDER.indexOf(state.tab);
+      const nextIdx = TAB_ORDER.indexOf(nextTab);
+      pendingViewDir = wasQuiz ? 'prev' : (nextIdx > curIdx ? 'next' : 'prev');
       playSoftSound('click');
-      state.tab = btn.dataset.tab;
+      state.tab = nextTab;
       saveState();
       renderApp();
+      if (window.scrollY > 60) window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   });
 
   document.querySelectorAll('.lang-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (btn.dataset.lang === state.lang) return;
+      playSoftSound('click');
       state.lang = btn.dataset.lang;
       saveState();
       renderApp();
@@ -7655,8 +7826,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!state.soundMuted) playSoftSound('click');
     showToast(state.soundMuted ? '🔇 Soft Sounds Muted' : '🔊 Soft Sounds ON', 'info');
   });
-  document.getElementById('darkToggle').addEventListener('click', () => {
+  document.getElementById('darkToggle').addEventListener('click', (e) => {
     playSoftSound('click');
+    const db = e.currentTarget;
+    db.classList.remove('theme-pop');
+    void db.offsetWidth;
+    db.classList.add('theme-pop');
     state.dark = !state.dark;
     saveState();
     renderApp();
@@ -7666,7 +7841,17 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('modalOverlay').addEventListener('click', (e) => {
     if (e.target.id === 'modalOverlay') closeModal();
   });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const ov = document.getElementById('modalOverlay');
+      if (ov && ov.classList.contains('modal-open')) closeModal();
+    }
+  });
+  window.addEventListener('resize', () => {
+    requestAnimationFrame(syncNavPillSliders);
+  }, { passive: true });
 
+  if (window.lucide) lucide.createIcons();
   initStudyBuddy();
   renderApp();
   syncHostedDailySet();
