@@ -2176,6 +2176,7 @@ let hostedSectionBank = { updated_at: '', total: 0, questions: [] };
 let hostedCaArchive = [];
 let hostedArchiveManifest = [];
 const datedSectionCache = {};
+const datedMainsCache = {};
 
 async function loadDatedJson(relPath, cacheKey) {
   try {
@@ -2252,6 +2253,7 @@ async function launchDatedMainsSet(dateStr, mode) {
   showToast(`Loading ${dateStr} Mains Set...`, 'info');
   const data = await loadDatedJson(relPath, `bihar_si_mains_${dateStr}`);
   if (data && Array.isArray(data.questions) && data.questions.length) {
+    datedMainsCache[dateStr] = data;
     launchQuiz({
       title: `Daily Mains Set #${data.set_no || (entry && entry.set_no) || ''} (${data.date_label || dateStr}) — ${data.questions.length} Qs`,
       mode,
@@ -2317,7 +2319,10 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function openModal(title, bodyHtml, footerHtml = '') {
+let modalOnCloseCallback = null;
+
+function openModal(title, bodyHtml, footerHtml = '', onClose = null) {
+  modalOnCloseCallback = typeof onClose === 'function' ? onClose : null;
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('modalBody').innerHTML = bodyHtml;
   document.getElementById('modalFooter').innerHTML = footerHtml;
@@ -2327,10 +2332,13 @@ function openModal(title, bodyHtml, footerHtml = '') {
   if (window.lucide && ov.querySelector('[data-lucide]')) lucide.createIcons();
 }
 
-function closeModal() {
+function closeModal(skipCallback = false) {
   const ov = document.getElementById('modalOverlay');
   ov.classList.remove('modal-open');
   ov.setAttribute('aria-hidden', 'true');
+  const cb = modalOnCloseCallback;
+  modalOnCloseCallback = null;
+  if (skipCallback !== true && cb) cb();
 }
 
 function seededShuffle(arr, seedStr) {
@@ -5524,10 +5532,7 @@ function renderHomeView(container) {
     ? Math.round((state.stats.totalCorrect / state.stats.totalAttempted) * 100)
     : 0;
   const netScore = (state.stats.totalCorrect * 2 - state.stats.totalWrong * 0.2).toFixed(1);
-  const latestSaved = getLatestSavedQuizSession();
-  const savedAnsN = latestSaved ? Object.keys(latestSaved.answers || {}).length : 0;
-  const savedTotalN = latestSaved ? (latestSaved.questionCount || (latestSaved.questionIds || []).length) : 0;
-  const savedPct = savedTotalN > 0 ? Math.min(1, savedAnsN / savedTotalN) : 0;
+  const savedSessions = getAllSavedQuizSessions();
 
   container.innerHTML = `
     <div class="space-y-4 fade-in">
@@ -5559,34 +5564,56 @@ function renderHomeView(container) {
         </div>
       </div>
 
-      ${latestSaved ? `
-      <!-- In-Progress Quiz Resume Banner -->
-      <div id="resumeQuizBanner" class="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/70 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0 flex-1">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-            <i data-lucide="play" class="w-4 h-4"></i>
-          </div>
-          <div class="min-w-0 flex-1 space-y-1">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">Unfinished Quiz</span>
-              <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">${latestSaved.mode === 'exam' ? 'Exam Mode' : 'Practice Mode'}${latestSaved.mode === 'exam' && latestSaved.timerSec > 0 ? ` • ⏱ ${formatTimer(latestSaved.timerSec)}` : ''}</span>
-            </div>
-            <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(latestSaved.title)}</p>
-            <div class="flex items-center gap-2">
-              <div class="flex-1 max-w-[180px] h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                <div class="quiz-progress-fill h-full w-full bg-gradient-to-r from-brand-600 to-indigo-600" style="transform: scaleX(${savedPct.toFixed(4)})"></div>
+      ${savedSessions.length ? `
+      <!-- Swipeable Unfinished Quizzes Slider (Resume-only per card) -->
+      <div id="resumeQuizSliderWrap" class="space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+            Unfinished ${savedSessions.length === 1 ? 'Quiz' : `Quizzes (${savedSessions.length})`}
+          </span>
+          ${savedSessions.length > 1 ? `
+            <div class="flex items-center gap-1.5">
+              <button id="resumeSlidePrevBtn" type="button" class="w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center text-xs font-bold hover:border-indigo-400" aria-label="Previous unfinished quiz">‹</button>
+              <div id="resumeSlideDots" class="flex items-center gap-1">
+                ${savedSessions.map((_, di) => `<button type="button" data-slide-idx="${di}" class="resume-dot h-1.5 rounded-full transition-all ${di === 0 ? 'w-4 bg-indigo-600 dark:bg-indigo-400' : 'w-1.5 bg-slate-300 dark:bg-slate-600'}" aria-label="Quiz slide ${di + 1}"></button>`).join('')}
               </div>
-              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">${savedAnsN}/${savedTotalN} • Q${Math.min((latestSaved.index || 0) + 1, Math.max(1, savedTotalN))}</span>
+              <button id="resumeSlideNextBtn" type="button" class="w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center text-xs font-bold hover:border-indigo-400" aria-label="Next unfinished quiz">›</button>
             </div>
-          </div>
+          ` : ''}
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <button id="discardHomeResumeBtn" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 dark:hover:bg-rose-950/30">
-            Discard
-          </button>
-          <button id="resumeHomeBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-extrabold shadow-sm">
-            Resume →
-          </button>
+        <div id="resumeQuizTrack" class="flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth pb-0.5">
+          ${savedSessions.map((s) => {
+            const ansN = Object.keys(s.answers || {}).length;
+            const totalN = s.questionCount || (s.questionIds || []).length;
+            const pct = totalN > 0 ? Math.min(1, ansN / totalN) : 0;
+            const curQ = Math.min((s.index || 0) + 1, Math.max(1, totalN));
+            return `
+              <div data-sid="${escapeHtml(s.sessionId)}" class="resume-slide-card snap-start shrink-0 w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/70 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                  <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <i data-lucide="play" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">Unfinished</span>
+                      <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">${s.mode === 'exam' ? 'Exam Mode' : 'Practice Mode'}${s.mode === 'exam' && s.timerSec > 0 ? ` • ⏱ ${formatTimer(s.timerSec)}` : ''}</span>
+                    </div>
+                    <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(s.title)}</p>
+                    <div class="flex items-center gap-2">
+                      <div class="flex-1 max-w-[200px] h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                        <div class="quiz-progress-fill h-full w-full bg-gradient-to-r from-brand-600 to-indigo-600" style="transform: scaleX(${pct.toFixed(4)})"></div>
+                      </div>
+                      <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">${ansN}/${totalN} • Q${curQ}</span>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" data-sid="${escapeHtml(s.sessionId)}" class="resume-slide-btn shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-extrabold shadow-sm">
+                  Resume →
+                </button>
+              </div>
+            `;
+          }).join('')}
         </div>
       </div>
       ` : ''}
@@ -5784,38 +5811,78 @@ function renderHomeView(container) {
     saveState();
     renderApp();
   });
-  document.getElementById('resumeHomeBtn')?.addEventListener('click', () => {
-    const saved = getLatestSavedQuizSession();
-    if (!saved) { renderApp(); return; }
-    const qs = resolveSavedQuizQuestions(saved);
-    if (!qs.length) {
-      clearSavedQuizSession(saved.sessionId);
-      showToast('Saved quiz questions unavailable — fresh start karein.', 'warn');
-      renderApp();
-      return;
-    }
-    launchQuiz({
-      title: saved.title,
-      mode: saved.mode,
-      setKey: saved.setKey,
-      questions: [],
-      timerSec: saved.totalTimerSec || saved.timerSec || 0,
-      _skipResumeCheck: true,
-      _resumeSession: saved
+  const resumeTrack = document.getElementById('resumeQuizTrack');
+  if (resumeTrack) {
+    resumeTrack.querySelectorAll('.resume-slide-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        resumeQuizBySessionId(btn.dataset.sid, btn);
+      });
     });
-  });
-  document.getElementById('discardHomeResumeBtn')?.addEventListener('click', () => {
-    const saved = getLatestSavedQuizSession();
-    if (saved) clearSavedQuizSession(saved.sessionId);
-    const banner = document.getElementById('resumeQuizBanner');
-    if (banner) {
-      banner.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
-      banner.style.opacity = '0';
-      banner.style.transform = 'scale(0.98)';
-      setTimeout(() => banner.remove(), 190);
+    const slides = Array.from(resumeTrack.querySelectorAll('.resume-slide-card'));
+    if (slides.length > 1) {
+      const dots = Array.from(document.querySelectorAll('#resumeSlideDots .resume-dot'));
+      const prevBtn = document.getElementById('resumeSlidePrevBtn');
+      const nextBtn = document.getElementById('resumeSlideNextBtn');
+      let currentSlideIdx = 0;
+
+      const getSlideOffset = (idx) => {
+        const clamped = Math.max(0, Math.min(slides.length - 1, idx));
+        return slides[clamped].offsetLeft - slides[0].offsetLeft;
+      };
+      const syncSliderDots = (idx) => {
+        currentSlideIdx = Math.max(0, Math.min(slides.length - 1, idx));
+        dots.forEach((dot, di) => {
+          const active = di === currentSlideIdx;
+          dot.classList.toggle('w-4', active);
+          dot.classList.toggle('bg-indigo-600', active);
+          dot.classList.toggle('dark:bg-indigo-400', active);
+          dot.classList.toggle('w-1.5', !active);
+          dot.classList.toggle('bg-slate-300', !active);
+          dot.classList.toggle('dark:bg-slate-600', !active);
+        });
+        if (prevBtn) {
+          prevBtn.disabled = currentSlideIdx === 0;
+          prevBtn.classList.toggle('opacity-40', currentSlideIdx === 0);
+        }
+        if (nextBtn) {
+          nextBtn.disabled = currentSlideIdx === slides.length - 1;
+          nextBtn.classList.toggle('opacity-40', currentSlideIdx === slides.length - 1);
+        }
+      };
+      const goToSlide = (idx) => {
+        const target = Math.max(0, Math.min(slides.length - 1, idx));
+        syncSliderDots(target);
+        resumeTrack.scrollTo({ left: getSlideOffset(target), behavior: 'smooth' });
+      };
+
+      prevBtn?.addEventListener('click', () => goToSlide(currentSlideIdx - 1));
+      nextBtn?.addEventListener('click', () => goToSlide(currentSlideIdx + 1));
+      dots.forEach(dot => {
+        dot.addEventListener('click', () => goToSlide(Number(dot.dataset.slideIdx || 0)));
+      });
+
+      let slideRaf = null;
+      resumeTrack.addEventListener('scroll', () => {
+        if (slideRaf !== null) return;
+        slideRaf = requestAnimationFrame(() => {
+          slideRaf = null;
+          const curLeft = resumeTrack.scrollLeft;
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          for (let i = 0; i < slides.length; i++) {
+            const dist = Math.abs(getSlideOffset(i) - curLeft);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestIdx = i;
+            }
+          }
+          if (bestIdx !== currentSlideIdx) syncSliderDots(bestIdx);
+        });
+      }, { passive: true });
+
+      syncSliderDots(0);
     }
-    showToast('Saved quiz progress discarded.', 'info');
-  });
+  }
   document.getElementById('startDailySetBtn').addEventListener('click', () => {
     startDailySet('2026-12-23', state.dailyMode);
   });
@@ -7053,7 +7120,7 @@ function startDailySet(dateKey, mode) {
 }
 
 const QUIZ_SESSIONS_KEY = 'bihar_si_quiz_sessions_v1';
-const QUIZ_SESSIONS_MAX = 5;
+const QUIZ_SESSIONS_MAX = 20;
 
 function getQuizSessionId({ title, mode, setKey }) {
   const base = String(setKey || title || 'quiz').toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 64) || 'quiz';
@@ -7096,11 +7163,15 @@ function getSavedQuizSession(sessionId) {
   return hasMeaningfulQuizProgress(s) ? s : null;
 }
 
-function getLatestSavedQuizSession() {
+function getAllSavedQuizSessions() {
   const list = Object.values(loadQuizSessions()).filter(hasMeaningfulQuizProgress);
-  if (!list.length) return null;
   list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-  return list[0];
+  return list;
+}
+
+function getLatestSavedQuizSession() {
+  const list = getAllSavedQuizSessions();
+  return list.length ? list[0] : null;
 }
 
 function clearSavedQuizSession(sessionId) {
@@ -7137,14 +7208,30 @@ function saveActiveQuizSession() {
   saveQuizSessions(map);
 }
 
-function buildQuizQuestionLookup(extraQuestions = []) {
+function buildQuizQuestionLookup(extraQuestions = [], savedHint = null) {
   const lookup = new Map();
+  const datedExtras = [];
+  if (savedHint && savedHint.setKey && /^\d{4}-\d{2}-\d{2}$/.test(String(savedHint.setKey))) {
+    const dk = String(savedHint.setKey);
+    ['bihar_si_mains_', 'bihar_si_sec_'].forEach(prefix => {
+      try {
+        const raw = localStorage.getItem(prefix + dk);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.questions)) datedExtras.push(parsed.questions);
+        }
+      } catch (e) {}
+    });
+  }
   const sources = [
     extraQuestions,
     getAllQuestions(),
     typeof OFFICIAL_PYQ_2026_QUESTIONS !== 'undefined' ? OFFICIAL_PYQ_2026_QUESTIONS : [],
     typeof SET3_QUESTIONS !== 'undefined' ? SET3_QUESTIONS : [],
-    ...Object.values(typeof datedSectionCache !== 'undefined' && datedSectionCache ? datedSectionCache : {}).map(d => (d && d.questions) || [])
+    typeof EXTRA_BANK_QUESTIONS !== 'undefined' ? EXTRA_BANK_QUESTIONS : [],
+    ...Object.values(typeof datedSectionCache !== 'undefined' && datedSectionCache ? datedSectionCache : {}).map(d => (d && d.questions) || []),
+    ...Object.values(typeof datedMainsCache !== 'undefined' && datedMainsCache ? datedMainsCache : {}).map(d => (d && d.questions) || []),
+    ...datedExtras
   ];
   sources.forEach(arr => {
     if (!Array.isArray(arr)) return;
@@ -7157,13 +7244,200 @@ function buildQuizQuestionLookup(extraQuestions = []) {
 
 function resolveSavedQuizQuestions(saved, extraQuestions = []) {
   if (!saved || !Array.isArray(saved.questionIds) || !saved.questionIds.length) return [];
-  const lookup = buildQuizQuestionLookup(extraQuestions);
+  const lookup = buildQuizQuestionLookup(extraQuestions, saved);
   const ordered = saved.questionIds.map(id => lookup.get(id)).filter(Boolean);
   if (!ordered.length) return [];
   if (saved.shuffleSeed) {
     return buildBalancedQuizQuestions(ordered, saved.shuffleSeed, saved.shuffleOpts !== false);
   }
   return ordered;
+}
+
+async function resolveSavedQuizQuestionsAsync(saved, extraQuestions = []) {
+  if (!saved || !Array.isArray(saved.questionIds) || !saved.questionIds.length) return [];
+  let ordered = resolveSavedQuizQuestions(saved, extraQuestions);
+  if (ordered.length >= saved.questionIds.length) return ordered;
+
+  // Fallback fetch for archived dated sets or evicted iPad Safari caches
+  if (location.protocol !== 'file:') {
+    const tasks = [];
+    if (saved.setKey && /^\d{4}-\d{2}-\d{2}$/.test(String(saved.setKey))) {
+      const dk = String(saved.setKey);
+      if (!datedMainsCache[dk]) {
+        tasks.push(
+          loadDatedJson(`sets/${dk}/mains_set_100q.json`, `bihar_si_mains_${dk}`).then(d => {
+            if (d && Array.isArray(d.questions) && d.questions.length) datedMainsCache[dk] = d;
+          })
+        );
+      }
+      if (!datedSectionCache[dk]) {
+        tasks.push(
+          loadDatedJson(`sets/${dk}/section_wise_set.json`, `bihar_si_sec_${dk}`).then(d => {
+            if (d && Array.isArray(d.questions) && d.questions.length) datedSectionCache[dk] = d;
+          })
+        );
+      }
+    }
+    const needLatest = !hostedLatestSet || !Array.isArray(hostedLatestSet.questions) || !hostedLatestSet.questions.length;
+    const needSec = !hostedSectionBank || !Array.isArray(hostedSectionBank.questions) || !hostedSectionBank.questions.length;
+    const needCa = !Array.isArray(hostedCaArchive) || !hostedCaArchive.length;
+    if (needLatest || needSec || needCa) {
+      tasks.push(syncHostedDailySet().catch(() => {}));
+    }
+    if (tasks.length) {
+      await Promise.allSettled(tasks);
+      ordered = resolveSavedQuizQuestions(saved, extraQuestions);
+    }
+  }
+  return ordered;
+}
+
+async function resumeQuizBySessionId(sessionId, triggerBtn = null) {
+  const saved = getSavedQuizSession(sessionId);
+  if (!saved) {
+    renderApp();
+    return;
+  }
+  const prevLabel = triggerBtn ? triggerBtn.innerHTML : '';
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = 'Loading...';
+  }
+  try {
+    let resolved = resolveSavedQuizQuestions(saved);
+    if (resolved.length < (saved.questionIds || []).length) {
+      resolved = await resolveSavedQuizQuestionsAsync(saved);
+    }
+    if (!resolved.length) {
+      showToast('Is quiz ke questions load nahi ho sake — network check karke dubara try karo.', 'warn');
+      return;
+    }
+    launchQuiz({
+      title: saved.title,
+      mode: saved.mode,
+      setKey: saved.setKey,
+      questions: [],
+      timerSec: saved.totalTimerSec || saved.timerSec || 0,
+      _skipResumeCheck: true,
+      _resumeSession: saved,
+      _resolvedQuestions: resolved
+    });
+  } finally {
+    if (triggerBtn && document.body.contains(triggerBtn)) {
+      triggerBtn.disabled = false;
+      triggerBtn.innerHTML = prevLabel;
+    }
+  }
+}
+
+function pauseQuizTimer() {
+  if (activeQuiz && activeQuiz.intervalId) {
+    clearInterval(activeQuiz.intervalId);
+    activeQuiz.intervalId = null;
+  }
+}
+
+function startQuizTimer() {
+  if (!activeQuiz || activeQuiz.finished || activeQuiz.timerSec <= 0) return;
+  pauseQuizTimer();
+  activeQuiz.intervalId = setInterval(() => {
+    if (!activeQuiz || activeQuiz.finished) return;
+    activeQuiz.timerSec--;
+    const tEl = document.getElementById('quizTimerDisplay');
+    if (tEl) tEl.textContent = formatTimer(activeQuiz.timerSec);
+    if (activeQuiz.timerSec % 5 === 0) saveActiveQuizSession();
+    if (activeQuiz.timerSec <= 0) {
+      finishQuiz();
+    }
+  }, 1000);
+}
+
+function openActiveQuizResumeModal() {
+  if (!activeQuiz || activeQuiz.finished) return;
+  saveActiveQuizSession();
+  const hadRunningTimer = !!activeQuiz.intervalId;
+  pauseQuizTimer();
+
+  const total = activeQuiz.questions.length;
+  const answered = Object.keys(activeQuiz.answers || {}).length;
+  const curQ = Math.min(activeQuiz.index + 1, Math.max(1, total));
+  const pct = total > 0 ? Math.min(1, answered / total) : 0;
+  const modeLabel = activeQuiz.mode === 'exam' ? 'Exam Mode (+2 / -0.2)' : 'Practice Mode';
+  const timerInfo = (activeQuiz.mode === 'exam' && activeQuiz.timerSec > 0)
+    ? `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-mono text-[11px] font-bold">⏱ ${formatTimer(activeQuiz.timerSec)} left</span>`
+    : '';
+
+  const bodyHtml = `
+    <div class="space-y-3.5">
+      <div class="space-y-1">
+        <p class="font-bold text-slate-900 dark:text-white leading-snug">${escapeHtml(activeQuiz.title)}</p>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200 text-[11px] font-bold">${modeLabel}</span>
+          ${timerInfo}
+        </div>
+      </div>
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <span>${answered} / ${total} Answered</span>
+          <span>Current Q ${curQ}</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+          <div class="quiz-progress-fill h-full w-full bg-gradient-to-r from-brand-600 to-indigo-600" style="transform: scaleX(${pct.toFixed(4)})"></div>
+        </div>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        Aapka progress auto-saved hai. Yahan se continue (Resume) karein, Home par jakar baaki unfinished quizzes dekhein, ya Start Fresh karein.
+      </p>
+    </div>
+  `;
+  const footerHtml = `
+    <button id="activeQuizFreshBtn" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 dark:hover:bg-rose-950/30 text-xs font-bold">
+      Start Fresh
+    </button>
+    <button id="activeQuizSaveHomeBtn" class="px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-xs font-bold">
+      Save &amp; Home
+    </button>
+    <button id="activeQuizResumeStayBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-extrabold shadow-sm">
+      Resume Quiz →
+    </button>
+  `;
+
+  const resumeTimerOnClose = () => {
+    if (hadRunningTimer && activeQuiz && !activeQuiz.finished) startQuizTimer();
+  };
+  openModal('Quiz Paused — Resume', bodyHtml, footerHtml, resumeTimerOnClose);
+
+  document.getElementById('activeQuizResumeStayBtn')?.addEventListener('click', () => {
+    closeModal();
+  });
+  document.getElementById('activeQuizSaveHomeBtn')?.addEventListener('click', () => {
+    if (activeQuiz && hasMeaningfulQuizProgress(activeQuiz)) {
+      saveActiveQuizSession();
+      showToast('Progress saved — Home se kabhi bhi Resume karo!', 'info');
+    }
+    pauseQuizTimer();
+    activeQuiz = null;
+    state.tab = 'home';
+    saveState();
+    closeModal(true);
+    renderApp();
+  });
+  document.getElementById('activeQuizFreshBtn')?.addEventListener('click', () => {
+    const snap = activeQuiz;
+    if (!snap) { closeModal(true); return; }
+    clearSavedQuizSession(snap.sessionId);
+    const rawLookup = buildQuizQuestionLookup([], snap);
+    const rawOrdered = snap.questions.map(q => rawLookup.get(q.id) || q);
+    closeModal(true);
+    launchQuiz({
+      title: snap.title,
+      mode: snap.mode,
+      setKey: snap.setKey,
+      questions: rawOrdered,
+      timerSec: snap.totalTimerSec || 0,
+      _skipResumeCheck: true
+    });
+  });
 }
 
 function openResumeQuizModal(cfg, saved) {
@@ -7210,18 +7484,18 @@ function openResumeQuizModal(cfg, saved) {
   openModal('Unfinished Quiz Found', bodyHtml, footerHtml);
 
   document.getElementById('resumeQuizConfirmBtn')?.addEventListener('click', () => {
-    closeModal();
+    closeModal(true);
     launchQuiz({ ...cfg, _skipResumeCheck: true, _resumeSession: saved });
   });
   document.getElementById('startFreshConfirmBtn')?.addEventListener('click', () => {
-    closeModal();
+    closeModal(true);
     clearSavedQuizSession(saved.sessionId);
     launchQuiz({ ...cfg, _skipResumeCheck: true });
   });
 }
 
 function launchQuiz(cfg) {
-  const { title, mode, setKey, questions, timerSec, _skipResumeCheck, _resumeSession } = cfg;
+  const { title, mode, setKey, questions, timerSec, _skipResumeCheck, _resumeSession, _resolvedQuestions } = cfg;
   const sessionId = getQuizSessionId({ title, mode, setKey });
 
   if (!_skipResumeCheck) {
@@ -7236,7 +7510,7 @@ function launchQuiz(cfg) {
     }
   }
 
-  if (activeQuiz && activeQuiz.intervalId) clearInterval(activeQuiz.intervalId);
+  pauseQuizTimer();
 
   let preparedQuestions;
   let shuffleSeed;
@@ -7248,7 +7522,9 @@ function launchQuiz(cfg) {
   let totalTimer = timerSec || 0;
 
   if (_resumeSession) {
-    const resolved = resolveSavedQuizQuestions(_resumeSession, questions);
+    const resolved = (Array.isArray(_resolvedQuestions) && _resolvedQuestions.length)
+      ? _resolvedQuestions
+      : resolveSavedQuizQuestions(_resumeSession, questions);
     if (resolved.length > 0) {
       preparedQuestions = resolved;
       shuffleSeed = _resumeSession.shuffleSeed || '';
@@ -7287,18 +7563,7 @@ function launchQuiz(cfg) {
     statsRecorded: false
   };
 
-  if (activeQuiz.timerSec > 0) {
-    activeQuiz.intervalId = setInterval(() => {
-      if (!activeQuiz || activeQuiz.finished) return;
-      activeQuiz.timerSec--;
-      const tEl = document.getElementById('quizTimerDisplay');
-      if (tEl) tEl.textContent = formatTimer(activeQuiz.timerSec);
-      if (activeQuiz.timerSec % 5 === 0) saveActiveQuizSession();
-      if (activeQuiz.timerSec <= 0) {
-        finishQuiz();
-      }
-    }, 1000);
-  }
+  startQuizTimer();
   renderApp();
 }
 
@@ -7569,6 +7834,9 @@ function renderQuizView(container) {
               <span id="quizTimerDisplay">${formatTimer(activeQuiz.timerSec)}</span>
             </span>
           ` : ''}
+          <button id="quizResumeBtn" type="button" class="px-2.5 py-1 rounded-lg border border-indigo-200 dark:border-indigo-700/80 bg-indigo-50/90 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-200 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/60">
+            Resume
+          </button>
           <button id="paletteBtn" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800">
             Grid
           </button>
@@ -7643,6 +7911,8 @@ function renderQuizView(container) {
       clearSavedQuizSession(activeQuiz.sessionId);
     }
   });
+
+  document.getElementById('quizResumeBtn')?.addEventListener('click', openActiveQuizResumeModal);
 
   document.getElementById('paletteBtn').addEventListener('click', () => {
     const gridHtml = `
@@ -8099,7 +8369,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderApp();
   });
 
-  document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+  document.getElementById('modalCloseBtn').addEventListener('click', () => closeModal());
   document.getElementById('modalOverlay').addEventListener('click', (e) => {
     if (e.target.id === 'modalOverlay') closeModal();
   });
