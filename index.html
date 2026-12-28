@@ -327,7 +327,7 @@
     }
     #buddySpeech {
       pointer-events: none;
-      margin-bottom: 4px;
+      margin-bottom: 58px;
       white-space: nowrap;
       max-width: 245px;
       overflow: hidden;
@@ -433,6 +433,7 @@
       }
       #buddySpeech {
         max-width: 185px;
+        margin-bottom: 34px;
         white-space: normal;
         text-align: center;
         font-size: 10.5px;
@@ -2268,7 +2269,7 @@ function createCanvasTex(size, drawFn) {
   const ctx = c.getContext('2d');
   drawFn(ctx, size);
   const tex = new THREE.CanvasTexture(c);
-  tex.encoding = THREE.sRGBEncoding;
+  tex.encoding = THREE.LinearEncoding;
   tex.needsUpdate = true;
   return tex;
 }
@@ -2277,50 +2278,42 @@ function makeBodyTexture(charId) {
   return createCanvasTex(256, (ctx, s) => {
     const g = ctx.createLinearGradient(0, 0, 0, s);
     if (charId === 'sprout') {
-      g.addColorStop(0, '#5ef246');
-      g.addColorStop(0.55, '#38d22b');
-      g.addColorStop(1, '#1da420');
+      g.addColorStop(0, '#44d43b');
+      g.addColorStop(0.55, '#22b528');
+      g.addColorStop(1, '#128a1d');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, s, s);
-      // Soft leaf-mottled highlights and forest spots
-      ctx.fillStyle = 'rgba(183, 247, 99, 0.30)';
+      ctx.fillStyle = 'rgba(174, 242, 109, 0.24)';
       [[42, 60, 22], [186, 52, 18], [120, 118, 28], [64, 178, 16]].forEach(([x, y, r]) => {
         ctx.beginPath(); ctx.ellipse(x, y, r * 1.25, r * 0.72, 0.35, 0, Math.PI * 2); ctx.fill();
       });
-      ctx.fillStyle = 'rgba(17, 54, 28, 0.14)';
+      ctx.fillStyle = 'rgba(12, 43, 20, 0.16)';
       [[28, 130, 12], [218, 136, 14], [154, 198, 18]].forEach(([x, y, r]) => {
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       });
     } else if (charId === 'spark') {
-      g.addColorStop(0, '#ffef42');
-      g.addColorStop(0.5, '#ffda08');
-      g.addColorStop(1, '#ffb300');
+      // Pure warm canary-gold gradient (back stripes live ONLY on torso mesh!)
+      g.addColorStop(0, '#ffde22');
+      g.addColorStop(0.55, '#fcc800');
+      g.addColorStop(1, '#e89d00');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, s, s);
-      // Warm sunlit shoulder sheen
       const rad = ctx.createRadialGradient(s * 0.5, s * 0.25, 10, s * 0.5, s * 0.3, s * 0.45);
-      rad.addColorStop(0, 'rgba(255, 255, 210, 0.45)');
-      rad.addColorStop(1, 'rgba(255, 255, 210, 0)');
+      rad.addColorStop(0, 'rgba(255, 250, 200, 0.30)');
+      rad.addColorStop(1, 'rgba(255, 250, 200, 0)');
       ctx.fillStyle = rad;
       ctx.fillRect(0, 0, s, s);
-      // Subtle espresso dorsal stripes wrapped at UV back seam (u ~ 0.75)
-      ctx.fillStyle = '#3b1e0e';
-      [0.40, 0.62].forEach((vy) => {
-        ctx.beginPath();
-        ctx.ellipse(s * 0.75, s * vy, s * 0.19, s * 0.055, 0, 0, Math.PI * 2);
-        ctx.fill();
-      });
     } else if (charId === 'fluffy') {
-      g.addColorStop(0, '#f08733');
-      g.addColorStop(0.55, '#d66a1f');
-      g.addColorStop(1, '#9d3d10');
+      g.addColorStop(0, '#e57b2a');
+      g.addColorStop(0.55, '#c95a18');
+      g.addColorStop(1, '#8c330c');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, s, s);
-      // Painterly directional fur strokes
-      for (let i = 0; i < 64; i++) {
+      // Soft velvety fur strokes
+      for (let i = 0; i < 60; i++) {
         const x = ((i * 37) % s);
         const y = ((i * 53) % s);
-        ctx.strokeStyle = i % 3 === 0 ? 'rgba(255, 240, 194, 0.28)' : 'rgba(92, 34, 8, 0.16)';
+        ctx.strokeStyle = i % 3 === 0 ? 'rgba(255, 240, 194, 0.16)' : 'rgba(69, 28, 8, 0.10)';
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -2330,29 +2323,28 @@ function makeBodyTexture(charId) {
       }
     } else if (charId === 'blaze') {
       g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.62, '#fff5ed');
-      g.addColorStop(1, '#ffd4bf');
+      g.addColorStop(0.60, '#fff2eb');
+      g.addColorStop(1, '#ffcbb2');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, s, s);
-      // Subtle warm peach blush shading so ivory pops on light cards
       const cheekGrad = ctx.createRadialGradient(s * 0.5, s * 0.85, 16, s * 0.5, s * 0.85, s * 0.55);
-      cheekGrad.addColorStop(0, 'rgba(255, 129, 58, 0.22)');
-      cheekGrad.addColorStop(1, 'rgba(255, 129, 58, 0)');
+      cheekGrad.addColorStop(0, 'rgba(235, 60, 0, 0.14)');
+      cheekGrad.addColorStop(1, 'rgba(235, 60, 0, 0)');
       ctx.fillStyle = cheekGrad;
       ctx.fillRect(0, 0, s, s);
     } else {
-      // Aqua glossy cerulean-to-turquoise gradient with dorsal cobalt spots
-      g.addColorStop(0, '#38e8ff');
-      g.addColorStop(0.5, '#06b6f4');
-      g.addColorStop(1, '#0268b8');
+      // Aqua rich cerulean-to-cobalt skin with subtle dorsal spots
+      g.addColorStop(0, '#22c7f7');
+      g.addColorStop(0.52, '#009fe3');
+      g.addColorStop(1, '#025ca6');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, s, s);
-      ctx.fillStyle = 'rgba(2, 72, 136, 0.34)';
+      ctx.fillStyle = 'rgba(2, 58, 118, 0.30)';
       [[172, 54, 15], [198, 102, 20], [166, 154, 16], [210, 186, 12], [68, 72, 10]].forEach(([x, y, r]) => {
         ctx.beginPath(); ctx.ellipse(x, y, r * 1.15, r * 0.85, 0.2, 0, Math.PI * 2); ctx.fill();
       });
-      ctx.fillStyle = 'rgba(224, 252, 255, 0.28)';
-      [[90, 48, 18], [136, 92, 11]].forEach(([x, y, r]) => {
+      ctx.fillStyle = 'rgba(224, 252, 255, 0.18)';
+      [[90, 48, 16], [136, 92, 10]].forEach(([x, y, r]) => {
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       });
     }
@@ -2507,7 +2499,7 @@ function build3DSidekickRig(charId) {
       map: opts.map || null,
       gradientMap: gradMap,
       emissive: opts.emissive !== undefined ? opts.emissive : hex,
-      emissiveIntensity: opts.emissiveIntensity !== undefined ? opts.emissiveIntensity : 0.11,
+      emissiveIntensity: opts.emissiveIntensity !== undefined ? opts.emissiveIntensity : 0.05,
       side: opts.side || undefined
     });
   const glossMat = (hex, rough = 0.08, coat = 1.0) =>
@@ -2516,35 +2508,35 @@ function build3DSidekickRig(charId) {
       roughness: rough,
       metalness: 0.06,
       clearcoat: coat,
-      clearcoatRoughness: 0.05
+      clearcoatRoughness: 0.06
     });
 
-  // Saturated Anime-Toy Palettes + Colored Figurine Ink Outlines
+  // Rich, True-to-Hue Anime-Toy Palettes (zero neon blowout!)
   const themes = {
     sprout: {
-      main: 0x38d22b, belly: 0xb7f763, accent: 0xe6681c, face: 0xdff982, cheek: 0xff4f7b,
-      outline: 0x11361c, iris: '#16a34a', irisRim: '#052e16', pad: 0xffe8c2,
-      auraHex: 0x4ade80, auraRgba: 'rgba(74, 222, 128, 0.52)'
+      main: 0x22b528, belly: 0xb0f06a, accent: 0xd95614, face: 0xdaf785, cheek: 0xf43f5e,
+      outline: 0x0c2b14, iris: '#15803d', irisRim: '#052e16', pad: 0xffe6bd,
+      auraHex: 0x22c55e, auraRgba: 'rgba(34, 197, 94, 0.56)'
     },
     spark: {
-      main: 0xffda08, belly: 0xfff078, accent: 0x3b1e0e, face: 0xffda08, cheek: 0xff1e3c,
-      outline: 0x2e170a, iris: '#92400e', irisRim: '#2e170a', pad: 0xffb347,
-      auraHex: 0xfde047, auraRgba: 'rgba(250, 204, 21, 0.54)'
+      main: 0xfcc800, belly: 0xffe870, accent: 0x3b1b0a, face: 0xfcc800, cheek: 0xe61c24,
+      outline: 0x241106, iris: '#78350f', irisRim: '#241106', pad: 0xffb347,
+      auraHex: 0xfacc15, auraRgba: 'rgba(250, 204, 21, 0.58)'
     },
     fluffy: {
-      main: 0xd66a1f, belly: 0xfff3cf, accent: 0x4b1f09, face: 0xd66a1f, cheek: 0xff6289,
-      outline: 0x2f1508, iris: '#7c2d12', irisRim: '#2f1508', pad: 0xfda4af,
-      auraHex: 0xfb923c, auraRgba: 'rgba(251, 146, 60, 0.48)'
+      main: 0xc95a18, belly: 0xfff1cf, accent: 0x451c08, face: 0xc95a18, cheek: 0xf4557c,
+      outline: 0x261106, iris: '#6c270f', irisRim: '#261106', pad: 0xfb7185,
+      auraHex: 0xf97316, auraRgba: 'rgba(249, 115, 22, 0.50)'
     },
     blaze: {
-      main: 0xfffdfc, belly: 0xfff5ed, accent: 0xff4d00, face: 0xfffdfc, cheek: 0xff813a,
-      outline: 0x3b1818, iris: '#ea580c', irisRim: '#431407', pad: 0xfeb272,
-      auraHex: 0xff6b1a, auraRgba: 'rgba(255, 107, 26, 0.52)'
+      main: 0xfaf7f5, belly: 0xfff2e8, accent: 0xea3800, face: 0xfaf7f5, cheek: 0xfb6c2e,
+      outline: 0x2d1212, iris: '#dc2626', irisRim: '#450a0a', pad: 0xfb923c,
+      auraHex: 0xff5a00, auraRgba: 'rgba(255, 90, 0, 0.56)'
     },
     aqua: {
-      main: 0x06b6f4, belly: 0x8be9ff, accent: 0xffd000, face: 0x06b6f4, cheek: 0x0284c7,
-      outline: 0x0a2540, iris: '#f59e0b', irisRim: '#78350f', pad: 0xe0f2fe,
-      auraHex: 0x38bdf8, auraRgba: 'rgba(56, 189, 248, 0.52)'
+      main: 0x009fe3, belly: 0x9cecff, accent: 0xfbbf00, face: 0x009fe3, cheek: 0x0277bd,
+      outline: 0x071d36, iris: '#d97706', irisRim: '#78350f', pad: 0xe0f2fe,
+      auraHex: 0x0ea5e9, auraRgba: 'rgba(14, 165, 233, 0.56)'
     }
   };
   const th = themes[charId] || themes.sprout;
@@ -2552,15 +2544,15 @@ function build3DSidekickRig(charId) {
 
   const mainM = charId === 'aqua'
     ? new THREE.MeshPhysicalMaterial({
-        color: 0xffffff, map: bodyTex, roughness: 0.22, metalness: 0.04,
-        clearcoat: 0.72, clearcoatRoughness: 0.12, emissive: th.main, emissiveIntensity: 0.12
+        color: 0xffffff, map: bodyTex, roughness: 0.34, metalness: 0.02,
+        clearcoat: 0.42, clearcoatRoughness: 0.26, emissive: th.main, emissiveIntensity: 0.04
       })
-    : toonMat(th.main, { map: bodyTex, emissiveIntensity: charId === 'blaze' ? 0.08 : 0.12 });
-  const mainSolidM = toonMat(th.main, { emissiveIntensity: 0.10 });
-  const bellyM = toonMat(th.belly, { emissiveIntensity: 0.10 });
-  const accentM = toonMat(th.accent, { emissiveIntensity: charId === 'blaze' ? 0.16 : 0.08 });
-  const cheekM = toonMat(th.cheek, { emissiveIntensity: charId === 'spark' ? 0.36 : 0.16 });
-  const padM = toonMat(th.pad, { emissiveIntensity: 0.10 });
+    : toonMat(th.main, { map: bodyTex, emissiveIntensity: charId === 'blaze' ? 0.03 : 0.06 });
+  const mainSolidM = toonMat(th.main, { emissiveIntensity: 0.04 });
+  const bellyM = toonMat(th.belly, { emissiveIntensity: 0.04 });
+  const accentM = toonMat(th.accent, { emissiveIntensity: charId === 'blaze' ? 0.06 : 0.04 });
+  const cheekM = toonMat(th.cheek, { emissiveIntensity: charId === 'spark' ? 0.14 : 0.06 });
+  const padM = toonMat(th.pad, { emissiveIntensity: 0.04 });
   const noseGlossM = glossMat(charId === 'blaze' ? 0xf472b6 : (charId === 'spark' ? 0x1c1917 : th.accent), 0.12, 0.9);
   const whiteM = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const cheekMeshes = [];
@@ -2618,7 +2610,7 @@ function build3DSidekickRig(charId) {
   // Sculpted Belly Patch
   const belly = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 18), bellyM);
   belly.scale.set(charId === 'blaze' ? 0.76 : 0.88, 0.94, 0.50);
-  belly.position.set(0, -0.06, charId === 'blaze' ? 0.24 : 0.28);
+  belly.position.set(0, -0.06, charId === 'blaze' ? 0.24 : (charId === 'fluffy' ? 0.315 : (charId === 'spark' ? 0.29 : 0.28)));
   bodyGroup.add(belly);
 
   // Character-Specific Torso Details
@@ -2659,7 +2651,7 @@ function build3DSidekickRig(charId) {
     }
   } else if (charId === 'blaze') {
     // Sporty crimson-orange collar scarf + fluttering double ribbon tail
-    const scarfM = toonMat(0xff4d00, { emissiveIntensity: 0.18 });
+    const scarfM = toonMat(0xea3800, { emissiveIntensity: 0.06 });
     const collar = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.086, 14, 28), scarfM);
     collar.rotation.x = Math.PI / 2;
     collar.position.set(0, 0.38, 0.03);
@@ -2671,7 +2663,7 @@ function build3DSidekickRig(charId) {
     rib1.position.set(0.06, -0.18, -0.06);
     rib1.rotation.set(0.28, 0.2, 0.28);
     addToonOutline(rib1, ol, 1.12);
-    const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.32, 0.05), toonMat(0xfbbf24, { emissiveIntensity: 0.22 }));
+    const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.32, 0.05), toonMat(0xf59e0b, { emissiveIntensity: 0.08 }));
     rib2.position.set(-0.04, -0.16, -0.09);
     rib2.rotation.set(0.34, -0.15, 0.08);
     addToonOutline(rib2, ol, 1.12);
@@ -2679,17 +2671,16 @@ function build3DSidekickRig(charId) {
     bodyGroup.add(scarfTail);
     accentParts.scarfTail = scarfTail;
   } else if (charId === 'aqua') {
-    // Curved teal-mint belly scale stripes
-    [-0.22, -0.06, 0.10].forEach((yOff, idx) => {
-      const band = new THREE.Mesh(
-        new THREE.TorusGeometry(idx === 1 ? 0.29 : 0.24, 0.024, 8, 20, Math.PI * 0.72),
-        toonMat(0x0284c7, { emissiveIntensity: 0.12 })
+    // Symmetric horizontal cyan belly stripes centered across front belly
+    [-0.19, -0.04, 0.11].forEach((yOff, idx) => {
+      const w = idx === 1 ? 0.36 : 0.28;
+      const stripe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.022, 0.022, w, 10),
+        toonMat(0x0284c7, { emissiveIntensity: 0.06 })
       );
-      band.position.set(0, yOff, 0.30);
-      band.rotation.x = Math.PI * 0.42;
-      band.rotation.z = Math.PI * 0.14;
-      band.scale.set(1.0, 0.55, 1.0);
-      bodyGroup.add(band);
+      stripe.rotation.z = Math.PI / 2;
+      stripe.position.set(0, yOff, idx === 1 ? 0.455 : 0.425);
+      bodyGroup.add(stripe);
     });
   }
 
@@ -2822,7 +2813,7 @@ function build3DSidekickRig(charId) {
     nose.scale.set(1.3, 0.85, 0.85);
     nose.position.set(0, -0.055, 0.595);
     headGroup.add(nose);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.088, 0.045), toonMat(0xff5a00, { emissiveIntensity: 0.22 }));
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.088, 0.045), toonMat(0xea3800, { emissiveIntensity: 0.06 }));
     band.position.set(0, 0.045, 0.58);
     headGroup.add(band);
     const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.072, 0.036), whiteM);
@@ -3072,12 +3063,12 @@ function build3DSidekickRig(charId) {
       depth: 0.06, bevelEnabled: true, bevelThickness: 0.016, bevelSize: 0.014, bevelSegments: 2
     });
     const bolt = new THREE.Mesh(boltGeo, mainSolidM);
-    bolt.position.set(0.04, 0.02, -0.10);
-    bolt.rotation.y = -0.32;
+    bolt.position.set(0.08, 0.06, -0.22);
+    bolt.rotation.y = -0.24;
     addToonOutline(bolt, ol, 1.055);
-    const boltBase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.10), accentM);
-    boltBase.position.set(0.05, 0.08, -0.07);
-    boltBase.rotation.set(0, -0.32, -0.45);
+    const boltBase = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.20, 0.14), accentM);
+    boltBase.position.set(0.08, 0.10, -0.14);
+    boltBase.rotation.set(0.25, -0.24, -0.35);
     tailGroup.add(bolt, boltBase);
   } else if (charId === 'fluffy') {
     const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), mainSolidM);
@@ -3133,7 +3124,7 @@ function initWebGLSidekick() {
   glRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   glRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   glRenderer.setSize(window.innerWidth, window.innerHeight);
-  glRenderer.outputEncoding = THREE.sRGBEncoding;
+  glRenderer.outputEncoding = THREE.LinearEncoding;
   glRenderer.toneMapping = THREE.NoToneMapping;
   glRenderer.toneMappingExposure = 1.0;
 
@@ -3141,16 +3132,16 @@ function initWebGLSidekick() {
   glCamera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(window.innerHeight, 1), 0.1, 100);
   glCamera.position.set(0, 0.35, 14.5);
 
-  // Crisp, Saturated Anime-Toy Studio Lighting (zero ACES washout!)
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x334155, 0.78);
+  // Balanced True-to-Hue Studio Lighting (zero r128 gamma washout!)
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x334155, 0.68);
   glScene.add(hemi);
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+  const keyLight = new THREE.DirectionalLight(0xffffff, 0.88);
   keyLight.position.set(4.5, 8.5, 10);
   glScene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.72);
+  const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.44);
   rimLight.position.set(-7, 4.5, -5.5);
   glScene.add(rimLight);
-  const warmBounce = new THREE.PointLight(0xfde68a, 0.35, 20);
+  const warmBounce = new THREE.PointLight(0xfde68a, 0.20, 20);
   warmBounce.position.set(3, -2.5, 6);
   glScene.add(warmBounce);
 
@@ -3166,6 +3157,7 @@ function initWebGLSidekick() {
 
 function swap3DCharacter(charId) {
   if (!glScene) return;
+  buddyParticles = buddyParticles.filter(p => !p.isAmbient);
   if (glRig && glRig.root) {
     glScene.remove(glRig.root);
     dispose3DRig(glRig);
@@ -3174,32 +3166,58 @@ function swap3DCharacter(charId) {
   if (glRig) glScene.add(glRig.root);
 }
 
-function spawnBuddyParticles(cx, cy, style = 'leaf', count = 14, isTrail = false) {
+function spawnBuddyParticles(cx, cy, style = 'leaf', count = 14, isTrail = false, isAmbient = false) {
+  const isMobile = window.innerWidth < 640;
+  if (isAmbient) {
+    const cap = isMobile ? 28 : 42;
+    if (buddyParticles.length >= cap) return;
+    count = Math.min(count, cap - buddyParticles.length);
+  }
   const meta = SIDEKICK_ROSTER.find(s => s.style === style) || SIDEKICK_ROSTER[0];
   const cols = style === 'sad'
     ? ['#93c5fd', '#bae6fd', '#c7d2fe', '#e2e8f0']
     : style === 'heart'
       ? ['#ff1744', '#e11d48', '#ff2e63', '#ff4d88', '#f43f5e']
-      : meta.colors;
+      : style === 'star'
+        ? ['#fde047', '#fbbf24', '#fb923c', '#fff7ed']
+        : meta.colors;
   for (let i = 0; i < count; i++) {
     const isHeart = style === 'heart';
     const fanSpread = count > 1 ? ((i / (count - 1)) - 0.5) * 1.75 : 0;
-    const ang = isHeart
-      ? (-Math.PI / 2 + fanSpread + (Math.random() - 0.5) * 0.25)
-      : ((Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.65);
-    const spd = isHeart
-      ? (0.95 + Math.random() * 0.55)
-      : (isTrail ? (0.45 + Math.random() * 1.15) : (1.9 + Math.random() * 4.0));
+    const ang = isAmbient
+      ? (Math.random() * Math.PI * 2)
+      : isHeart
+        ? (-Math.PI / 2 + fanSpread + (Math.random() - 0.5) * 0.25)
+        : ((Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.65);
+    const ambRad = isMobile ? (24 + Math.random() * 20) : (36 + Math.random() * 26);
+    const spd = isAmbient
+      ? (0.18 + Math.random() * 0.34)
+      : isHeart
+        ? (0.95 + Math.random() * 0.55)
+        : (isTrail ? (0.45 + Math.random() * 1.15) : (1.9 + Math.random() * 4.0));
     buddyParticles.push({
-      x: cx + (isHeart ? Math.cos(ang) * 28 : (Math.random() - 0.5) * 20),
-      y: cy + (isHeart ? (-16 + Math.sin(ang) * 14) : (Math.random() - 0.5) * 20),
-      vx: Math.cos(ang) * spd,
-      vy: isHeart ? (-0.95 - Math.random() * 0.55) : (Math.sin(ang) * spd - (style === 'bubble' ? 1.8 : isTrail ? 0.35 : 1.5)),
-      r: isHeart ? (7.4 + Math.random() * 4.6) : (isTrail ? (2.6 + Math.random() * 3.2) : (3.8 + Math.random() * 4.4)),
+      x: cx + (isAmbient ? Math.cos(ang) * ambRad : (isHeart ? Math.cos(ang) * 28 : (Math.random() - 0.5) * 20)),
+      y: cy + (isAmbient ? (Math.sin(ang) * ambRad * 0.55 - 8) : (isHeart ? (-16 + Math.sin(ang) * 14) : (Math.random() - 0.5) * 20)),
+      vx: isAmbient ? (Math.cos(ang) * 0.22) : (Math.cos(ang) * spd),
+      vy: isAmbient
+        ? (-0.42 - Math.random() * 0.44)
+        : isHeart
+          ? (-0.95 - Math.random() * 0.55)
+          : (Math.sin(ang) * spd - (style === 'bubble' ? 1.8 : isTrail ? 0.35 : 1.5)),
+      r: isAmbient
+        ? (isMobile ? (2.6 + Math.random() * 2.1) : (3.4 + Math.random() * 2.8))
+        : isHeart
+          ? (7.4 + Math.random() * 4.6)
+          : (isTrail ? (2.6 + Math.random() * 3.2) : (3.8 + Math.random() * 4.4)),
       life: 1,
-      decay: isHeart ? (0.0058 + Math.random() * 0.0032) : (isTrail ? (0.024 + Math.random() * 0.016) : (0.016 + Math.random() * 0.014)),
+      decay: isAmbient
+        ? (0.0085 + Math.random() * 0.0065)
+        : isHeart
+          ? (0.0058 + Math.random() * 0.0032)
+          : (isTrail ? (0.024 + Math.random() * 0.016) : (0.016 + Math.random() * 0.014)),
       color: cols[i % cols.length],
       style,
+      isAmbient,
       rot: isHeart ? ((Math.random() - 0.5) * 0.35) : (Math.random() * Math.PI * 2),
       swayPhase: Math.random() * Math.PI * 2
     });
@@ -3208,12 +3226,58 @@ function spawnBuddyParticles(cx, cy, style = 'leaf', count = 14, isTrail = false
 
 function drawElementalParticle(ctx, pt) {
   ctx.save();
-  ctx.globalAlpha = Math.max(0, pt.life);
+  ctx.globalAlpha = Math.max(0, pt.life) * (pt.isAmbient ? 0.88 : 1);
   ctx.translate(pt.x, pt.y);
   ctx.rotate(pt.rot);
   if (pt.style === 'electric') {
-    ctx.strokeStyle = pt.color; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-pt.r, -pt.r * 0.8); ctx.lineTo(0, -pt.r * 0.1); ctx.lineTo(-pt.r * 0.35, pt.r * 0.2); ctx.lineTo(pt.r, pt.r); ctx.stroke();
+    ctx.shadowColor = '#facc15';
+    ctx.shadowBlur = 9;
+    ctx.strokeStyle = pt.color;
+    ctx.lineWidth = pt.isAmbient ? 2.1 : 2.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-pt.r * 0.9, -pt.r * 1.1);
+    ctx.lineTo(pt.r * 0.15, -pt.r * 0.1);
+    ctx.lineTo(-pt.r * 0.35, pt.r * 0.15);
+    ctx.lineTo(pt.r * 0.9, pt.r * 1.15);
+    ctx.stroke();
+  } else if (pt.style === 'fire') {
+    // Layered vibrant teardrop ember (orange halo + bright yellow core)
+    const s = pt.r;
+    ctx.shadowColor = '#ff5a00';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 1.45);
+    ctx.quadraticCurveTo(s * 1.1, -s * 0.15, 0, s * 1.0);
+    ctx.quadraticCurveTo(-s * 1.1, -s * 0.15, 0, -s * 1.45);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff59d';
+    ctx.beginPath();
+    ctx.ellipse(0, s * 0.18, s * 0.38, s * 0.56, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (pt.style === 'star') {
+    // Crisp 4-point diamond live-wallpaper sparkle
+    const s = pt.r * 1.35;
+    ctx.shadowColor = pt.color;
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.moveTo(0, -s);
+    ctx.quadraticCurveTo(0, 0, s, 0);
+    ctx.quadraticCurveTo(0, 0, 0, s);
+    ctx.quadraticCurveTo(0, 0, -s, 0);
+    ctx.quadraticCurveTo(0, 0, 0, -s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, pt.r * 0.28, 0, Math.PI * 2);
+    ctx.fill();
   } else if (pt.style === 'heart') {
     const s = pt.r * 0.88;
     ctx.shadowColor = pt.color;
@@ -3225,18 +3289,44 @@ function drawElementalParticle(ctx, pt) {
     ctx.bezierCurveTo(s * 0.78, -s * 1.62, s * 1.45, -s * 0.35, 0, s * 0.68);
     ctx.closePath();
     ctx.fill();
-    // Glossy 3D highlight on upper-left lobe
     ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.beginPath();
     ctx.ellipse(-s * 0.42, -s * 0.55, s * 0.22, s * 0.13, -0.5, 0, Math.PI * 2);
     ctx.fill();
   } else if (pt.style === 'bubble') {
-    ctx.strokeStyle = pt.color; ctx.lineWidth = 1.6; ctx.fillStyle = 'rgba(186,230,253,0.32)';
-    ctx.beginPath(); ctx.arc(0, 0, pt.r * 1.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const br = pt.r * 1.18;
+    ctx.strokeStyle = pt.color;
+    ctx.lineWidth = 1.8;
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.30)';
+    ctx.beginPath(); ctx.arc(0, 0, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.beginPath(); ctx.ellipse(-br * 0.34, -br * 0.34, br * 0.28, br * 0.16, -0.6, 0, Math.PI * 2); ctx.fill();
   } else if (pt.style === 'leaf') {
+    ctx.shadowColor = 'rgba(34, 197, 94, 0.5)';
+    ctx.shadowBlur = 6;
     ctx.fillStyle = pt.color;
-    ctx.beginPath(); ctx.moveTo(-pt.r * 1.2, 0); ctx.quadraticCurveTo(0, -pt.r * 0.85, pt.r * 1.2, 0); ctx.quadraticCurveTo(0, pt.r * 0.85, -pt.r * 1.2, 0); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-pt.r * 1.35, 0);
+    ctx.quadraticCurveTo(0, -pt.r * 0.92, pt.r * 1.35, 0);
+    ctx.quadraticCurveTo(0, pt.r * 0.92, -pt.r * 1.35, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(22, 101, 52, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-pt.r * 0.95, 0);
+    ctx.lineTo(pt.r * 0.95, 0);
+    ctx.stroke();
+  } else if (pt.style === 'sad') {
+    const s = pt.r;
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 1.15);
+    ctx.quadraticCurveTo(s * 0.9, s * 0.15, 0, s * 0.95);
+    ctx.quadraticCurveTo(-s * 0.9, s * 0.15, 0, -s * 1.15);
+    ctx.fill();
   } else {
     ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(0, 0, pt.r, 0, Math.PI * 2); ctx.fill();
   }
@@ -3278,6 +3368,7 @@ function startBuddyLoop() {
     buddyPointerNorm.y = (e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1;
   }, { passive: true });
 
+  let lastAmbientAt = 0;
   const tick = (now) => {
     const wrap = document.getElementById('studyBuddyWrap');
     const speech = document.getElementById('buddySpeech');
@@ -3293,6 +3384,11 @@ function startBuddyLoop() {
           pt.y += pt.vy;
           pt.vy *= 0.992;
           pt.rot = Math.sin(pt.swayPhase) * 0.18;
+        } else if (pt.isAmbient) {
+          pt.swayPhase = (pt.swayPhase || 0) + 0.04;
+          pt.x += pt.vx + Math.sin(pt.swayPhase) * 0.28;
+          pt.y += pt.vy;
+          pt.rot += pt.style === 'star' ? 0.025 : 0.035;
         } else {
           pt.x += pt.vx; pt.y += pt.vy;
           pt.vy += pt.style === 'bubble' ? -0.025 : 0.032;
@@ -3325,6 +3421,38 @@ function startBuddyLoop() {
       glRig.tailGroup.rotation.y = Math.sin(t * 2.4) * 0.35;
       glRig.tailGroup.rotation.z = Math.cos(t * 1.8) * 0.14;
 
+      // Live-wallpaper rotating elemental aura ring under feet
+      if (glRig.auraGroup && glRig.auraGroup.ring) {
+        const isHyped = (buddyPhys.mood === 'fire' || buddyPhys.mood === 'celebrate' || buddyPhys.mode === 'love_home');
+        const isSad = (buddyPhys.mood === 'sad' && buddyPhys.mode === 'quiz_hold');
+        glRig.auraGroup.ring.rotation.z = t * (isHyped ? 0.95 : 0.36);
+        if (glRig.auraGroup.innerRing) {
+          const pulse = 1 + Math.sin(t * (isHyped ? 4.2 : 1.9)) * (isHyped ? 0.09 : 0.045);
+          glRig.auraGroup.innerRing.scale.setScalar(pulse);
+          if (glRig.auraGroup.innerRing.material) {
+            glRig.auraGroup.innerRing.material.opacity = isSad ? 0.18 : (isHyped ? 0.62 : 0.42);
+          }
+        }
+        if (glRig.auraGroup.ring.material) {
+          glRig.auraGroup.ring.material.opacity = isSad ? 0.38 : (isHyped ? 1.0 : 0.82);
+        }
+      }
+
+      // Secondary character accessory sway (sprout leaf crest, aqua fin, blaze scarf, spark cheek glow)
+      if (glRig.accentParts) {
+        if (glRig.accentParts.headCrest) {
+          glRig.accentParts.headCrest.rotation.z = Math.sin(t * 2.1) * 0.06;
+        }
+        if (glRig.accentParts.scarfTail) {
+          glRig.accentParts.scarfTail.rotation.x = Math.sin(t * 3.1) * 0.16;
+          glRig.accentParts.scarfTail.rotation.z = Math.cos(t * 2.2) * 0.10;
+        }
+        if (buddyPhys.charId === 'spark' && glRig.accentParts.cheekMeshes && glRig.accentParts.cheekMeshes[0] && glRig.accentParts.cheekMeshes[0].material) {
+          const glow = 0.12 + Math.sin(t * 3.6) * 0.08;
+          glRig.accentParts.cheekMeshes.forEach(cm => { cm.material.emissiveIntensity = glow; });
+        }
+      }
+
       if (buddyPhys.mode === 'hidden') {
         glRig.root.visible = false;
         if (wrap) wrap.classList.add('buddy-hidden');
@@ -3337,7 +3465,22 @@ function startBuddyLoop() {
         glRig.rightArm.rotation.set(0, 0, 0);
         glRig.leftEar.rotation.x = Math.sin(t * 1.4) * 0.08;
         glRig.rightEar.rotation.x = Math.cos(t * 1.4) * 0.08;
-        glRig.smile.rotation.z = Math.PI;
+        // Preserve Spark's sculpted 'w' smile orientation while resetting others' torus arc
+        glRig.smile.scale.y = 1;
+        glRig.smile.rotation.z = buddyPhys.charId === 'spark' ? 0 : Math.PI;
+
+        // Reset expressive eyebrows and pose subtle idle look
+        if (glRig.eyebrows) {
+          glRig.eyebrows.forEach((b) => {
+            b.mesh.position.y = b.baseY;
+            b.mesh.rotation.z = b.baseRotZ;
+          });
+        }
+        if (glRig.pupils) {
+          const px = Math.max(-0.018, Math.min(0.018, (buddyPointerNorm.x - 0.65) * 0.022));
+          const py = Math.max(-0.014, Math.min(0.014, -(buddyPointerNorm.y - 0.55) * 0.018));
+          glRig.pupils.forEach((p) => { p.position.x = px; p.position.y = py; });
+        }
 
         if (buddyPhys.mode === 'home') {
           const wp = screenToWorld(home.x, home.y, 0);
@@ -3347,6 +3490,13 @@ function startBuddyLoop() {
           glRig.bodyGroup.position.set(0, breathe, 0);
           glRig.bodyGroup.scale.set(1 + breathe * 0.6, 1 - breathe * 0.6, 1);
 
+          // Gentle live-wallpaper floating elemental motes (capped for smooth mobile FPS)
+          if (now - lastAmbientAt > 440) {
+            lastAmbientAt = now;
+            const ambStyle = buddyPhys.charId === 'fluffy' ? 'star' : meta.style;
+            spawnBuddyParticles(home.x, home.y + 4, ambStyle, 1, false, true);
+          }
+
           // 360° Touch/Drag Inertia & Graceful Return to Front
           if (!buddyPhys.dragging) {
             buddyPhys.dragRotY += buddyPhys.dragVelY;
@@ -3354,7 +3504,6 @@ function startBuddyLoop() {
             buddyPhys.dragVelY *= 0.91;
             buddyPhys.dragVelX *= 0.91;
             if (now - buddyPhys.lastDragTime > 1700) {
-              // Smoothly spring back to face the user
               const normY = ((buddyPhys.dragRotY + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
               buddyPhys.dragRotY = normY * 0.92;
               buddyPhys.dragRotX *= 0.90;
@@ -3375,6 +3524,12 @@ function startBuddyLoop() {
           }
           glRig.shadow.scale.setScalar(1);
         } else if (buddyPhys.mode === 'love_home') {
+          if (glRig.eyebrows) {
+            glRig.eyebrows.forEach((b) => {
+              b.mesh.position.y = b.baseY + 0.028;
+              b.mesh.rotation.z = b.side * 0.22;
+            });
+          }
           // 3-Beat Synchronized Heart-Bounce Bliss Reaction!
           const dur = 2.1;
           const u = Math.min(1, dt / dur);
@@ -3451,6 +3606,12 @@ function startBuddyLoop() {
             buddyPhys.mood = 'idle';
           }
         } else if (buddyPhys.mode === 'react_home') {
+          if (glRig.eyebrows) {
+            glRig.eyebrows.forEach((b) => {
+              b.mesh.position.y = b.baseY + 0.03;
+              b.mesh.rotation.z = b.side * 0.16;
+            });
+          }
           const dur = 1.5;
           const u = Math.min(1, dt / dur);
           const wp = screenToWorld(home.x, home.y, 0);
@@ -3532,8 +3693,15 @@ function startBuddyLoop() {
           glRig.root.scale.setScalar(baseScale);
 
           if (buddyPhys.mood === 'sad') {
-            // Cute empathetic sad oops: drooped head & ears, slow head-shake, paw to forehead, frown
-            glRig.smile.rotation.z = 0;
+            // Cute empathetic sad oops: drooped head & ears, slow head-shake, paw to forehead, worried brows & frown
+            if (buddyPhys.charId === 'spark') glRig.smile.scale.y = -0.82;
+            else glRig.smile.rotation.z = 0;
+            if (glRig.eyebrows) {
+              glRig.eyebrows.forEach((b) => {
+                b.mesh.position.y = b.baseY + 0.015;
+                b.mesh.rotation.z = b.side * 0.34;
+              });
+            }
             glRig.headGroup.rotation.x = 0.30;
             glRig.headGroup.rotation.y = Math.sin(u * Math.PI * 4) * 0.38 * (1 - u * 0.25);
             glRig.headGroup.rotation.z = Math.sin(u * Math.PI * 2) * 0.08;
@@ -3545,14 +3713,27 @@ function startBuddyLoop() {
             glRig.bodyGroup.scale.set(1.03, 0.95, 1);
             glRig.shadow.scale.setScalar(1.04);
           } else if (buddyPhys.mood === 'think') {
-            // Exam Mode Lock-In: curious head tilt + nodding + chin hold
+            // Exam Mode Lock-In: curious head tilt + asymmetric brow raise + side eye glance
+            if (glRig.eyebrows) {
+              glRig.eyebrows.forEach((b) => {
+                b.mesh.position.y = b.baseY + (b.side > 0 ? 0.036 : -0.014);
+                b.mesh.rotation.z = b.side > 0 ? 0.14 : -0.16;
+              });
+            }
+            if (glRig.pupils) glRig.pupils.forEach((p) => { p.position.x = 0.016; p.position.y = 0.010; });
             glRig.headGroup.rotation.z = 0.22;
             glRig.headGroup.rotation.x = Math.sin(u * Math.PI * 4) * 0.14;
             glRig.rightArm.rotation.z = 1.65;
             glRig.bodyGroup.position.set(0, Math.sin(u * Math.PI * 2) * 0.08, 0);
             glRig.shadow.scale.setScalar(0.98);
           } else if (buddyPhys.mood === 'fire' || buddyPhys.mood === 'celebrate') {
-            // Ecstatic Excitement Dance: 360° joyful spin + big double-jumps + pumping arms!
+            // Ecstatic Excitement Dance: determined joyful brows + 360° spin + big double-jumps!
+            if (glRig.eyebrows) {
+              glRig.eyebrows.forEach((b) => {
+                b.mesh.position.y = b.baseY + 0.022;
+                b.mesh.rotation.z = -b.side * 0.26;
+              });
+            }
             const jump = Math.abs(Math.sin(u * Math.PI * 3)) * 0.82;
             glRig.bodyGroup.position.set(Math.sin(u * Math.PI * 6) * 0.14, jump, 0);
             glRig.bodyGroup.rotation.y = easeInOutCubic(Math.min(1, u * 1.15)) * Math.PI * 2;
