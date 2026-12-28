@@ -495,29 +495,12 @@
     .ticker-track { display: inline-flex; width: max-content; animation: tickerScroll 34s linear infinite; }
     .ticker-track:hover { animation-play-state: paused; }
     .shooting-star { animation: shootingStar 7.5s ease-in-out infinite; }
-    @keyframes heroBirdDrift1 {
-      0% { transform: translate3d(-90px, 0px, 0); }
-      50% { transform: translate3d(420px, -8px, 0); }
-      100% { transform: translate3d(900px, 2px, 0); }
-    }
-    @keyframes heroBirdDrift2 {
-      0% { transform: translate3d(-130px, 4px, 0); }
-      50% { transform: translate3d(380px, -6px, 0); }
-      100% { transform: translate3d(910px, 0px, 0); }
-    }
-    @keyframes heroWingFlap {
-      0%, 100% { transform: scaleY(1); }
-      50% { transform: scaleY(-0.55); }
-    }
     @keyframes heroMeteor {
       0%, 72% { transform: translate3d(0, 0, 0) scale(0.5); opacity: 0; }
       75% { opacity: 1; }
       88% { transform: translate3d(175px, 68px, 0) scale(1); opacity: 0; }
       100% { opacity: 0; }
     }
-    .hero-bird-flock-1 { animation: heroBirdDrift1 26s linear infinite; will-change: transform; }
-    .hero-bird-flock-2 { animation: heroBirdDrift2 34s linear infinite; animation-delay: -13s; will-change: transform; }
-    .hero-bird-wing { transform-box: fill-box; transform-origin: center; animation: heroWingFlap 0.95s ease-in-out infinite; }
     .hero-meteor-1 { animation: heroMeteor 6.2s ease-out infinite; will-change: transform, opacity; }
     .hero-meteor-2 { animation: heroMeteor 8.6s ease-out infinite; animation-delay: -3.4s; will-change: transform, opacity; }
     .hero-meteor-3 { animation: heroMeteor 11.5s ease-out infinite; animation-delay: -6.8s; will-change: transform, opacity; }
@@ -4569,6 +4552,97 @@ function renderFullPageMountainBackdrop() {
 
 let ambientRafId = null;
 let ambientState = null;
+let heroBirdsRafId = null;
+
+function drawSoaringBird(ctx, b) {
+  const flap = Math.sin(b.wing) * 3.8 * b.scale;
+  const span = 7.5 * b.scale;
+  ctx.beginPath();
+  ctx.moveTo(b.x - span, b.y + flap);
+  ctx.quadraticCurveTo(b.x - span * 0.4, b.y - 3.2 * b.scale, b.x, b.y);
+  ctx.quadraticCurveTo(b.x + span * 0.4, b.y - 3.2 * b.scale, b.x + span, b.y + flap);
+  ctx.stroke();
+}
+
+function stopHeroSkyBirds() {
+  if (heroBirdsRafId) {
+    cancelAnimationFrame(heroBirdsRafId);
+    heroBirdsRafId = null;
+  }
+}
+
+function startHeroSkyBirds(tod) {
+  stopHeroSkyBirds();
+  const canvas = document.getElementById('heroSkyCanvas');
+  if (!canvas || tod === 'night' || tod === 'dusk') return;
+
+  const palette = {
+    dawn: 'rgba(76, 29, 149, 0.56)',
+    day: 'rgba(30, 41, 59, 0.52)',
+    sunset: 'rgba(88, 28, 135, 0.58)'
+  };
+  const strokeCol = palette[tod] || palette.day;
+  const rect = canvas.getBoundingClientRect();
+  let w = Math.max(320, Math.round(rect.width || 800));
+  let h = Math.max(175, Math.round(rect.height || 235));
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Natural staggered flock soaring across the upper sky only
+  const birds = Array.from({ length: 6 }, (_, i) => ({
+    x: w * 0.16 + i * 24,
+    y: h * 0.22 + Math.abs(i - 2.5) * 7.5,
+    speed: 0.52 + (i % 2) * 0.06,
+    wing: i * 0.85,
+    scale: 0.62 + (i % 3) * 0.12
+  }));
+
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let lastTs = 0;
+
+  const step = (now = 0) => {
+    if (!document.body.contains(canvas)) {
+      stopHeroSkyBirds();
+      return;
+    }
+    if (document.hidden) {
+      heroBirdsRafId = requestAnimationFrame(step);
+      return;
+    }
+    if (lastTs && (now - lastTs) < 32 && !prefersReduced) {
+      heroBirdsRafId = requestAnimationFrame(step);
+      return;
+    }
+    lastTs = now;
+
+    const r = canvas.getBoundingClientRect();
+    const nw = Math.round(r.width || 0);
+    const nh = Math.round(r.height || 0);
+    if (nw > 100 && nh > 80 && (nw !== w || nh !== h)) {
+      w = nw; h = nh;
+      canvas.width = w; canvas.height = h;
+    }
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 1.35;
+    ctx.lineCap = 'round';
+    for (const b of birds) {
+      b.x += b.speed;
+      b.wing += 0.11;
+      if (b.x > w + 45) {
+        b.x = -30 - Math.random() * 70;
+        b.y = h * (0.16 + Math.random() * 0.2);
+      }
+      drawSoaringBird(ctx, b);
+    }
+
+    if (!prefersReduced) heroBirdsRafId = requestAnimationFrame(step);
+  };
+  heroBirdsRafId = requestAnimationFrame(step);
+}
 
 function getRealisticSkyConfig(tod, isDark) {
   const nightLike = isDark || tod === 'night' || tod === 'dusk';
@@ -4967,8 +5041,8 @@ function renderAmbientAuroraBackdrop() {
         }
       }
 
-      // 6. Distant Soaring Birds (subtle silhouettes across all scenes)
-      if (st.birds && st.birds.length) {
+      // 6. Distant Soaring Birds (daytime scenes only — birds rest at dusk/night)
+      if (!c.nightLike && st.birds && st.birds.length) {
         ctx.strokeStyle = c.birdColor;
         ctx.lineWidth = 1.4;
         ctx.lineCap = 'round';
@@ -4979,13 +5053,7 @@ function renderAmbientAuroraBackdrop() {
             b.x = -40 - Math.random() * 100;
             b.y = h * (0.16 + Math.random() * 0.22);
           }
-          const flap = Math.sin(b.wing) * 3.8 * b.scale;
-          const span = 7.5 * b.scale;
-          ctx.beginPath();
-          ctx.moveTo(b.x - span, b.y + flap);
-          ctx.quadraticCurveTo(b.x - span * 0.4, b.y - 3.2 * b.scale, b.x, b.y);
-          ctx.quadraticCurveTo(b.x + span * 0.4, b.y - 3.2 * b.scale, b.x + span, b.y + flap);
-          ctx.stroke();
+          drawSoaringBird(ctx, b);
         }
       }
 
@@ -5184,32 +5252,6 @@ function renderMountainHeroCard() {
           <circle cx="${pal.orbX}" cy="${pal.orbY}" r="${tod === 'night' || tod === 'dusk' ? 14 : 18}" fill="${pal.orb}" />
           ${tod === 'night' ? `<circle cx="${pal.orbX + 5}" cy="${pal.orbY - 3}" r="12" fill="${pal.sky1}" />` : ''}
 
-          <!-- Soaring Flying Birds (replaces drifting clouds) -->
-          <g fill="none" stroke="${tod === 'night' || tod === 'dusk' ? '#e2e8f0' : tod === 'dawn' || tod === 'sunset' ? '#4c1d95' : '#334155'}" stroke-linecap="round" opacity="${tod === 'night' ? 0.52 : tod === 'dusk' ? 0.62 : 0.72}">
-            <g class="hero-bird-flock-1">
-              <g transform="translate(0, 52)">
-                <path d="M-9,0 Q-4.5,-4.5 0,0 Q4.5,-4.5 9,0" stroke-width="1.6" class="hero-bird-wing" />
-              </g>
-              <g transform="translate(20, 44)">
-                <path d="M-7,0 Q-3.5,-3.6 0,0 Q3.5,-3.6 7,0" stroke-width="1.4" class="hero-bird-wing" style="animation-delay:-0.25s" />
-              </g>
-              <g transform="translate(-18, 60)">
-                <path d="M-6,0 Q-3,-3.2 0,0 Q3,-3.2 6,0" stroke-width="1.3" class="hero-bird-wing" style="animation-delay:-0.5s" />
-              </g>
-            </g>
-            <g class="hero-bird-flock-2">
-              <g transform="translate(0, 82)">
-                <path d="M-8,0 Q-4,-4 0,0 Q4,-4 8,0" stroke-width="1.5" class="hero-bird-wing" style="animation-delay:-0.15s" />
-              </g>
-              <g transform="translate(17, 90)">
-                <path d="M-6,0 Q-3,-3 0,0 Q3,-3 6,0" stroke-width="1.25" class="hero-bird-wing" style="animation-delay:-0.4s" />
-              </g>
-              <g transform="translate(32, 76)">
-                <path d="M-5.5,0 Q-2.8,-2.8 0,0 Q2.8,-2.8 5.5,0" stroke-width="1.2" class="hero-bird-wing" style="animation-delay:-0.65s" />
-              </g>
-            </g>
-          </g>
-
           <!-- Distant Mountains -->
           <polygon points="-20,235 160,112 340,235" fill="${pal.m2}" opacity="0.65" />
           <polygon points="240,235 450,86 670,235" fill="${pal.m2}" opacity="0.72" />
@@ -5292,6 +5334,7 @@ function renderMountainHeroCard() {
             <line x1="4" y1="-14" x2="10" y2="1" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round" />
           </g>
         </svg>
+        ${tod !== 'night' && tod !== 'dusk' ? `<canvas id="heroSkyCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>` : ''}
 
         <!-- Scene Overlay Badge -->
         <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
@@ -5435,6 +5478,7 @@ function applyThemeAndLangUI() {
 // ============================================================
 
 function renderApp() {
+  stopHeroSkyBirds();
   syncBuddyVisibilityForPage();
   if (countdownInterval) {
     clearInterval(countdownInterval);
@@ -5686,6 +5730,8 @@ function renderHomeView(container) {
     const el = document.getElementById('liveCountdownText');
     if (el) el.textContent = getISTCountdown().text;
   }, 1000);
+
+  startHeroSkyBirds(getActiveTimeOfDay());
 
   document.querySelectorAll('.scene-btn').forEach(btn => {
     btn.addEventListener('click', () => {
