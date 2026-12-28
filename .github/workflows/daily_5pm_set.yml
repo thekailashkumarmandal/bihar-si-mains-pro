@@ -24,10 +24,10 @@ jobs:
       - name: Install Python dependencies & ensure ffmpeg
         run: |
           pip install --upgrade pip
-          pip install requests google-genai edge-tts
+          pip install --upgrade requests "google-genai>=2.25.0" "edge-tts>=7.0.0"
           which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
 
-      - name: Generate Daily 100Q Set, Section Bank, 10 PIB/CA Notes & Two-Speaker Podcast MP3
+      - name: Generate Daily 100Q Set, Section Bank, 10 PIB/CA Notes & Study-Group Audio Quiz MP3
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

@@ -9,8 +9,11 @@ Bihar SI Mains Pro v2 — Complete Automated Daily Generator
 """
 
 import asyncio
+import base64
 import datetime
+import io
 import json
+import math
 import os
 import random
 import re
@@ -19,6 +22,7 @@ import subprocess
 import tempfile
 import sys
 import time
+import wave
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -42,6 +46,15 @@ IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 MODEL_NAME = "gemini-helium"
 THINKING_LEVEL = "high"
 MODEL_CANDIDATES = ["gemini-helium", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
+
+# Study-Group Audio Quiz hosts & Gemini 3.8 native multi-speaker TTS config
+HOST_FEMALE = "Ananya"
+HOST_MALE = "Aarav"
+TTS_MODEL_CANDIDATES = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+TTS_VOICE_FEMALE = "Leda"   # Youthful, bright study-partner energy
+TTS_VOICE_MALE = "Achird"   # Friendly, easy-going peer
+TTS_SAMPLE_RATE = 24000
+TTS_MP3_BITRATE = "80k"
 
 # 1) Daily 5 PM Mains Set Batches (4 x 25 = 100 Qs)
 DAILY_BATCHES = [
@@ -157,23 +170,35 @@ Category distribution for the 10 notes (EXACT):
 - 1 "international" note (Major global summit, treaty, bilateral relation, or international index)
 Every single note MUST include a sharp, memorable "memory_trick" in both Hindi and English. The 10 MCQs must directly test these 10 notes."""
 
-PODCAST_SYSTEM_INSTRUCTION = """You are the creative scriptwriter for 'Bihar SI Mains Pro Daily PIB & CA Audio Show' — an intimate, engaging, interactive two-host Hinglish study podcast.
-Two hosts interact naturally:
-- "Meera" (speaker: "female"): Soothing, warm, smooth, velvety, charming female co-host who greets the listener warmly, asks smart exam-oriented follow-up questions, shares clever 'Isko aise yaad rakh sakte ho...' memory tricks, and keeps the vibe calm, pleasant, and captivating.
-- "Aarav" (speaker: "male"): Confident, friendly, knowledgeable male mentor who breaks down every PIB National, Bihar Special, National, and International news item with crisp exam details (Ministry, dates, figures, static GK links) and plays off Meera's cues naturally.
+PODCAST_SYSTEM_INSTRUCTION = """You write ultra-natural, authentic Hinglish study-group audio scripts for two close Bihar SI Mains aspirants — "Ananya" and "Aarav" — revising together over tea with notebooks, NOT hosting a formal podcast or news broadcast.
+
+Characters:
+- "Ananya" (speaker: "female", name: "Ananya"): Sharp, curious, energetic friend who quizzes Aarav with playful trap questions, occasionally pauses or guesses slightly off before catching herself, drops crisp Hinglish memory tricks ("अरे इसको ऐसे रट लो..."), and keeps the pace lively.
+- "Aarav" (speaker: "male", name: "Aarav"): Chill, observant study partner who recalls facts naturally, sometimes hesitates briefly ("रुक जा, 4 था या 6?"), warns about exam traps ("ध्यान रखना, ऑप्शन में दिल्ली भी देंगे पर सही गांधीनगर है!"), and quizzes Ananya right back.
 
 Return ONLY a valid JSON object:
 {
-  "title": "Daily PIB & CA Audio Revision — DD Mon YYYY",
+  "title": "Daily Study Group Quiz — DD Mon YYYY",
   "dialogue": [
-    {"speaker": "female", "name": "Meera", "text": "..."},
-    {"speaker": "male", "name": "Aarav", "text": "..."}
+    {
+      "speaker": "female",
+      "name": "Ananya",
+      "text": "Clean readable Hinglish Devanagari line WITHOUT any <...> tags or markdown",
+      "tts_text": "Same spoken line WITH sparse natural inline tags like <short pause>, <laugh>, <chuckle>, <breath>, <sigh>",
+      "style": "short acting direction e.g. playful curious quiz tone"
+    }
   ]
 }
-Rules:
-1. Write 22 to 26 natural back-and-forth conversational turns covering ALL 10 notes cleanly (intro -> 2 turns per note covering full exam details + 'isko aise yaad rakh sakte ho' memory trick -> warm encouraging sign-off).
-2. Write spoken text in natural conversational Hindi/Hinglish using clean Devanagari Hindi (with common English acronyms like PIB, ISRO, UNESCO, BPSSC, GDP written simply so Indian neural TTS pronounces them smoothly).
-3. Do NOT use markdown (*, **, #, bullets), brackets, stage directions like [laughs], or emojis inside 'text'. Keep each turn 2 to 4 smooth sentences for crisp natural pacing."""
+
+Strict Rules:
+1. Write 32 to 42 snappy back-and-forth turns (~5 to 7 minutes total when spoken). Keep EVERY turn short: 1 to 3 crisp conversational sentences (no long lectures or 4-sentence monologues!).
+2. Cover ALL 10 notes using active recall — alternate who asks and who answers across notes:
+   - Quick casual opener (2 turns, e.g., jumping straight into today's 10 notes test).
+   - For each note: trap quiz question -> guess/thinking/near-miss or quick answer -> sharp exam detail (Ministry/date/figure/article/static GK) + relatable memory trick.
+   - End with a punchy 4-question lightning rapid-fire recap + energetic sign-off ("चलो अब ऐप में 10 Qs मारते हैं!").
+3. Spoken Hindi/Hinglish MUST sound like real students from Patna/Delhi talking: use simple Devanagari Hindi mixed naturally with everyday exam terms (PIB, ISRO, UNESCO, BPSSC, GDP, budget, option, trap, revise, confirm, timeline, article). Write numbers clearly so Indian voices read them naturally.
+4. STRICTLY BAN formal textbook/Doordarshan clichés such as: "कितना सुकून मिलता है", "मन गर्व से भर जाता है", "बहुत अच्छा सवाल है", "स्वागत है आपका", "चलिए सीधे शुरू करते हैं", "उल्लेखनीय है", "शोधकर्ताओं के लिए दूरियां मिट रही हैं", "अंतर्देशीय", "लाभान्वित", "प्रेरणादायक".
+5. Keep "text" completely clean (zero markdown *, **, #, bullets, zero [brackets], zero <angle tags>, zero emojis). Put sparse natural vocal cues ONLY inside "tts_text" using angle brackets (<short pause>, <laugh>, <chuckle>, <breath>) — never overdo tags (max 1-2 per turn). Keep "style" short (2-5 English words)."""
 
 
 def load_json(path: Path, default: Any) -> Any:
@@ -234,7 +259,13 @@ def safe_parse_json(raw_text: str) -> Any:
             raise
 
 
-def call_gemini_json(client: genai.Client, prompt: str, system_inst: str, label: str) -> Any:
+def call_gemini_json(
+    client: genai.Client,
+    prompt: str,
+    system_inst: str,
+    label: str,
+    temperature: float = 0.72,
+) -> Any:
     unavailable_models = set()
     for attempt in range(1, 9):
         # Strictly prioritize gemini-helium (thinking_level=high) for attempts 1-6;
@@ -248,7 +279,7 @@ def call_gemini_json(client: genai.Client, prompt: str, system_inst: str, label:
             cfg_kwargs = {
                 "system_instruction": system_inst,
                 "response_mime_type": "application/json",
-                "temperature": 0.72,
+                "temperature": temperature,
                 "max_output_tokens": 65536,
             }
             if hasattr(types, "ThinkingConfig"):
@@ -305,102 +336,331 @@ def balance_options(questions: List[Dict[str, Any]], seed_str: str, prefix: str)
 
 
 
-def synthesize_ca_podcast(dialogue: List[Dict[str, Any]], out_mp3: Path, latest_mp3: Path) -> bool:
-    """Synthesize two-speaker interactive Hinglish podcast MP3 using free Microsoft Neural edge-tts."""
-    if not dialogue:
-        return False
-    try:
-        import edge_tts  # type: ignore
-    except ImportError:
-        print("WARN: edge-tts not installed; skipping podcast audio synthesis.")
-        return False
+def sanitize_display_text(text: Any) -> str:
+    """Strip inline vocal tags (<laugh>, <short pause>), markdown, and extra spaces for UI display."""
+    t = re.sub(r"<[^>]+>", " ", str(text or ""))
+    t = re.sub(r"[*_`#~\[\]]+", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t
+
+
+def sanitize_tts_text(text: Any) -> str:
+    """Strip markdown and brackets while preserving Gemini 3.8 inline <...> vocal tags."""
+    t = re.sub(r"[*_`#~\[\]]+", "", str(text or ""))
+    t = re.sub(r"\s+", " ", t).strip()
+    return t
+
+
+def normalize_podcast_script(raw_dlg: Any) -> List[Dict[str, str]]:
+    """Normalize dialogue turns with Ananya/Aarav names, clean display text, tts_text, and style."""
+    if not isinstance(raw_dlg, list):
+        return []
+    out: List[Dict[str, str]] = []
+    for turn in raw_dlg:
+        if not isinstance(turn, dict):
+            continue
+        raw_text = str(turn.get("text") or "").strip()
+        raw_tts = str(turn.get("tts_text") or raw_text).strip()
+        display_text = sanitize_display_text(raw_text)
+        tts_text = sanitize_tts_text(raw_tts) or display_text
+        if not display_text:
+            continue
+        spk = "female" if str(turn.get("speaker", "")).lower().strip() == "female" else "male"
+        default_name = HOST_FEMALE if spk == "female" else HOST_MALE
+        raw_name = str(turn.get("name") or "").strip()
+        name = default_name if (not raw_name or raw_name.lower() == "meera") else raw_name
+        style = sanitize_display_text(turn.get("style") or "")[:80]
+        if not style:
+            style = "natural curious peer tone" if spk == "female" else "friendly relaxed study tone"
+        out.append({
+            "speaker": spk,
+            "name": name,
+            "text": display_text,
+            "tts_text": tts_text,
+            "style": style,
+        })
+    return out
+
+
+def chunk_dialogue_turns(dialogue: List[Dict[str, Any]], max_turns: int = 12) -> List[List[Dict[str, Any]]]:
+    """Split turns into balanced chunks (never leaving a tiny lonely trailing chunk)."""
+    n = len(dialogue)
+    if n == 0:
+        return []
+    max_turns = max(1, int(max_turns))
+    k = math.ceil(n / max_turns)
+    base, rem = divmod(n, k)
+    chunks: List[List[Dict[str, Any]]] = []
+    idx = 0
+    for i in range(k):
+        sz = base + (1 if i < rem else 0)
+        chunks.append(dialogue[idx: idx + sz])
+        idx += sz
+    return chunks
+
+
+def decode_audio_payload(raw_data: Any) -> bytes:
+    """Decode base64 string or raw bytes returned by Gemini Interactions TTS API."""
+    if isinstance(raw_data, (bytes, bytearray)):
+        return bytes(raw_data)
+    if isinstance(raw_data, str):
+        return base64.b64decode(raw_data)
+    raise ValueError(f"Unsupported TTS audio payload type: {type(raw_data)}")
+
+
+def ensure_wav_bytes(audio_bytes: bytes, sample_rate: int = TTS_SAMPLE_RATE) -> bytes:
+    """Return WAV bytes directly when RIFF header exists, else wrap raw PCM16 mono bytes in RIFF/WAVE."""
+    if len(audio_bytes) >= 12 and audio_bytes[:4] == b"RIFF" and audio_bytes[8:12] == b"WAVE":
+        return audio_bytes
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(audio_bytes)
+    return buf.getvalue()
+
+
+def build_tts_content_items(turns: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Build Gemini 3.8 v1beta multi-speaker input content items with speech_metadata annotations."""
+    items: List[Dict[str, Any]] = []
+    for turn in turns:
+        spk = "female" if str(turn.get("speaker", "")).lower().strip() == "female" else "male"
+        speaker_name = HOST_FEMALE if spk == "female" else HOST_MALE
+        tts_text = sanitize_tts_text(turn.get("tts_text") or turn.get("text") or "")
+        if not tts_text:
+            continue
+        style = sanitize_display_text(turn.get("style") or "")[:80] or (
+            "warm lively student quiz tone" if spk == "female" else "friendly casual study buddy tone"
+        )
+        items.append({
+            "type": "text",
+            "text": tts_text,
+            "annotations": [{
+                "type": "speech_metadata",
+                "speaker": speaker_name,
+                "style": style,
+            }],
+        })
+    return items
+
+
+def synthesize_with_gemini_tts(
+    dialogue: List[Dict[str, Any]],
+    tmp_dir: Path,
+    api_key: str,
+    model_name: str,
+) -> List[Path]:
+    """Synthesize balanced dialogue chunks via Gemini 3.8 native multi-speaker TTS (v1beta)."""
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY missing for Gemini TTS")
+    # IMPORTANT: google-genai >= 3.0 defaults to v1; Gemini 3.8 TTS requires v1beta!
+    tts_client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+    chunks = chunk_dialogue_turns(dialogue, max_turns=12)
+    chunk_files: List[Path] = []
+    speech_cfg = {
+        "speech_config": {
+            "speakers": [
+                {"speaker": HOST_FEMALE, "voice": TTS_VOICE_FEMALE},
+                {"speaker": HOST_MALE, "voice": TTS_VOICE_MALE},
+            ]
+        }
+    }
+    for ci, chunk in enumerate(chunks):
+        content_items = build_tts_content_items(chunk)
+        if not content_items:
+            continue
+        wav_path = tmp_dir / f"gemini_{model_name}_{ci:02d}.wav"
+        last_exc: Any = None
+        for attempt in range(1, 4):
+            try:
+                interaction = tts_client.interactions.create(
+                    model=model_name,
+                    input=[{"type": "user_input", "content": content_items}],
+                    response_format={"type": "audio"},
+                    generation_config=speech_cfg,
+                )
+                out_audio = getattr(interaction, "output_audio", None)
+                raw_data = getattr(out_audio, "data", None) if out_audio is not None else None
+                if not raw_data:
+                    raise RuntimeError("Empty output_audio payload from Gemini TTS")
+                wav_bytes = ensure_wav_bytes(decode_audio_payload(raw_data), TTS_SAMPLE_RATE)
+                if len(wav_bytes) <= 200:
+                    raise RuntimeError("Audio bytes too small")
+                wav_path.write_bytes(wav_bytes)
+                chunk_files.append(wav_path)
+                last_exc = None
+                break
+            except Exception as exc:
+                last_exc = exc
+                wait_s = 2.0 * attempt
+                print(f"Gemini TTS ({model_name}) chunk {ci + 1}/{len(chunks)} attempt {attempt} failed: {exc}")
+                if attempt < 3:
+                    time.sleep(wait_s)
+        if last_exc is not None:
+            raise RuntimeError(f"Gemini TTS ({model_name}) failed on chunk {ci + 1}: {last_exc}") from last_exc
+        if ci < len(chunks) - 1:
+            time.sleep(2.0)
+    return chunk_files
+
+
+async def synthesize_with_edge_tts_fallback(dialogue: List[Dict[str, Any]], tmp_dir: Path) -> List[Path]:
+    """Faster, more conversational edge-tts fallback used only if Gemini 3.8 TTS fails."""
+    import edge_tts  # type: ignore
 
     VOICE_FEMALE = "hi-IN-SwaraNeural"
     VOICE_MALE = "hi-IN-MadhurNeural"
+    seg_files: List[Path] = []
+    for idx, turn in enumerate(dialogue):
+        if not isinstance(turn, dict):
+            continue
+        text = sanitize_display_text(turn.get("text", ""))
+        if not text:
+            continue
+        spk = str(turn.get("speaker", "male")).lower().strip()
+        if spk == "female":
+            voice, rate, pitch = VOICE_FEMALE, "+8%", "+1Hz"
+        else:
+            voice, rate, pitch = VOICE_MALE, "+6%", "+0Hz"
+        seg_path = tmp_dir / f"edge_seg_{idx:03d}.mp3"
+        for attempt in range(1, 4):
+            try:
+                comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
+                await comm.save(str(seg_path))
+                if seg_path.exists() and seg_path.stat().st_size > 200:
+                    seg_files.append(seg_path)
+                    break
+            except Exception as exc:
+                print(f"edge-tts fallback segment {idx} attempt {attempt} failed: {exc}")
+                await asyncio.sleep(1.2 * attempt)
+    return seg_files
 
-    def _clean_spoken(txt: str) -> str:
-        t = re.sub(r"[*_`#~\[\]]+", "", str(txt or ""))
-        t = re.sub(r"\s+", " ", t).strip()
-        return t
 
-    async def _gen_segments(tmp_dir: Path) -> List[Path]:
-        seg_files: List[Path] = []
-        for idx, turn in enumerate(dialogue):
-            if not isinstance(turn, dict):
-                continue
-            text = _clean_spoken(turn.get("text", ""))
-            if not text:
-                continue
-            spk = str(turn.get("speaker", "male")).lower().strip()
-            if spk == "female":
-                voice, rate, pitch = VOICE_FEMALE, "-5%", "-2Hz"
-            else:
-                voice, rate, pitch = VOICE_MALE, "+0%", "-1Hz"
-            seg_path = tmp_dir / f"seg_{idx:03d}.mp3"
-            for attempt in range(1, 4):
-                try:
-                    comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
-                    await comm.save(str(seg_path))
-                    if seg_path.exists() and seg_path.stat().st_size > 200:
-                        seg_files.append(seg_path)
-                        break
-                except Exception as exc:
-                    print(f"TTS segment {idx} attempt {attempt} failed: {exc}")
-                    await asyncio.sleep(1.5 * attempt)
-        return seg_files
+def master_audio_to_mp3(
+    segs: List[Path],
+    out_mp3: Path,
+    tmp_dir: Path,
+    pause_sec: float = 0.30,
+    dynamic_pauses: bool = False,
+) -> bool:
+    """Stitch WAV/MP3 chunks with subtle pauses and broadcast-grade ffmpeg mastering."""
+    if not segs:
+        return False
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if ffmpeg_bin:
+        # Normalize each segment to clean 24kHz mono WAV first so concat never glitches across formats
+        norm_wavs: List[Path] = []
+        for i, seg in enumerate(segs):
+            nw = tmp_dir / f"norm_{i:03d}.wav"
+            r = subprocess.run(
+                [ffmpeg_bin, "-y", "-i", str(seg), "-ar", str(TTS_SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le", str(nw)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            if r.returncode == 0 and nw.exists() and nw.stat().st_size > 44:
+                norm_wavs.append(nw)
+        if not norm_wavs:
+            return False
+
+        rng = random.Random(len(norm_wavs))
+        concat_lines: List[str] = []
+        for i, nw in enumerate(norm_wavs):
+            concat_lines.append(f"file '{nw.as_posix()}'")
+            if i < len(norm_wavs) - 1:
+                gap = rng.uniform(0.14, 0.34) if dynamic_pauses else pause_sec
+                gap_wav = tmp_dir / f"gap_{i:03d}.wav"
+                subprocess.run(
+                    [
+                        ffmpeg_bin, "-y", "-f", "lavfi", "-i", f"anullsrc=r={TTS_SAMPLE_RATE}:cl=mono",
+                        "-t", f"{gap:.3f}", "-c:a", "pcm_s16le", str(gap_wav),
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+                if gap_wav.exists():
+                    concat_lines.append(f"file '{gap_wav.as_posix()}'")
+        concat_list = tmp_dir / "concat.txt"
+        concat_list.write_text("\n".join(concat_lines), encoding="utf-8")
+
+        af_chain = "highpass=f=70,acompressor=threshold=-20dB:ratio=2.2:attack=15:release=180,loudnorm=I=-16:TP=-1.5:LRA=9"
+        res = subprocess.run(
+            [
+                ffmpeg_bin, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list),
+                "-af", af_chain,
+                "-ar", str(TTS_SAMPLE_RATE), "-ac", "1",
+                "-c:a", "libmp3lame", "-b:a", TTS_MP3_BITRATE,
+                str(out_mp3),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if res.returncode == 0 and out_mp3.exists() and out_mp3.stat().st_size > 1000:
+            return True
+
+    # Last-resort raw byte concat if ffmpeg unavailable
+    with out_mp3.open("wb") as fout:
+        for seg in segs:
+            fout.write(seg.read_bytes())
+    return out_mp3.exists() and out_mp3.stat().st_size > 500
+
+
+def synthesize_ca_podcast(
+    dialogue: List[Dict[str, Any]],
+    out_mp3: Path,
+    latest_mp3: Path,
+    api_key: str = "",
+) -> bool:
+    """Synthesize Ananya & Aarav study-group quiz MP3: Gemini 3.8 Flash TTS -> Lite -> edge-tts fallback."""
+    if not dialogue:
+        return False
+    resolved_key = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
 
     try:
         with tempfile.TemporaryDirectory() as td:
             tmp_dir = Path(td)
-            segs = asyncio.run(_gen_segments(tmp_dir))
+            segs: List[Path] = []
+            used_engine = ""
+            dynamic_pauses = False
+
+            # Tier 1 & 2: Gemini 3.8 Flash TTS -> Gemini 3.8 Flash-Lite TTS
+            if resolved_key:
+                for tts_model in TTS_MODEL_CANDIDATES:
+                    try:
+                        segs = synthesize_with_gemini_tts(dialogue, tmp_dir, resolved_key, tts_model)
+                        if segs:
+                            used_engine = tts_model
+                            break
+                    except Exception as exc:
+                        print(f"WARN: {tts_model} synthesis failed, trying next fallback: {exc}")
+
+            # Tier 3: Brisk humanized edge-tts fallback
+            if not segs:
+                try:
+                    segs = asyncio.run(synthesize_with_edge_tts_fallback(dialogue, tmp_dir))
+                    if segs:
+                        used_engine = "edge-tts-fallback"
+                        dynamic_pauses = True
+                except ImportError:
+                    print("WARN: edge-tts not installed and Gemini TTS unavailable.")
+                except Exception as exc:
+                    print(f"WARN: edge-tts fallback failed: {exc}")
+
             if not segs:
                 print("WARN: No TTS segments generated.")
                 return False
 
-            ffmpeg_bin = shutil.which("ffmpeg")
-            if ffmpeg_bin:
-                # Generate a 220ms natural conversational pause between speakers
-                pause_mp3 = tmp_dir / "pause.mp3"
-                subprocess.run(
-                    [
-                        ffmpeg_bin, "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono",
-                        "-t", "0.22", "-c:a", "libmp3lame", "-b:a", "96k", str(pause_mp3),
-                    ],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    check=False,
-                )
-                concat_list = tmp_dir / "concat.txt"
-                lines = []
-                for i, seg in enumerate(segs):
-                    lines.append(f"file '{seg.as_posix()}'")
-                    if pause_mp3.exists() and i < len(segs) - 1:
-                        lines.append(f"file '{pause_mp3.as_posix()}'")
-                concat_list.write_text("\n".join(lines), encoding="utf-8")
-                res = subprocess.run(
-                    [
-                        ffmpeg_bin, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list),
-                        "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "96k", str(out_mp3),
-                    ],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    check=False,
-                )
-                if res.returncode != 0 or not out_mp3.exists() or out_mp3.stat().st_size < 1000:
-                    # Fallback to raw byte concatenation
-                    with out_mp3.open("wb") as fout:
-                        for seg in segs:
-                            fout.write(seg.read_bytes())
-            else:
-                with out_mp3.open("wb") as fout:
-                    for seg in segs:
-                        fout.write(seg.read_bytes())
+            if not master_audio_to_mp3(segs, out_mp3, tmp_dir, pause_sec=0.30, dynamic_pauses=dynamic_pauses):
+                print("WARN: Audio mastering failed.")
+                return False
 
             shutil.copyfile(out_mp3, latest_mp3)
-            print(f"Podcast audio synthesized: {out_mp3} ({out_mp3.stat().st_size // 1024} KB, {len(segs)} turns)")
+            print(f"Study-group audio synthesized via {used_engine}: {out_mp3} ({out_mp3.stat().st_size // 1024} KB, {len(segs)} chunks)")
             return True
     except Exception as exc:
-        print(f"WARN: Podcast audio generation failed (non-fatal): {exc}")
+        print(f"WARN: Study-group audio generation failed (non-fatal): {exc}")
         return False
 
 
@@ -417,7 +677,7 @@ def send_telegram(set_no: int, date_label: str, daily_n: int, sec_n: int, ca_q_n
         f"• Full Mains Set: *{daily_n} Bilingual Qs* (Balanced A/B/C/D)\n"
         f"• Fresh Section-wise NCERT + Bihar SI PYQs: *+{sec_n} Naye Qs*\n"
         f"• Daily PIB & Current Affairs: *10 Bilingual Notes (with Memory Tricks) + {ca_q_n} CA MCQs*\n"
-        f"• 🎙️ *Daily Interactive Audio Podcast* (Meera & Aarav) Ready!\n"
+        f"• 🎙️ *Daily Study-Group Audio Quiz* (Ananya & Aarav) Ready!\n"
     )
     if app_url:
         msg += f"\n👉 [Open Bihar SI Mains Pro]({app_url})"
@@ -613,10 +873,10 @@ def main() -> None:
     final_ca_qs = balance_options(ca_qs_valid[:10], date_str + "_ca", "ca")
 
     # ------------------------------------------------------------
-    # PART 3B: Daily Interactive Two-Speaker Podcast (Meera & Aarav)
+    # PART 3B: Daily Study-Group Audio Quiz (Ananya & Aarav — gemini-helium + Gemini 3.8 TTS)
     # ------------------------------------------------------------
     podcast_script: List[Dict[str, str]] = []
-    podcast_title = f"Daily PIB & CA Audio Revision — {date_label}"
+    podcast_title = f"Daily Study Group Quiz — {date_label}"
     podcast_audio_rel = ""
     if ca_notes:
         try:
@@ -633,31 +893,32 @@ def main() -> None:
                 for i, n in enumerate(ca_notes)
             ]
             podcast_prompt = (
-                f"Create today's ({date_label}) interactive two-speaker Hinglish audio podcast script between Meera (soothing, warm female co-host) and Aarav (friendly male mentor).\n"
-                f"Cover ALL {len(notes_digest)} notes below in detail AND explain 'isko aise yaad rakh sakte ho...' memory tricks naturally in conversation:\n"
+                f"Create today's ({date_label}) super-natural Hinglish study-group discussion and active-recall quiz script between {HOST_FEMALE} and {HOST_MALE} (two Bihar SI Mains aspirants revising together over tea).\n"
+                f"Cover ALL {len(notes_digest)} notes below via rapid quizzing, guessing, trap warnings, and memorable tricks, ending with a 4-question lightning recap:\n"
                 f"{json.dumps(notes_digest, ensure_ascii=False)}\n"
                 f"Return ONLY the JSON object with keys 'title' and 'dialogue'."
             )
-            pod_raw = call_gemini_json(client, podcast_prompt, PODCAST_SYSTEM_INSTRUCTION, "Daily Interactive CA Podcast Script")
+            pod_raw = call_gemini_json(
+                client,
+                podcast_prompt,
+                PODCAST_SYSTEM_INSTRUCTION,
+                "Daily Study Group Audio Quiz Script",
+                temperature=0.85,
+            )
+            tts_turns: List[Dict[str, str]] = []
             if isinstance(pod_raw, dict):
                 podcast_title = str(pod_raw.get("title") or podcast_title).strip()
-                raw_dlg = pod_raw.get("dialogue", [])
-                if isinstance(raw_dlg, list):
-                    for turn in raw_dlg:
-                        if not isinstance(turn, dict):
-                            continue
-                        txt = str(turn.get("text") or "").strip()
-                        if not txt:
-                            continue
-                        spk = "female" if str(turn.get("speaker", "")).lower().strip() == "female" else "male"
-                        name = str(turn.get("name") or ("Meera" if spk == "female" else "Aarav")).strip()
-                        podcast_script.append({"speaker": spk, "name": name, "text": txt})
-            if podcast_script:
+                tts_turns = normalize_podcast_script(pod_raw.get("dialogue", []))
+                podcast_script = [
+                    {"speaker": t["speaker"], "name": t["name"], "text": t["text"]}
+                    for t in tts_turns
+                ]
+            if tts_turns:
                 day_mp3 = day_dir / "ca_podcast.mp3"
-                if synthesize_ca_podcast(podcast_script, day_mp3, LATEST_PODCAST_FILE):
+                if synthesize_ca_podcast(tts_turns, day_mp3, LATEST_PODCAST_FILE, api_key=api_key):
                     podcast_audio_rel = f"sets/{date_str}/ca_podcast.mp3"
         except Exception as exc:
-            print(f"WARN: Podcast script/audio step skipped (non-fatal): {exc}")
+            print(f"WARN: Study-group audio step skipped (non-fatal): {exc}")
 
     ca_day_entry = {
         "date": date_str,
@@ -667,7 +928,10 @@ def main() -> None:
         "podcast_title": podcast_title,
         "podcast_audio": podcast_audio_rel,
         "podcast_latest": "sets/latest_ca_podcast.mp3" if podcast_audio_rel else "",
-        "podcast_hosts": {"female": "Meera (Soothing Neural)", "male": "Aarav (Mentor Neural)"},
+        "podcast_hosts": {
+            "female": f"{HOST_FEMALE} (Gemini 3.8 TTS — {TTS_VOICE_FEMALE})",
+            "male": f"{HOST_MALE} (Gemini 3.8 TTS — {TTS_VOICE_MALE})",
+        },
         "podcast_script": podcast_script,
     }
     (day_dir / "current_affairs.json").write_text(json.dumps(ca_day_entry, ensure_ascii=False), encoding="utf-8")
