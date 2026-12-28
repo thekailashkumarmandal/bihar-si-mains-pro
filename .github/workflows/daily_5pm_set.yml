@@ -1,7 +1,8 @@
-name: Daily 5 PM Bihar SI Mains Set
+name: Daily 5PM Bihar SI Mains Set + PIB CA Podcast
 
 on:
   schedule:
+    # 11:15 UTC = 4:45 PM IST daily
     - cron: '15 11 * * *'
   workflow_dispatch:
 
@@ -9,21 +10,24 @@ permissions:
   contents: write
 
 jobs:
-  generate-daily-set:
+  generate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install dependencies
-        run: pip install -r requirements.txt
+      - name: Install Python dependencies & ensure ffmpeg
+        run: |
+          pip install --upgrade pip
+          pip install requests google-genai edge-tts
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
 
-      - name: Generate 100-Question Bilingual BPSSC 2026 Set & Send Telegram Alert
+      - name: Generate Daily 100Q Set, Section Bank, 10 PIB/CA Notes & Two-Speaker Podcast MP3
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -31,10 +35,10 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
         run: python scripts/generate_daily_set.py
 
-      - name: Commit and push daily set JSON
+      - name: Commit and push updated sets & audio podcast
         run: |
           git config user.name "Bihar SI Mains Pro Bot"
           git config user.email "bot@users.noreply.github.com"
           git add sets/
-          git diff --staged --quiet || git commit -m "Add Daily 5 PM 100-Q Mains Set ($(date -u +'%Y-%m-%d'))"
+          git diff --staged --quiet || git commit -m "Daily auto update: 100Q Mains Set + 10 PIB/CA Notes + Audio Podcast"
           git push
