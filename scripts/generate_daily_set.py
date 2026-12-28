@@ -3,15 +3,20 @@
 Bihar SI Mains Pro v2 — Complete Automated Daily Generator
 1. Daily 5:00 PM Auto Mains Set (100 Bilingual Qs — BPSSC 2026 Blueprint)
 2. Separate Daily Section-wise NCERT + Bihar SI PYQ Bank (30 fresh Qs/day across 6 subjects)
-3. Daily Current Affairs Pack (8 Bilingual Notes + 10 CA MCQs) with Date-wise Archive
+3. Daily Current Affairs Pack (10 Bilingual PIB + Bihar + National + Intl Notes with Memory Tricks + 10 CA MCQs)
+3B. Daily Auto-Generated Two-Speaker Interactive Hinglish Audio Podcast (edge-tts Neural Female + Male)
 4. Exact 25/25/25/25 A/B/C/D option balancing + 503 retry + 4:55 PM Telegram Alert
 """
 
+import asyncio
 import datetime
 import json
 import os
 import random
 import re
+import shutil
+import subprocess
+import tempfile
 import sys
 import time
 from pathlib import Path
@@ -30,6 +35,7 @@ SECTION_BANK_FILE = SETS_DIR / "section_bank.json"
 SECTION_LATEST_FILE = SETS_DIR / "section_latest.json"
 CA_LATEST_FILE = SETS_DIR / "ca_latest.json"
 CA_ARCHIVE_FILE = SETS_DIR / "ca_archive.json"
+LATEST_PODCAST_FILE = SETS_DIR / "latest_ca_podcast.mp3"
 ARCHIVE_MANIFEST_FILE = SETS_DIR / "archive_manifest.json"
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
@@ -107,17 +113,27 @@ Return ONLY a valid JSON array of bilingual (Hindi + English) question objects w
 Rules: exactly 4 options in both hi and en, double-checked Maths/Reasoning answers, zero duplicate stems.
 - Follow the EXACT BPSSC Post 1799 (27.05.2026 Mains) official exam style: NCERT Class 9-12 analytical questions, SHUFFLED Assertion-Reason option templates (do NOT always put "Both true & correct explanation" at index 0 — vary A/B/C/D order just like official BPSSC papers!), Maths Assertion-Reason & S1/S2 statements, Case-based NCERT hint questions, Chronology/Area descending order, Match the Columns, and Computer/IT basics."""
 
-CA_SYSTEM_INSTRUCTION = """You are a Bihar SI Mains & BPSC Daily Current Affairs editor.
-Return ONLY a single valid JSON object with two keys: "notes" (array of 8 bilingual current affairs notes) and "questions" (array of 10 bilingual MCQs).
+CA_SYSTEM_INSTRUCTION = """You are a senior BPSSC Bihar SI Mains, BPSC & PIB National Daily Current Affairs editor.
+Return ONLY a single valid JSON object with two keys: "notes" (array of EXACTLY 10 bilingual current affairs notes) and "questions" (array of EXACTLY 10 bilingual MCQs).
 Schema:
 {
   "notes": [
     {
       "id": "ca_note_1",
       "date": "DD Mon YYYY",
-      "category": "bihar|national|international",
-      "hi": {"title": "...", "oneliner": "1-2 line crisp exam fact", "points": ["point 1", "point 2"]},
-      "en": {"title": "...", "oneliner": "1-2 line crisp exam fact", "points": ["point 1", "point 2"]}
+      "category": "pib_national|bihar|national|international",
+      "hi": {
+        "title": "Crisp Hindi Headline",
+        "oneliner": "1-2 line high-yield exam summary in Hindi",
+        "points": ["Detailed exam fact 1 (Ministry/Scheme/Date/Figures)", "Detailed exam fact 2 (Static GK link / Exam angle)"],
+        "memory_trick": "इसको ऐसे याद रख सकते हो: [Short clever Hindi mnemonic, acronym, or visual association hook]"
+      },
+      "en": {
+        "title": "Crisp English Headline",
+        "oneliner": "1-2 line high-yield exam summary in English",
+        "points": ["Detailed exam fact 1 (Ministry/Scheme/Date/Figures)", "Detailed exam fact 2 (Static GK link / Exam angle)"],
+        "memory_trick": "Memory Hook: [Short clever English/Hinglish mnemonic, acronym, or visual association hook]"
+      }
     }
   ],
   "questions": [
@@ -126,15 +142,38 @@ Schema:
       "subject": "ca",
       "pattern_type": "standard_mcq|multi_statement|match_columns|assertion_reason",
       "source_type": "expected_2026",
-      "pyq_tag": "Daily CA",
-      "ncert_ref": "Current Affairs Digest",
+      "pyq_tag": "Daily PIB & CA",
+      "ncert_ref": "PIB / Current Affairs Digest",
       "hi": {"stem": "...", "options": ["4 Hindi options"], "explanation": "..."},
       "en": {"stem": "...", "options": ["4 English options"], "explanation": "..."},
       "correct_index": 0
     }
   ]
 }
-Include 3 Bihar Special + 3 National + 2 International notes, and 10 MCQs directly testing those high-yield exam facts."""
+Category distribution for the 10 notes (EXACT):
+- 4 "pib_national" notes (Press Information Bureau official Union Ministry schemes, Cabinet decisions, Defence, Space/ISRO, Economy, Parliamentary Bills, Reports & Indices)
+- 3 "bihar" notes (Bihar Government schemes, infrastructure, culture, awards, BPSC/BPSSC Bihar Special)
+- 2 "national" notes (Supreme Court, Sports, Science/Tech, Summits, Appointments)
+- 1 "international" note (Major global summit, treaty, bilateral relation, or international index)
+Every single note MUST include a sharp, memorable "memory_trick" in both Hindi and English. The 10 MCQs must directly test these 10 notes."""
+
+PODCAST_SYSTEM_INSTRUCTION = """You are the creative scriptwriter for 'Bihar SI Mains Pro Daily PIB & CA Audio Show' — an intimate, engaging, interactive two-host Hinglish study podcast.
+Two hosts interact naturally:
+- "Meera" (speaker: "female"): Soothing, warm, smooth, velvety, charming female co-host who greets the listener warmly, asks smart exam-oriented follow-up questions, shares clever 'Isko aise yaad rakh sakte ho...' memory tricks, and keeps the vibe calm, pleasant, and captivating.
+- "Aarav" (speaker: "male"): Confident, friendly, knowledgeable male mentor who breaks down every PIB National, Bihar Special, National, and International news item with crisp exam details (Ministry, dates, figures, static GK links) and plays off Meera's cues naturally.
+
+Return ONLY a valid JSON object:
+{
+  "title": "Daily PIB & CA Audio Revision — DD Mon YYYY",
+  "dialogue": [
+    {"speaker": "female", "name": "Meera", "text": "..."},
+    {"speaker": "male", "name": "Aarav", "text": "..."}
+  ]
+}
+Rules:
+1. Write 22 to 26 natural back-and-forth conversational turns covering ALL 10 notes cleanly (intro -> 2 turns per note covering full exam details + 'isko aise yaad rakh sakte ho' memory trick -> warm encouraging sign-off).
+2. Write spoken text in natural conversational Hindi/Hinglish using clean Devanagari Hindi (with common English acronyms like PIB, ISRO, UNESCO, BPSSC, GDP written simply so Indian neural TTS pronounces them smoothly).
+3. Do NOT use markdown (*, **, #, bullets), brackets, stage directions like [laughs], or emojis inside 'text'. Keep each turn 2 to 4 smooth sentences for crisp natural pacing."""
 
 
 def load_json(path: Path, default: Any) -> Any:
@@ -265,6 +304,106 @@ def balance_options(questions: List[Dict[str, Any]], seed_str: str, prefix: str)
     return out
 
 
+
+def synthesize_ca_podcast(dialogue: List[Dict[str, Any]], out_mp3: Path, latest_mp3: Path) -> bool:
+    """Synthesize two-speaker interactive Hinglish podcast MP3 using free Microsoft Neural edge-tts."""
+    if not dialogue:
+        return False
+    try:
+        import edge_tts  # type: ignore
+    except ImportError:
+        print("WARN: edge-tts not installed; skipping podcast audio synthesis.")
+        return False
+
+    VOICE_FEMALE = "hi-IN-SwaraNeural"
+    VOICE_MALE = "hi-IN-MadhurNeural"
+
+    def _clean_spoken(txt: str) -> str:
+        t = re.sub(r"[*_`#~\[\]]+", "", str(txt or ""))
+        t = re.sub(r"\s+", " ", t).strip()
+        return t
+
+    async def _gen_segments(tmp_dir: Path) -> List[Path]:
+        seg_files: List[Path] = []
+        for idx, turn in enumerate(dialogue):
+            if not isinstance(turn, dict):
+                continue
+            text = _clean_spoken(turn.get("text", ""))
+            if not text:
+                continue
+            spk = str(turn.get("speaker", "male")).lower().strip()
+            if spk == "female":
+                voice, rate, pitch = VOICE_FEMALE, "-5%", "-2Hz"
+            else:
+                voice, rate, pitch = VOICE_MALE, "+0%", "-1Hz"
+            seg_path = tmp_dir / f"seg_{idx:03d}.mp3"
+            for attempt in range(1, 4):
+                try:
+                    comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
+                    await comm.save(str(seg_path))
+                    if seg_path.exists() and seg_path.stat().st_size > 200:
+                        seg_files.append(seg_path)
+                        break
+                except Exception as exc:
+                    print(f"TTS segment {idx} attempt {attempt} failed: {exc}")
+                    await asyncio.sleep(1.5 * attempt)
+        return seg_files
+
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            tmp_dir = Path(td)
+            segs = asyncio.run(_gen_segments(tmp_dir))
+            if not segs:
+                print("WARN: No TTS segments generated.")
+                return False
+
+            ffmpeg_bin = shutil.which("ffmpeg")
+            if ffmpeg_bin:
+                # Generate a 220ms natural conversational pause between speakers
+                pause_mp3 = tmp_dir / "pause.mp3"
+                subprocess.run(
+                    [
+                        ffmpeg_bin, "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono",
+                        "-t", "0.22", "-c:a", "libmp3lame", "-b:a", "96k", str(pause_mp3),
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+                concat_list = tmp_dir / "concat.txt"
+                lines = []
+                for i, seg in enumerate(segs):
+                    lines.append(f"file '{seg.as_posix()}'")
+                    if pause_mp3.exists() and i < len(segs) - 1:
+                        lines.append(f"file '{pause_mp3.as_posix()}'")
+                concat_list.write_text("\n".join(lines), encoding="utf-8")
+                res = subprocess.run(
+                    [
+                        ffmpeg_bin, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list),
+                        "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "96k", str(out_mp3),
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+                if res.returncode != 0 or not out_mp3.exists() or out_mp3.stat().st_size < 1000:
+                    # Fallback to raw byte concatenation
+                    with out_mp3.open("wb") as fout:
+                        for seg in segs:
+                            fout.write(seg.read_bytes())
+            else:
+                with out_mp3.open("wb") as fout:
+                    for seg in segs:
+                        fout.write(seg.read_bytes())
+
+            shutil.copyfile(out_mp3, latest_mp3)
+            print(f"Podcast audio synthesized: {out_mp3} ({out_mp3.stat().st_size // 1024} KB, {len(segs)} turns)")
+            return True
+    except Exception as exc:
+        print(f"WARN: Podcast audio generation failed (non-fatal): {exc}")
+        return False
+
+
 def send_telegram(set_no: int, date_label: str, daily_n: int, sec_n: int, ca_q_n: int, app_url: str) -> None:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
@@ -277,7 +416,8 @@ def send_telegram(set_no: int, date_label: str, daily_n: int, sec_n: int, ca_q_n
         f"📘 *Daily Mains Set #{set_no}* ({date_label}) live hone wala hai:\n"
         f"• Full Mains Set: *{daily_n} Bilingual Qs* (Balanced A/B/C/D)\n"
         f"• Fresh Section-wise NCERT + Bihar SI PYQs: *+{sec_n} Naye Qs*\n"
-        f"• Daily Current Affairs: *8 Notes + {ca_q_n} CA MCQs* (Archived!)\n"
+        f"• Daily PIB & Current Affairs: *10 Bilingual Notes (with Memory Tricks) + {ca_q_n} CA MCQs*\n"
+        f"• 🎙️ *Daily Interactive Audio Podcast* (Meera & Aarav) Ready!\n"
     )
     if app_url:
         msg += f"\n👉 [Open Bihar SI Mains Pro]({app_url})"
@@ -424,15 +564,16 @@ def main() -> None:
     )
 
     # ------------------------------------------------------------
-    # PART 3: Daily Current Affairs (8 Notes + 10 CA MCQs) + Archive
+    # PART 3: Daily PIB & Current Affairs (10 Bilingual Notes + Memory Tricks + 10 CA MCQs)
     # ------------------------------------------------------------
     ca_prompt = (
-        f"Create today's ({date_label}) Bihar SI Mains & BPSC Daily Current Affairs pack.\n"
-        f"1) 'notes': EXACTLY 8 concise bilingual notes (3 bihar, 3 national, 2 international) with title, crisp oneliner, and 2 bullet points.\n"
-        f"2) 'questions': EXACTLY 10 bilingual MCQs (subject='ca') directly based on current Bihar, National & International affairs.\n"
+        f"Create today's ({date_label}) Bihar SI Mains, BPSC & PIB National Daily Current Affairs pack.\n"
+        f"1) 'notes': EXACTLY 10 detailed bilingual notes: 4 'pib_national' + 3 'bihar' + 2 'national' + 1 'international'.\n"
+        f"   Each note MUST have 'hi' and 'en' with: 'title', 'oneliner', 'points' (2-3 exam facts), and 'memory_trick' (isko aise yaad rakh sakte ho mnemonic).\n"
+        f"2) 'questions': EXACTLY 10 bilingual MCQs (subject='ca') directly testing these 10 notes.\n"
         f"Return ONLY the JSON object with keys 'notes' and 'questions'."
     )
-    ca_raw = call_gemini_json(client, ca_prompt, CA_SYSTEM_INSTRUCTION, "Daily Current Affairs (Notes + 10 MCQs)")
+    ca_raw = call_gemini_json(client, ca_prompt, CA_SYSTEM_INSTRUCTION, "Daily PIB & CA (10 Notes + 10 MCQs)")
     ca_notes = ca_raw.get("notes", []) if isinstance(ca_raw, dict) else []
     ca_qs_valid = [q for q in (ca_raw.get("questions", []) if isinstance(ca_raw, dict) else []) if validate_question(q)]
     normalized_notes = []
@@ -448,26 +589,86 @@ def main() -> None:
             if isinstance(pts, str):
                 pts = [s.strip() for s in pts.split("\n") if s.strip()]
             pts = [str(p).strip() for p in pts if str(p).strip()]
-            return {"title": title, "oneliner": oneliner, "points": pts}
+            trick = str(b.get("memory_trick") or b.get("trick") or b.get("mnemonic") or note.get("memory_trick") or fb.get("memory_trick") or "").strip()
+            return {"title": title, "oneliner": oneliner, "points": pts, "memory_trick": trick}
         hi_b = _clean_lang(note.get("hi"), note.get("en"))
         en_b = _clean_lang(note.get("en"), note.get("hi"))
         if not (hi_b["title"] or hi_b["oneliner"]):
             continue
+        raw_cat = str(note.get("category", "national")).lower().strip().replace(" ", "_").replace("-", "_")
+        if raw_cat in ("pib", "pib_national", "pib_india"):
+            cat = "pib_national"
+        elif raw_cat in ("bihar", "national", "international"):
+            cat = raw_cat
+        else:
+            cat = "national"
         normalized_notes.append({
             "id": f"ca_{date_str}_n{n_idx + 1}",
             "date": date_label,
-            "category": str(note.get("category", "national")).lower().strip(),
+            "category": cat,
             "hi": hi_b,
             "en": en_b,
         })
-    ca_notes = normalized_notes
+    ca_notes = normalized_notes[:10]
     final_ca_qs = balance_options(ca_qs_valid[:10], date_str + "_ca", "ca")
+
+    # ------------------------------------------------------------
+    # PART 3B: Daily Interactive Two-Speaker Podcast (Meera & Aarav)
+    # ------------------------------------------------------------
+    podcast_script: List[Dict[str, str]] = []
+    podcast_title = f"Daily PIB & CA Audio Revision — {date_label}"
+    podcast_audio_rel = ""
+    if ca_notes:
+        try:
+            notes_digest = [
+                {
+                    "no": i + 1,
+                    "category": n["category"],
+                    "title_hi": n["hi"]["title"],
+                    "title_en": n["en"]["title"],
+                    "oneliner_hi": n["hi"]["oneliner"],
+                    "points_hi": n["hi"]["points"],
+                    "memory_trick_hi": n["hi"].get("memory_trick", ""),
+                }
+                for i, n in enumerate(ca_notes)
+            ]
+            podcast_prompt = (
+                f"Create today's ({date_label}) interactive two-speaker Hinglish audio podcast script between Meera (soothing, warm female co-host) and Aarav (friendly male mentor).\n"
+                f"Cover ALL {len(notes_digest)} notes below in detail AND explain 'isko aise yaad rakh sakte ho...' memory tricks naturally in conversation:\n"
+                f"{json.dumps(notes_digest, ensure_ascii=False)}\n"
+                f"Return ONLY the JSON object with keys 'title' and 'dialogue'."
+            )
+            pod_raw = call_gemini_json(client, podcast_prompt, PODCAST_SYSTEM_INSTRUCTION, "Daily Interactive CA Podcast Script")
+            if isinstance(pod_raw, dict):
+                podcast_title = str(pod_raw.get("title") or podcast_title).strip()
+                raw_dlg = pod_raw.get("dialogue", [])
+                if isinstance(raw_dlg, list):
+                    for turn in raw_dlg:
+                        if not isinstance(turn, dict):
+                            continue
+                        txt = str(turn.get("text") or "").strip()
+                        if not txt:
+                            continue
+                        spk = "female" if str(turn.get("speaker", "")).lower().strip() == "female" else "male"
+                        name = str(turn.get("name") or ("Meera" if spk == "female" else "Aarav")).strip()
+                        podcast_script.append({"speaker": spk, "name": name, "text": txt})
+            if podcast_script:
+                day_mp3 = day_dir / "ca_podcast.mp3"
+                if synthesize_ca_podcast(podcast_script, day_mp3, LATEST_PODCAST_FILE):
+                    podcast_audio_rel = f"sets/{date_str}/ca_podcast.mp3"
+        except Exception as exc:
+            print(f"WARN: Podcast script/audio step skipped (non-fatal): {exc}")
 
     ca_day_entry = {
         "date": date_str,
         "date_label": date_label,
         "notes": ca_notes,
         "questions": final_ca_qs,
+        "podcast_title": podcast_title,
+        "podcast_audio": podcast_audio_rel,
+        "podcast_latest": "sets/latest_ca_podcast.mp3" if podcast_audio_rel else "",
+        "podcast_hosts": {"female": "Meera (Soothing Neural)", "male": "Aarav (Mentor Neural)"},
+        "podcast_script": podcast_script,
     }
     (day_dir / "current_affairs.json").write_text(json.dumps(ca_day_entry, ensure_ascii=False), encoding="utf-8")
     CA_LATEST_FILE.write_text(json.dumps(ca_day_entry, ensure_ascii=False), encoding="utf-8")
@@ -488,6 +689,7 @@ def main() -> None:
         "mains_file": f"sets/{date_str}/mains_set_100q.json",
         "section_file": f"sets/{date_str}/section_wise_set.json",
         "ca_file": f"sets/{date_str}/current_affairs.json",
+        "podcast_file": podcast_audio_rel,
         "mains_count": len(final_daily_qs),
         "section_count": len(final_sec_qs),
         "section_by_subject": sec_by_subject,
