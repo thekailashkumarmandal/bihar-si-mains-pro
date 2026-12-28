@@ -3164,7 +3164,9 @@ function initWebGLSidekick() {
   warmBounce.position.set(2.5, -2.2, 6);
   glScene.add(warmBounce);
 
-  swap3DCharacter(activeSidekickId);
+  glRig = ensureRigCached(activeSidekickId);
+  if (glRig && glRig.root) glRig.root.visible = true;
+  preloadSidekickCache();
 
   window.addEventListener('resize', () => {
     if (!glRenderer || !glCamera) return;
@@ -3174,10 +3176,48 @@ function initWebGLSidekick() {
   });
 }
 
+const buddyRigCache = {};
+let buddyPreloadStarted = false;
+
+function ensureRigCached(charId) {
+  if (buddyRigCache[charId]) return buddyRigCache[charId];
+  const rig = build3DSidekickRig(charId);
+  if (!rig) return null;
+  rig.root.visible = false;
+  if (glScene) glScene.add(rig.root);
+  buddyRigCache[charId] = rig;
+  return rig;
+}
+
+function activateCachedRig(charId) {
+  if (!glScene) return null;
+  buddyParticles = buddyParticles.filter(p => !p.isAmbient);
+  if (glRig && glRig.root) glRig.root.visible = false;
+  const nextRig = ensureRigCached(charId);
+  if (!nextRig) return null;
+  glRig = nextRig;
+  glRig.root.visible = true;
+  return glRig;
+}
+
+function preloadSidekickCache() {
+  if (buddyPreloadStarted || !glScene) return;
+  buddyPreloadStarted = true;
+  const ids = SIDEKICK_ROSTER.map(s => s.id).filter(id => id !== activeSidekickId);
+  ids.forEach((id, idx) => {
+    setTimeout(() => {
+      if (glScene && !buddyRigCache[id]) ensureRigCached(id);
+    }, 260 + idx * 240);
+  });
+}
+
 function swap3DCharacter(charId) {
   if (!glScene) return;
   buddyParticles = buddyParticles.filter(p => !p.isAmbient);
   if (glRig && glRig.root) {
+    Object.keys(buddyRigCache).forEach((k) => {
+      if (buddyRigCache[k] === glRig) delete buddyRigCache[k];
+    });
     glScene.remove(glRig.root);
     dispose3DRig(glRig);
   }
@@ -3364,7 +3404,33 @@ function easeOutBack(u) { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.
 function easeInOutCubic(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
 
 let buddyMorphSwapped = false;
+let buddyMorphSpeechShown = false;
 let buddyPendingCharId = null;
+const buddyMorphStart = { rotY: 0, rotX: 0, headY: 0, headX: 0 };
+
+function getMorphPose(u, startRotY = 0, startRotX = 0, baseScale = 0.84) {
+  const t = Math.max(0, Math.min(1, u));
+  const spinEase = easeInOutCubic(t);
+  const rotY = startRotY + (Math.PI * 2 - startRotY) * spinEase;
+  const rotX = startRotX * (1 - spinEase);
+  const lift = Math.sin(Math.PI * t);
+  const bodyY = lift * 0.46;
+  const armZ = lift * 1.12;
+  const shadowScale = 1 - lift * 0.46;
+  const auraPulse = 1 + lift * 0.28;
+  const headFade = 1 - spinEase;
+  let scaleNorm;
+  if (t < 0.5) {
+    const p = t / 0.5;
+    scaleNorm = 1 - easeInOutCubic(p) * 0.86;
+  } else {
+    const p = (t - 0.5) / 0.5;
+    const smooth = p * p * (3 - 2 * p);
+    const breath = Math.sin(p * Math.PI) * Math.pow(p, 0.8) * 0.08;
+    scaleNorm = 0.14 + (smooth + breath) * 0.86;
+  }
+  return { rotY, rotX, bodyY, scale: baseScale * Math.max(0.12, scaleNorm), armZ, shadowScale, auraPulse, headFade };
+}
 
 function startBuddyLoop() {
   if (buddyRafId) return;
@@ -3583,46 +3649,55 @@ function startBuddyLoop() {
             buddyPhys.mood = 'idle';
           }
         } else if (buddyPhys.mode === 'morph_swap') {
-          // Double-Tap 3D Spin-Swirl Character Transformation!
-          const dur = 0.88;
+          // Silky C1-Continuous 360° Spin Cross-Morph (zero GPU stall, zero mid-spin snap!)
+          const dur = 0.82;
           const u = Math.min(1, dt / dur);
           const wp = screenToWorld(home.x, home.y, 0);
-          glRig.root.position.set(wp.x, wp.y, 0);
-          if (u < 0.45) {
-            const p = u / 0.45;
-            const sc = Math.max(0.05, 1 - p * 0.92);
-            glRig.root.scale.setScalar(baseScale * sc);
-            glRig.bodyGroup.position.set(0, p * 0.75, 0);
-            glRig.bodyGroup.rotation.y = p * Math.PI * 3.5;
-            glRig.shadow.scale.setScalar(Math.max(0.2, 1 - p * 0.8));
-          } else {
-            if (!buddyMorphSwapped && buddyPendingCharId) {
-              buddyMorphSwapped = true;
-              activeSidekickId = buddyPendingCharId;
-              buddyPhys.charId = buddyPendingCharId;
-              try { localStorage.setItem('bihar_si_sidekick', activeSidekickId); } catch (err) {}
-              swap3DCharacter(activeSidekickId);
-              const newMeta = getSidekickMeta(activeSidekickId);
-              spawnBuddyParticles(home.x, home.y - 25, newMeta.style, 26, false);
-              if (speech) {
-                speech.textContent = `Hi! Main ${newMeta.name} hoon ✨`;
-                speech.classList.add('show');
-                if (buddySpeechTimer) clearTimeout(buddySpeechTimer);
-                buddySpeechTimer = setTimeout(() => speech.classList.remove('show'), 2200);
-              }
-            }
-            const p = (u - 0.45) / 0.55;
-            const e = easeOutBack(p);
-            glRig.root.scale.setScalar(baseScale * Math.max(0.08, e));
-            glRig.bodyGroup.position.set(0, (1 - p) * 0.65, 0);
-            glRig.bodyGroup.rotation.y = (1 - p) * Math.PI * 2.5;
-            glRig.leftArm.rotation.z = -1.6 * (1 - p * 0.5);
-            glRig.rightArm.rotation.z = 1.6 * (1 - p * 0.5);
-            glRig.shadow.scale.setScalar(Math.min(1, 0.3 + p * 0.7));
+          const pose = getMorphPose(u, buddyMorphStart.rotY, buddyMorphStart.rotX, baseScale);
+
+          if (u >= 0.5 && !buddyMorphSwapped && buddyPendingCharId) {
+            buddyMorphSwapped = true;
+            activeSidekickId = buddyPendingCharId;
+            buddyPhys.charId = buddyPendingCharId;
+            activateCachedRig(activeSidekickId);
+            const newMeta = getSidekickMeta(activeSidekickId);
+            spawnBuddyParticles(home.x, home.y - 18, newMeta.style, 14, false);
           }
+
+          if (u >= 0.58 && !buddyMorphSpeechShown) {
+            buddyMorphSpeechShown = true;
+            const newMeta = getSidekickMeta(activeSidekickId);
+            if (speech) {
+              speech.textContent = `Hi! Main ${newMeta.name} hoon ✨`;
+              speech.classList.add('show');
+              if (buddySpeechTimer) clearTimeout(buddySpeechTimer);
+              buddySpeechTimer = setTimeout(() => speech.classList.remove('show'), 2200);
+            }
+          }
+
+          glRig.root.position.set(wp.x, wp.y, 0);
+          glRig.root.scale.setScalar(pose.scale);
+          glRig.bodyGroup.position.set(0, pose.bodyY, 0);
+          glRig.bodyGroup.scale.set(1 - Math.sin(Math.PI * u) * 0.06, 1 + Math.sin(Math.PI * u) * 0.07, 1);
+          glRig.bodyGroup.rotation.y = pose.rotY;
+          glRig.bodyGroup.rotation.x = pose.rotX;
+          glRig.headGroup.rotation.y = buddyMorphStart.headY * pose.headFade;
+          glRig.headGroup.rotation.x = buddyMorphStart.headX * pose.headFade;
+          glRig.leftArm.rotation.z = -pose.armZ;
+          glRig.rightArm.rotation.z = pose.armZ;
+          glRig.shadow.scale.setScalar(pose.shadowScale);
+          if (glRig.auraGroup && glRig.auraGroup.ring) {
+            glRig.auraGroup.ring.scale.setScalar(pose.auraPulse);
+          }
+
           if (u >= 1) {
+            if (glRig.auraGroup && glRig.auraGroup.ring) glRig.auraGroup.ring.scale.setScalar(1);
             buddyPhys.mode = 'home';
             buddyPhys.mood = 'idle';
+            const saveId = activeSidekickId;
+            setTimeout(() => {
+              try { localStorage.setItem('bihar_si_sidekick', saveId); } catch (err) {}
+            }, 0);
           }
         } else if (buddyPhys.mode === 'react_home') {
           if (glRig.eyebrows) {
@@ -3810,14 +3885,27 @@ function startBuddyLoop() {
 }
 
 function triggerDoubleTapMorphSwap() {
+  if (buddyPhys.mode === 'morph_swap') return;
   const curIdx = SIDEKICK_ROSTER.findIndex(s => s.id === activeSidekickId);
   const next = SIDEKICK_ROSTER[(curIdx + 1) % SIDEKICK_ROSTER.length];
+  // Pre-build next rig BEFORE starting the animation clock so swap frame takes ~0ms!
+  ensureRigCached(next.id);
+  const normY = ((buddyPhys.dragRotY + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  buddyMorphStart.rotY = normY;
+  buddyMorphStart.rotX = buddyPhys.dragRotX || 0;
+  buddyMorphStart.headY = (glRig && glRig.headGroup) ? glRig.headGroup.rotation.y : 0;
+  buddyMorphStart.headX = (glRig && glRig.headGroup) ? glRig.headGroup.rotation.x : 0;
+  buddyPhys.dragRotY = 0;
+  buddyPhys.dragRotX = 0;
+  buddyPhys.dragVelY = 0;
+  buddyPhys.dragVelX = 0;
   buddyPendingCharId = next.id;
   buddyMorphSwapped = false;
+  buddyMorphSpeechShown = false;
   buddyPhys.mode = 'morph_swap';
   buddyPhys.phaseStart = performance.now();
   const home = getBuddyHomePos();
-  spawnBuddyParticles(home.x, home.y, getSidekickMeta(activeSidekickId).style, 18, false);
+  spawnBuddyParticles(home.x, home.y, getSidekickMeta(activeSidekickId).style, 10, false);
   playSoftSound('climb');
 }
 
