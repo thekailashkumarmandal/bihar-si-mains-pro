@@ -4548,92 +4548,62 @@ function getRealisticSkyConfig(tod, isDark) {
   const nightLike = isDark || tod === 'night' || tod === 'dusk';
   const configs = {
     dawn: {
-      horizonGlow: isDark ? 'rgba(251, 146, 60, 0.16)' : 'rgba(251, 146, 60, 0.22)',
-      upperTint: isDark ? 'rgba(99, 102, 241, 0.14)' : 'rgba(147, 197, 253, 0.14)',
-      celestial: 'sun',
-      celPos: [0.84, 0.24],
-      celCore: 'rgba(255, 243, 214, 0.92)',
-      celHalo: 'rgba(251, 146, 60, 0.34)',
-      starAlpha: isDark ? 0.72 : 0.18,
-      cloudTop: isDark ? 'rgba(254, 215, 170, 0.11)' : 'rgba(255, 250, 245, 0.72)',
-      cloudBase: isDark ? 'rgba(148, 163, 184, 0.06)' : 'rgba(253, 186, 116, 0.22)',
-      planeBody: isDark ? 'rgba(226, 232, 240, 0.85)' : 'rgba(71, 85, 105, 0.82)',
+      horizonGlow: isDark ? 'rgba(251, 146, 60, 0.14)' : 'rgba(251, 146, 60, 0.18)',
+      upperTint: isDark ? 'rgba(99, 102, 241, 0.16)' : 'rgba(147, 197, 253, 0.14)',
+      celPos: [0.84, 0.2],
+      celHalo: isDark ? 'rgba(224, 231, 255, 0.34)' : 'rgba(199, 210, 254, 0.28)',
+      starAlpha: isDark ? 0.85 : 0.45,
+      planeBody: isDark ? 'rgba(226, 232, 240, 0.88)' : 'rgba(71, 85, 105, 0.82)',
       contrail: isDark ? '254, 215, 170' : '255, 247, 237',
-      leafColors: ['#e11d48', '#fb7185', '#f59e0b', '#fca5a5'],
-      birdColor: isDark ? 'rgba(254, 215, 170, 0.45)' : 'rgba(71, 85, 105, 0.42)',
-      firefly: '253, 224, 71',
+      birdColor: isDark ? 'rgba(226, 232, 240, 0.42)' : 'rgba(71, 85, 105, 0.42)',
       nightLike
     },
     day: {
-      horizonGlow: isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(186, 230, 253, 0.25)',
-      upperTint: isDark ? 'rgba(30, 64, 175, 0.16)' : 'rgba(59, 130, 246, 0.12)',
-      celestial: 'sun',
-      celPos: [0.86, 0.16],
-      celCore: 'rgba(255, 251, 235, 0.95)',
-      celHalo: 'rgba(253, 224, 71, 0.28)',
-      starAlpha: isDark ? 0.65 : 0.0,
-      cloudTop: isDark ? 'rgba(226, 232, 240, 0.10)' : 'rgba(255, 255, 255, 0.78)',
-      cloudBase: isDark ? 'rgba(100, 116, 139, 0.06)' : 'rgba(148, 163, 184, 0.18)',
-      planeBody: isDark ? 'rgba(226, 232, 240, 0.85)' : 'rgba(51, 65, 85, 0.85)',
+      horizonGlow: isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(186, 230, 253, 0.22)',
+      upperTint: isDark ? 'rgba(30, 64, 175, 0.18)' : 'rgba(59, 130, 246, 0.12)',
+      celPos: [0.85, 0.17],
+      celHalo: isDark ? 'rgba(224, 231, 255, 0.34)' : 'rgba(219, 234, 254, 0.3)',
+      starAlpha: isDark ? 0.82 : 0.42,
+      planeBody: isDark ? 'rgba(226, 232, 240, 0.88)' : 'rgba(51, 65, 85, 0.85)',
       contrail: isDark ? '226, 232, 240' : '255, 255, 255',
-      leafColors: ['#10b981', '#059669', '#34d399', '#65a30d'],
-      birdColor: isDark ? 'rgba(203, 213, 225, 0.45)' : 'rgba(51, 65, 85, 0.42)',
-      firefly: '167, 243, 208',
+      birdColor: isDark ? 'rgba(203, 213, 225, 0.42)' : 'rgba(51, 65, 85, 0.42)',
       nightLike
     },
     sunset: {
-      horizonGlow: isDark ? 'rgba(234, 88, 12, 0.18)' : 'rgba(249, 115, 22, 0.24)',
-      upperTint: isDark ? 'rgba(126, 34, 206, 0.16)' : 'rgba(168, 85, 247, 0.13)',
-      celestial: 'sun',
-      celPos: [0.82, 0.28],
-      celCore: 'rgba(255, 237, 213, 0.94)',
-      celHalo: 'rgba(249, 115, 22, 0.38)',
-      starAlpha: isDark ? 0.80 : 0.22,
-      cloudTop: isDark ? 'rgba(253, 186, 116, 0.12)' : 'rgba(255, 241, 228, 0.74)',
-      cloudBase: isDark ? 'rgba(168, 85, 247, 0.08)' : 'rgba(244, 114, 182, 0.22)',
-      planeBody: isDark ? 'rgba(254, 215, 170, 0.85)' : 'rgba(67, 20, 7, 0.78)',
+      horizonGlow: isDark ? 'rgba(234, 88, 12, 0.16)' : 'rgba(249, 115, 22, 0.2)',
+      upperTint: isDark ? 'rgba(126, 34, 206, 0.18)' : 'rgba(168, 85, 247, 0.14)',
+      celPos: [0.83, 0.21],
+      celHalo: isDark ? 'rgba(224, 231, 255, 0.36)' : 'rgba(233, 213, 255, 0.3)',
+      starAlpha: isDark ? 0.88 : 0.48,
+      planeBody: isDark ? 'rgba(254, 215, 170, 0.88)' : 'rgba(67, 20, 7, 0.78)',
       contrail: isDark ? '254, 215, 170' : '255, 237, 213',
-      leafColors: ['#ea580c', '#d97706', '#e11d48', '#f59e0b'],
-      birdColor: isDark ? 'rgba(253, 186, 116, 0.48)' : 'rgba(88, 28, 135, 0.42)',
-      firefly: '251, 191, 36',
+      birdColor: isDark ? 'rgba(253, 186, 116, 0.44)' : 'rgba(88, 28, 135, 0.42)',
       nightLike
     },
     dusk: {
       horizonGlow: isDark ? 'rgba(99, 102, 241, 0.16)' : 'rgba(129, 140, 248, 0.18)',
       upperTint: isDark ? 'rgba(49, 46, 129, 0.22)' : 'rgba(99, 102, 241, 0.14)',
-      celestial: 'moon',
       celPos: [0.85, 0.17],
-      celCore: '#f8fafc',
-      celHalo: 'rgba(199, 210, 254, 0.35)',
-      starAlpha: isDark ? 0.95 : 0.55,
-      cloudTop: isDark ? 'rgba(199, 210, 254, 0.09)' : 'rgba(241, 245, 249, 0.52)',
-      cloudBase: isDark ? 'rgba(49, 46, 129, 0.08)' : 'rgba(129, 140, 248, 0.16)',
-      planeBody: isDark ? 'rgba(226, 232, 240, 0.85)' : 'rgba(51, 65, 85, 0.82)',
+      celHalo: 'rgba(199, 210, 254, 0.36)',
+      starAlpha: isDark ? 0.95 : 0.62,
+      planeBody: isDark ? 'rgba(226, 232, 240, 0.88)' : 'rgba(51, 65, 85, 0.82)',
       contrail: isDark ? '203, 213, 225' : '241, 245, 249',
-      leafColors: ['#6366f1', '#818cf8', '#a78bfa', '#94a3b8'],
-      birdColor: 'rgba(148, 163, 184, 0.35)',
-      firefly: '253, 224, 71',
+      birdColor: isDark ? 'rgba(199, 210, 254, 0.42)' : 'rgba(51, 65, 85, 0.38)',
       nightLike: true
     },
     night: {
       horizonGlow: isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(99, 102, 241, 0.15)',
       upperTint: isDark ? 'rgba(15, 23, 42, 0.25)' : 'rgba(67, 56, 202, 0.14)',
-      celestial: 'moon',
       celPos: [0.85, 0.16],
-      celCore: '#f8fafc',
-      celHalo: 'rgba(224, 231, 255, 0.36)',
-      starAlpha: isDark ? 1.0 : 0.62,
-      cloudTop: isDark ? 'rgba(148, 163, 184, 0.08)' : 'rgba(241, 245, 249, 0.45)',
-      cloudBase: isDark ? 'rgba(30, 41, 59, 0.08)' : 'rgba(99, 102, 241, 0.14)',
-      planeBody: isDark ? 'rgba(226, 232, 240, 0.88)' : 'rgba(51, 65, 85, 0.82)',
+      celHalo: 'rgba(224, 231, 255, 0.38)',
+      starAlpha: isDark ? 1.0 : 0.7,
+      planeBody: isDark ? 'rgba(226, 232, 240, 0.9)' : 'rgba(51, 65, 85, 0.82)',
       contrail: isDark ? '203, 213, 225' : '241, 245, 249',
-      leafColors: ['#34d399', '#60a5fa', '#818cf8', '#94a3b8'],
-      birdColor: 'rgba(148, 163, 184, 0.3)',
-      firefly: '190, 242, 100',
+      birdColor: isDark ? 'rgba(203, 213, 225, 0.38)' : 'rgba(71, 85, 105, 0.36)',
       nightLike: true
     }
   };
-  return configs[tod] || configs.day;
+  return configs[tod] || configs.night;
 }
 
 function renderAmbientAuroraBackdrop() {
@@ -4680,59 +4650,20 @@ function renderAmbientAuroraBackdrop() {
     };
 
     const initEntities = (w, h) => {
-      // Realistic starfield with Milky Way diagonal band concentration
-      const stars = Array.from({ length: w < 640 ? 90 : 165 }, (_, idx) => {
+      // Glowing twinkling starfield with Milky Way diagonal band concentration
+      const stars = Array.from({ length: w < 640 ? 90 : 150 }, (_, idx) => {
         const inBand = idx % 3 === 0;
         const x = Math.random() * w;
         const bandY = h * 0.52 - (x / Math.max(w, 1)) * h * 0.36 + (Math.random() - 0.5) * h * 0.18;
         const y = inBand ? Math.max(8, Math.min(h * 0.72, bandY)) : Math.random() * h * 0.72;
         return {
           x, y,
-          r: inBand ? (0.45 + Math.random() * 0.95) : (0.55 + Math.random() * 1.35),
+          r: inBand ? (0.55 + Math.random() * 1.05) : (0.65 + Math.random() * 1.45),
           color: starColors[idx % starColors.length],
           phase: Math.random() * Math.PI * 2,
-          speed: 0.5 + Math.random() * 1.4
+          speed: 0.55 + Math.random() * 1.4
         };
       });
-
-      // Realistic volumetric layered clouds (multi-wisp clusters)
-      const clouds = Array.from({ length: 6 }, (_, i) => {
-        const depth = i < 3 ? 0.65 : 1.0;
-        const puffs = Array.from({ length: 10 }, (_, j) => ({
-          ox: (j - 4.5) * (18 * depth) + (Math.random() - 0.5) * 14,
-          oy: (Math.random() - 0.5) * (16 * depth) - Math.cos(((j - 4.5) / 5) * 1.4) * (14 * depth),
-          r: (26 + Math.random() * 24) * depth
-        }));
-        return {
-          x: (w / 6) * i + Math.random() * 100,
-          y: h * (0.14 + (i % 3) * 0.14),
-          speed: (0.09 + Math.random() * 0.12) * depth,
-          puffs
-        };
-      });
-
-      // Natural fluttering leaves
-      const leaves = Array.from({ length: w < 640 ? 10 : 16 }, () => ({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: 0.3 + Math.random() * 0.45,
-        vy: 0.32 + Math.random() * 0.42,
-        size: 5 + Math.random() * 4.5,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.025,
-        flutter: Math.random() * Math.PI * 2,
-        colorIdx: Math.floor(Math.random() * 4)
-      }));
-
-      // Natural fireflies (Jugnu)
-      const fireflies = Array.from({ length: w < 640 ? 12 : 20 }, () => ({
-        x: Math.random() * w,
-        y: h * 0.42 + Math.random() * (h * 0.58),
-        vx: (Math.random() - 0.5) * 0.32,
-        vy: -0.12 - Math.random() * 0.25,
-        r: 1.8 + Math.random() * 2.2,
-        phase: Math.random() * Math.PI * 2
-      }));
 
       // Distant soaring birds
       const birds = Array.from({ length: 6 }, (_, i) => ({
@@ -4746,12 +4677,9 @@ function renderAmbientAuroraBackdrop() {
       ambientState = {
         cfg,
         stars,
-        clouds,
-        leaves,
-        fireflies,
         birds,
         planes: [spawnPlane(w, h, true)],
-        meteor: { active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, cooldown: 140 }
+        meteor: { active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, cooldown: 95 }
       };
     };
 
@@ -4773,21 +4701,6 @@ function renderAmbientAuroraBackdrop() {
 
     resize();
     window.addEventListener('resize', resize);
-
-    const drawVolumetricCloud = (ctx, cl, topCol, baseCol) => {
-      for (const pf of cl.puffs) {
-        const px = cl.x + pf.ox;
-        const py = cl.y + pf.oy;
-        const g = ctx.createRadialGradient(px, py - pf.r * 0.25, pf.r * 0.1, px, py, pf.r);
-        g.addColorStop(0, topCol);
-        g.addColorStop(0.6, baseCol);
-        g.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(px, py, pf.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    };
 
     const drawRealisticMoon = (ctx, x, y, r, haloCol) => {
       // Soft atmospheric moonlight halo
@@ -4913,29 +4826,6 @@ function renderAmbientAuroraBackdrop() {
       ctx.restore();
     };
 
-    const drawNaturalLeaf = (ctx, lf, color, alpha) => {
-      const flutterScale = 0.45 + 0.55 * Math.abs(Math.cos(lf.flutter));
-      ctx.save();
-      ctx.translate(lf.x, lf.y);
-      ctx.rotate(lf.rot);
-      ctx.scale(1, flutterScale);
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(-lf.size, 0);
-      ctx.quadraticCurveTo(0, -lf.size * 0.65, lf.size, 0);
-      ctx.quadraticCurveTo(0, lf.size * 0.65, -lf.size, 0);
-      ctx.fill();
-      // Delicate midrib vein
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-      ctx.lineWidth = 0.7;
-      ctx.beginPath();
-      ctx.moveTo(-lf.size * 0.85, 0);
-      ctx.lineTo(lf.size * 0.85, 0);
-      ctx.stroke();
-      ctx.restore();
-    };
-
     const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let t = 0;
     let lastAmbientFrame = 0;
@@ -4970,12 +4860,17 @@ function renderAmbientAuroraBackdrop() {
       ctx.fillStyle = cachedSkyGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // 2. Realistic Multi-Color Space Starfield
+      // 2. Glowing Twinkling Starfield (soft halo + bright core, zero gradient overhead)
       if (c.starAlpha > 0.01) {
         for (const s of st.stars) {
-          const tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
-          ctx.globalAlpha = tw * c.starAlpha;
+          const tw = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+          const a = tw * c.starAlpha;
           ctx.fillStyle = s.color;
+          ctx.globalAlpha = a * 0.24;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r * 3.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = a;
           ctx.beginPath();
           ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
           ctx.fill();
@@ -4983,65 +4878,44 @@ function renderAmbientAuroraBackdrop() {
         ctx.globalAlpha = 1;
       }
 
-      // 3. Celestial Body (Realistic Textured Moon OR Soft Atmospheric Sun)
+      // 3. Realistic Textured Moon with soft moonlight halo
       const cx = w * c.celPos[0];
       const cy = Math.max(92, h * c.celPos[1]);
-      if (c.celestial === 'moon') {
-        drawRealisticMoon(ctx, cx, cy, 22, c.celHalo);
-      } else {
-        const sunHalo = ctx.createRadialGradient(cx, cy, 6, cx, cy, 115);
-        sunHalo.addColorStop(0, c.celCore);
-        sunHalo.addColorStop(0.28, c.celHalo);
-        sunHalo.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = sunHalo;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 115, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      drawRealisticMoon(ctx, cx, cy, 22, c.celHalo);
 
       // 4. High-Speed Shooting Star / Meteor
       const mt = st.meteor;
-      if (c.starAlpha > 0.15) {
-        if (!mt.active) {
-          mt.cooldown--;
-          if (mt.cooldown <= 0) {
-            mt.active = true;
-            mt.x = w * (0.12 + Math.random() * 0.55);
-            mt.y = h * (0.05 + Math.random() * 0.18);
-            mt.vx = 8.5 + Math.random() * 4;
-            mt.vy = 3.2 + Math.random() * 1.8;
-            mt.life = 1;
-          }
+      if (!mt.active) {
+        mt.cooldown--;
+        if (mt.cooldown <= 0) {
+          mt.active = true;
+          mt.x = w * (0.12 + Math.random() * 0.55);
+          mt.y = h * (0.05 + Math.random() * 0.18);
+          mt.vx = 8.5 + Math.random() * 4;
+          mt.vy = 3.2 + Math.random() * 1.8;
+          mt.life = 1;
+        }
+      } else {
+        mt.x += mt.vx;
+        mt.y += mt.vy;
+        mt.life -= 0.028;
+        if (mt.life <= 0) {
+          mt.active = false;
+          mt.cooldown = 120 + Math.floor(Math.random() * 180);
         } else {
-          mt.x += mt.vx;
-          mt.y += mt.vy;
-          mt.life -= 0.028;
-          if (mt.life <= 0) {
-            mt.active = false;
-            mt.cooldown = 170 + Math.floor(Math.random() * 220);
-          } else {
-            const tg = ctx.createLinearGradient(mt.x, mt.y, mt.x - mt.vx * 9, mt.y - mt.vy * 9);
-            tg.addColorStop(0, `rgba(255,255,255,${(mt.life * 0.95).toFixed(2)})`);
-            tg.addColorStop(1, 'rgba(255,255,255,0)');
-            ctx.strokeStyle = tg;
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.moveTo(mt.x, mt.y);
-            ctx.lineTo(mt.x - mt.vx * 9, mt.y - mt.vy * 9);
-            ctx.stroke();
-          }
+          const tg = ctx.createLinearGradient(mt.x, mt.y, mt.x - mt.vx * 10, mt.y - mt.vy * 10);
+          tg.addColorStop(0, `rgba(255,255,255,${(mt.life * 0.96).toFixed(2)})`);
+          tg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.strokeStyle = tg;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(mt.x, mt.y);
+          ctx.lineTo(mt.x - mt.vx * 10, mt.y - mt.vy * 10);
+          ctx.stroke();
         }
       }
 
-      // 5. Realistic Volumetric Clouds (Back Layer)
-      for (let i = 0; i < 3; i++) {
-        const cl = st.clouds[i];
-        cl.x += cl.speed;
-        if (cl.x > w + 180) cl.x = -180;
-        drawVolumetricCloud(ctx, cl, c.cloudTop, c.cloudBase);
-      }
-
-      // 6. Realistic Commercial Aeroplane Crossing Sky with Vapor Contrail & Blinking Strobes
+      // 5. Realistic Commercial Aeroplane Crossing Sky with Vapor Contrail & Blinking Strobes
       for (let i = 0; i < st.planes.length; i++) {
         const pl = st.planes[i];
         if (pl.cooldown > 0) {
@@ -5067,16 +4941,8 @@ function renderAmbientAuroraBackdrop() {
         }
       }
 
-      // 7. Realistic Volumetric Clouds (Front Layer — plane passes naturally between cloud layers!)
-      for (let i = 3; i < st.clouds.length; i++) {
-        const cl = st.clouds[i];
-        cl.x += cl.speed;
-        if (cl.x > w + 180) cl.x = -180;
-        drawVolumetricCloud(ctx, cl, c.cloudTop, c.cloudBase);
-      }
-
-      // 8. Distant Soaring Birds (Dawn/Day/Sunset)
-      if (!c.nightLike) {
+      // 6. Distant Soaring Birds (subtle silhouettes across all scenes)
+      if (st.birds && st.birds.length) {
         ctx.strokeStyle = c.birdColor;
         ctx.lineWidth = 1.4;
         ctx.lineCap = 'round';
@@ -5094,36 +4960,6 @@ function renderAmbientAuroraBackdrop() {
           ctx.quadraticCurveTo(b.x - span * 0.4, b.y - 3.2 * b.scale, b.x, b.y);
           ctx.quadraticCurveTo(b.x + span * 0.4, b.y - 3.2 * b.scale, b.x + span, b.y + flap);
           ctx.stroke();
-        }
-      }
-
-      // 9. Natural Fluttering Botanical Leaves (3D perspective breeze)
-      for (const lf of st.leaves) {
-        lf.x += lf.vx + Math.sin(t * 0.9 + lf.flutter) * 0.38;
-        lf.y += lf.vy;
-        lf.rot += lf.vrot;
-        lf.flutter += 0.045;
-        if (lf.y > h + 20) { lf.y = -18; lf.x = Math.random() * w; }
-        if (lf.x > w + 20) { lf.x = -18; }
-        drawNaturalLeaf(ctx, lf, c.leafColors[lf.colorIdx % c.leafColors.length], c.nightLike ? 0.32 : 0.56);
-      }
-
-      // 10. Natural Bioluminescent Fireflies (Dusk/Night)
-      if (c.nightLike) {
-        for (const f of st.fireflies) {
-          f.x += f.vx + Math.sin(t * 1.1 + f.phase) * 0.3;
-          f.y += f.vy;
-          if (f.y < h * 0.2) { f.y = h + 10; f.x = Math.random() * w; }
-          if (f.x < -10) f.x = w + 10;
-          if (f.x > w + 10) f.x = -10;
-          const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * 2.1 + f.phase), 2);
-          const fg = ctx.createRadialGradient(f.x, f.y, 0.3, f.x, f.y, f.r * 5);
-          fg.addColorStop(0, `rgba(${c.firefly}, ${(pulse * 0.9).toFixed(3)})`);
-          fg.addColorStop(1, `rgba(${c.firefly}, 0)`);
-          ctx.fillStyle = fg;
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r * 5, 0, Math.PI * 2);
-          ctx.fill();
         }
       }
 
