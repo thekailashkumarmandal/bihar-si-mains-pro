@@ -356,8 +356,8 @@ def clean_explanation_fluff(text: str, lang: str = "hi") -> str:
         return s
     orig = s
 
-    # 1. Remove leading inline "NCERT ... के अनुसार[, ]" / "As per NCERT ...," (keep full citation in ncert_ref)
-    s = re.sub(r"^(?:NCERT\s+(?:[^।.,(\n]|\([^)]*\)){2,70}?\s+के\s+अनुसार\s*[,،]?\s*)", "", s, flags=re.IGNORECASE)
+    # 1. Remove leading/inline "NCERT/एनसीईआरटी ... के अनुसार[, ]" / "As per NCERT ...," (keep full citation in ncert_ref)
+    s = re.sub(r"^(?:(?:NCERT|एनसीईआरटी)\s+(?:[^।.,(\n]|\([^)]*\)){2,70}?\s+के\s+अनुसार\s*[,،]?\s*)", "", s, flags=re.IGNORECASE)
     en_stripped = re.sub(r"^(?:As\s+per\s+NCERT\s+(?:[^.,(\n]|\([^)]*\)){2,70}?(?:,\s*|\s+(?=the\b|correct\b|both\b|statement\b)))", "", s, flags=re.IGNORECASE)
     if en_stripped != s and en_stripped and en_stripped[0].islower():
         en_stripped = en_stripped[0].upper() + en_stripped[1:]
@@ -405,8 +405,9 @@ def clean_explanation_fluff(text: str, lang: str = "hi") -> str:
     s = re.sub(r"\(\s*[A-D]\s*[-–]\s*[1-4]\s*,\s*([^)]+)\)", r"(\1)", s)
     s = re.sub(r"\s*\(\s*[A-D]\s*[-–]\s*[1-4]\s*\)", "", s)
 
-    # 4. Run inline NCERT prefix strip once more in case a lead-in sentence preceded it (e.g. Q004)
-    s = re.sub(r"^(?:NCERT\s+(?:[^।.,(\n]|\([^)]*\)){2,70}?\s+के\s+अनुसार\s*[,،]?\s*)", "", s, flags=re.IGNORECASE)
+    # 4. Run inline NCERT/एनसीईआरटी prefix strip (even mid-sentence 'एनसीईआरटी के अनुसार,')
+    s = re.sub(r"(?:^|(?<=[।.]\s))(?:NCERT|एनसीईआरटी)\s+(?:(?:[^।.,(\n]|\([^)]*\)){0,70}?\s+)?के\s+अनुसार\s*[,،]?\s*", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"(?:^|(?<=[।.]\s))एनसीईआरटी\s+के\s+अनुसार\s*[,،]?\s*", "", s)
     en_stripped = re.sub(r"^(?:As\s+per\s+NCERT\s+(?:[^.,(\n]|\([^)]*\)){2,70}?,\s*)", "", s, flags=re.IGNORECASE)
     if en_stripped != s and en_stripped and en_stripped[0].islower():
         en_stripped = en_stripped[0].upper() + en_stripped[1:]
@@ -415,13 +416,14 @@ def clean_explanation_fluff(text: str, lang: str = "hi") -> str:
     # 5. Strip pure generic option-elimination sentences (no real factual correction inside)
     drop_sentences = [
         r"(?:^|(?<=[।.]\s))(?:अतः\s+)?(?:विकल्प\s*\(?[a-dA-D]\)?(?:\s*(?:,|और|एवं|व)\s*\(?[a-dA-D]\)?)*\s*(?:तथ्यात्मक\s+रूप\s+से\s+)?(?:गलत|असत्य)\s*(?:है|हैं|हो\s+जाता\s+है|हो\s+जाते\s+हैं)(?!\s*क्योंकि)[^।.]*[।.]\s*)",
+        r"(?:^|(?<=[।.]\s))इसके\s+विपरीत\s+विकल्प\s*\(?[a-dA-D]\)?(?:\s*(?:,?\s*(?:और|एवं|व)|,)\s*\(?[a-dA-D]\)?)*[^।.]*[।.]\s*",
         r"(?:^|(?<=[।.]\s))विकल्प\s*\(?[a-dA-D]\)?(?:\s*(?:,|और|एवं|व)\s*\(?[a-dA-D]\)?)*\s+(?:काल्पनिक|भ्रामक|में\s+[^।.]*आपस\s+में\s+बदल)[^।.]*[।.]\s*",
         r"(?:^|(?<=[।.]\s))विकल्प\s*\(?[a-dA-D]\)?\s+भ्रमित\s+करता\s+है[^।.]*[।.]\s*",
         r"(?:^|(?<=[।.]\s))अन्य\s+विकल्प\s+इन\s+अनुच्छेदों[^।.]*[।.]\s*",
         r"(?:^|(?<=[।.]\s))अतः\s+कथन\s+\d+\s+वाले\s+विकल्प\s+(?:गलत|असत्य)\s*हैं[।.]\s*",
         r"(?:^|(?<=[।.]\s))इसलिए\s+[^।.]*विकल्प\s+(?:गलत|असत्य)\s*हैं[।.]\s*",
         r"(?:^|(?<=[।.]\s))चिह्न\s+की\s+अनदेखी\s+करने\s+वाले\s+अभ्यर्थी\s+विकल्प\s*\(?[a-dA-D]\)?[^।.]*[।.]\s*",
-        r"(?:^|(?<=\.\s))Options?\s*\(?[a-dA-D]\)?(?:\s*(?:,|and)\s*\(?[a-dA-D]\)?)*\s+(?:is|are)\s+(?:incorrect|wrong|false|fabricated|a\s+distractor|distractors?|factually\s+wrong|a\s+common\s+trap|a\s+trap\s+referring)[^.]*\.\s*",
+        r"(?:^|(?<=\.\s))(?:In\s+contrast,\s+)?Options?\s*\(?[a-dA-D]\)?(?:\s*(?:,?\s*and|,)\s*\(?[a-dA-D]\)?)*\s+(?:is|are|directly\s+satisfy)\s+[^.]*\.\s*",
         r"(?:^|(?<=\.\s))Options?\s*\(?[a-dA-D]\)?\s+(?:errs?|wrongly\s+swaps?)[^.]*\.\s*",
         r"(?:^|(?<=\.\s))Options?\s+placing\s+[^.]*\bincorrect\.\s*",
         r"(?:^|(?<=\.\s))Ignoring\s+the\s+negative\s+sign\s+traps\s+candidates\s+into\s+picking\s+option\s*\(?[a-dA-D]\)?\.\s*",
