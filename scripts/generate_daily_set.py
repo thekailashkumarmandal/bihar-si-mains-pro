@@ -99,7 +99,7 @@ Return ONLY a valid JSON array of bilingual (Hindi + English) question objects w
   "pattern_type": "assertion_reason|multi_statement|match_columns|chronology|standard_mcq",
   "source_type": "pyq or expected_ncert",
   "pyq_tag": "e.g. 'Bihar SI PYQ' when source_type is pyq, else null",
-  "ncert_ref": "exact NCERT Class & Chapter reference",
+  "ncert_ref": "detailed NCERT Class, Subject & Chapter reference (e.g. 'NCERT Class 12 Biology, Chapter 12 (Ecosystem) & Class 11 Geography, Chapter 5') — ALWAYS keep this field full and specific",
   "hi": {
     "stem": "Hindi question",
     "assertion": "(only if assertion_reason)",
@@ -109,7 +109,7 @@ Return ONLY a valid JSON array of bilingual (Hindi + English) question objects w
     "list_2": ["(only if match_columns, 4 items)"],
     "events": ["(only if chronology, 4 items)"],
     "options": ["4 Hindi options"],
-    "explanation": "Detailed exam-ready Hindi explanation (3-4 sentences, ~280-420 chars): (1) core concept/fact with exact NCERT/Article/Year/Formula or step-by-step calculation, (2) why key wrong option(s) are incorrect, (3) 1 bonus high-yield BPSSC/BPSC exam fact."
+    "explanation": "Crisp, high-yield Hindi explanation (fact-packed, NO fluff): directly explain core concept/facts, exact Article/Year/Formula or step-by-step calculation, factual correction of any wrong statement (without repeating option letters or generic lead-ins), plus 1 useful related exam fact."
   },
   "en": {
     "stem": "English question",
@@ -120,13 +120,18 @@ Return ONLY a valid JSON array of bilingual (Hindi + English) question objects w
     "list_2": ["(only if match_columns, 4 items)"],
     "events": ["(only if chronology, 4 items)"],
     "options": ["4 English options"],
-    "explanation": "Detailed exam-ready English explanation (3-4 sentences, ~280-420 chars): (1) core concept/fact with exact NCERT/Article/Year/Formula or step-by-step calculation, (2) why key wrong option(s) are incorrect, (3) 1 bonus high-yield BPSSC/BPSC exam fact."
+    "explanation": "Crisp, high-yield English explanation (fact-packed, NO fluff): directly explain core concept/facts, exact Article/Year/Formula or step-by-step calculation, factual correction of any wrong statement (without repeating option letters or generic lead-ins), plus 1 useful related exam fact."
   },
   "correct_index": 0
 }
 Rules: exactly 4 options in both hi and en, double-checked Maths/Reasoning answers, zero duplicate stems.
 - Follow the EXACT BPSSC Post 1799 (27.05.2026 Mains) official exam style: NCERT Class 9-12 analytical questions, SHUFFLED Assertion-Reason option templates (do NOT always put "Both true & correct explanation" at index 0 — vary A/B/C/D order just like official BPSSC papers!), Maths Assertion-Reason & S1/S2 statements, Case-based NCERT hint questions, Chronology/Area descending order, Match the Columns, and Computer/IT basics.
-- EXPLANATION DEPTH RULE (STRICT): Never write 1-line stub explanations (<180 chars). Every hi.explanation and en.explanation MUST be 3-4 informative sentences (~280-420 chars) covering: (a) the exact reason/concept/step-by-step Maths-Reasoning solution, (b) distractor elimination for at least one tempting wrong option, and (c) one related high-yield BPSSC/BPSC exam fact or NCERT/Constitutional reference."""
+- EXPLANATION STYLE RULE (STRICT — ZERO FLUFF, KEEP EVERY USEFUL FACT):
+  1. Never write 1-line stub explanations (<150 chars). Keep every useful fact, concept, year, article, author, formula, step-by-step Maths/Reasoning solution, factual correction of wrong statements (e.g. "कथन 3 गलत है क्योंकि 'इकोटोन' दो भिन्न पारिस्थितिक तंत्रों का संक्रमण क्षेत्र होता है..." / "Statement 3 is false because..."), and related high-yield exam facts.
+  2. DO NOT start with boilerplate answer lead-ins repeating the option choice: NO "अभिकथन (A) और कारण (R) दोनों सत्य हैं तथा R, A की सही व्याख्या करता है।", NO "Both Assertion (A) and Reason (R) are true...", NO "कथन 1 और 2 सही हैं, जबकि कथन 3 असत्य है।", NO "Statements 1 and 2 are correct...", NO "सही कालानुक्रम 2 - 4 - 3 - 1 है।". Jump straight into the actual fact/concept!
+  3. DO NOT write option-letter references, match codes, or generic elimination filler (options are shuffled in the app!): NO "विकल्प (a)/(B)/(C)/(D) गलत है...", NO "Option (a) is incorrect...", NO "इसलिए केवल A या केवल R को गलत बताने वाले विकल्प असत्य हैं।", NO "(A-3)", "(B-1, 1954)" (write just "(1954)"), "(C-2)", "(D-4)".
+  4. DO NOT repeat inline source prefixes like "NCERT कक्षा 10 (अध्याय 1) के अनुसार," / "As per NCERT Class 10 Geography (Ch. 1)," or label prefixes like "BPSC/BPSSC के लिए महत्वपूर्ण:" / "High-yield BPSSC fact:" — write the fact directly as part of the explanation!
+  5. Keep "ncert_ref" FULL, SPECIFIC, and DETAILED (e.g., "NCERT Class 12 Biology, Chapter 12 (Ecosystem) & Class 11 Geography, Chapter 5") — never shorten or remove details from "ncert_ref"."""
 
 CA_SYSTEM_INSTRUCTION = """You are a senior BPSSC Bihar SI Mains, BPSC & PIB National Daily Current Affairs editor.
 Return ONLY a single valid JSON object with two keys: "notes" (array of EXACTLY 10 bilingual current affairs notes) and "questions" (array of EXACTLY 10 bilingual MCQs).
@@ -344,6 +349,64 @@ def generate_question_batch(client: genai.Client, label: str, count: int, prompt
     raise RuntimeError(f"Insufficient valid questions for {label} (got {len(collected)}/{count})")
 
 
+def clean_explanation_fluff(text: str, lang: str = "hi") -> str:
+    """Trim boilerplate lead-ins, shuffled option letters, match codes, and redundant inline NCERT prefixes while keeping every useful fact and leaving ncert_ref untouched."""
+    s = (text or "").strip()
+    if not s:
+        return s
+    orig = s
+
+    # 1. Remove leading inline "NCERT ... के अनुसार[, ]" / "As per NCERT ...," (keep full citation in ncert_ref)
+    s = re.sub(r"^(?:NCERT\s+(?:[^।.,(\n]|\([^)]*\)){2,70}?\s+के\s+अनुसार\s*[,،]?\s*)", "", s, flags=re.IGNORECASE)
+    en_stripped = re.sub(r"^(?:As\s+per\s+NCERT\s+(?:[^.,(\n]|\([^)]*\)){2,70}?(?:,\s*|\s+(?=the\b|correct\b|both\b|statement\b)))", "", s, flags=re.IGNORECASE)
+    if en_stripped != s and en_stripped and en_stripped[0].islower():
+        en_stripped = en_stripped[0].upper() + en_stripped[1:]
+    s = en_stripped
+
+    # 2. Remove leading generic Assertion-Reason / Statement-count / Chronology / Match-code sentence
+    lead_patterns = [
+        r"^(?:अभिकथन\s*\(A\)\s*और\s*कारण\s*\(R\)\s*दोनों\s*(?:सत्य|सही)\s*हैं[^।.]*[।.]\s*)",
+        r"^(?:कथन\s+[\d,\sऔरतथा]+(?:सही|सत्य|गलत|असत्य)\s*हैं[^।.]*[।.]\s*)",
+        r"^(?:सही\s+कालानुक्रम\s+[1-4\s\-–→,]+\s*है[।.]\s*)",
+        r"^(?:सही\s+सुमेलन\s+(?:[A-D]\s*[-–]\s*[1-4][,\s]*)+है[।.]\s*)",
+        r"^(?:Both\s+Assertion\s*\(A\)\s*and\s*Reason\s*\(R\)\s*are\s+(?:true|correct)[^.]*\.\s*)",
+        r"^(?:Statements?\s+[\d,\sand]+(?:is|are)\s+(?:true|correct|false|incorrect)[^.]*\.\s*)",
+        r"^(?:The\s+correct\s+chronological\s+(?:sequence|order)\s+is\s+[1-4\s\-–→,]+\s*\.\s*)",
+        r"^(?:The\s+correct\s+match(?:ing)?\s+is\s+(?:[A-D]\s*[-–]\s*[1-4][,\s]*)+(?:\.\s*))",
+    ]
+    for pat in lead_patterns:
+        s = re.sub(pat, "", s, flags=re.IGNORECASE)
+
+    # 3. Remove inline match codes like (A-3), (C-2), (D-4), and convert (B-1, 1954) -> (1954)
+    s = re.sub(r"\(\s*[A-D]\s*[-–]\s*[1-4]\s*,\s*([^)]+)\)", r"(\1)", s)
+    s = re.sub(r"\s*\(\s*[A-D]\s*[-–]\s*[1-4]\s*\)", "", s)
+
+    # 4. Run inline NCERT prefix strip once more in case a lead-in sentence preceded it (e.g. Q004)
+    s = re.sub(r"^(?:NCERT\s+(?:[^।.,(\n]|\([^)]*\)){2,70}?\s+के\s+अनुसार\s*[,،]?\s*)", "", s, flags=re.IGNORECASE)
+    en_stripped = re.sub(r"^(?:As\s+per\s+NCERT\s+(?:[^.,(\n]|\([^)]*\)){2,70}?,\s*)", "", s, flags=re.IGNORECASE)
+    if en_stripped != s and en_stripped and en_stripped[0].islower():
+        en_stripped = en_stripped[0].upper() + en_stripped[1:]
+    s = en_stripped
+
+    # 4. Remove generic A-R elimination filler clause
+    s = re.sub(r"[,;]\s*इसलिए\s+केवल\s+A\s+या\s+केवल\s+R[^।.]*(?=[।.]|$)", "", s)
+    s = re.sub(r"\s*Therefore,\s+options?\s+claiming\s+either\s+statement[^.]*\.\s*", " ", s, flags=re.IGNORECASE)
+
+    # 5. Remove standalone "विकल्प (a) गलत है..." / "Option (a) is incorrect..." sentences
+    s = re.sub(r"(?:^|(?<=[।.]\s))(?:विकल्प\s*\(?[a-dA-D]\)?\s*(?:गलत|असत्य)\s*है[^।.]*[।.]\s*)", "", s)
+    s = re.sub(r"(?:^|(?<=\.\s))(?:Option\s*\(?[a-dA-D]\)?\s*is\s+(?:incorrect|wrong|false)[^.]*\.\s*)", "", s, flags=re.IGNORECASE)
+
+    # 6. Strip meta label prefixes (keep the actual fact immediately after)
+    s = re.sub(r"(?:BPSC\s*/\s*BPSSC|BPSSC\s*/\s*BPSC|BPSSC|BPSC)\s+के\s+लिए\s+महत्वपूर्ण\s*:\s*", "", s)
+    s = re.sub(r"\b(?:High-yield\s+(?:(?:BPSSC|BPSC|exam)\s+)?fact|Exam\s+fact)\s*:\s*", "", s, flags=re.IGNORECASE)
+
+    s = re.sub(r"\s{2,}", " ", s).strip()
+    s = re.sub(r"\s+([।.,;:])", r"\1", s)
+    if lang == "en" and s and s[0].islower():
+        s = s[0].upper() + s[1:]
+    return s if len(s) >= 40 else orig
+
+
 def balance_options(questions: List[Dict[str, Any]], seed_str: str, prefix: str) -> List[Dict[str, Any]]:
     rng = random.Random(seed_str)
     slots = [i % 4 for i in range(len(questions))]
@@ -357,6 +420,9 @@ def balance_options(questions: List[Dict[str, Any]], seed_str: str, prefix: str)
                 o = item[lang]["options"]
                 o[cur], o[tgt] = o[tgt], o[cur]
             item["correct_index"] = tgt
+        for lang in ("hi", "en"):
+            if isinstance(item.get(lang), dict) and item[lang].get("explanation"):
+                item[lang]["explanation"] = clean_explanation_fluff(item[lang]["explanation"], lang)
         item["id"] = f"{prefix}_{seed_str}_q{idx + 1:03d}"
         out.append(item)
     return out
