@@ -364,13 +364,29 @@ def clean_explanation_fluff(text: str, lang: str = "hi") -> str:
     s = en_stripped
 
     # 2. Remove leading generic Assertion-Reason / Statement-count / Chronology / Match-code sentence
+    # If a statement-count lead-in contains a factual reason ('क्योंकि' / 'because'), keep the correction clause!
+    s = re.sub(
+        r"^कथन\s+[\d,\sऔरतथा]+(?:सही|सत्य)\s*हैं\s*[,;]?\s*(?:जबकि|लेकिन|परंतु)\s*(?=कथन\s+\d+[^।.]*?(?:क्योंकि|चूँकि|अर्थात्))",
+        "",
+        s,
+    )
+    en_stmt = re.sub(
+        r"^Statements?\s+[\d,\sand]+(?:is|are)\s+(?:true|correct)\s*[,;]?\s*(?:while|but|whereas)\s*(?=statements?\s+\d+[^.]*?\b(?:because|since|as)\b)",
+        "",
+        s,
+        flags=re.IGNORECASE,
+    )
+    if en_stmt != s and en_stmt and en_stmt[0].islower():
+        en_stmt = en_stmt[0].upper() + en_stmt[1:]
+    s = en_stmt
+
     lead_patterns = [
-        r"^(?:अभिकथन\s*\(A\)\s*और\s*कारण\s*\(R\)\s*दोनों\s*(?:सत्य|सही)\s*हैं[^।.]*[।.]\s*)",
-        r"^(?:कथन\s+[\d,\sऔरतथा]+(?:सही|सत्य|गलत|असत्य)\s*हैं[^।.]*[।.]\s*)",
+        r"^(?:अभिकथन\s*\(A\)\s*और\s*कारण\s*\(R\)\s*दोनों\s*(?:सत्य|सही)\s*हैं(?![^।.]*क्योंकि)[^।.]*[।.]\s*)",
+        r"^(?:कथन\s+[\d,\sऔरतथा]+(?:सही|सत्य|गलत|असत्य)\s*हैं(?![^।.]*क्योंकि)[^।.]*[।.]\s*)",
         r"^(?:सही\s+कालानुक्रम\s+[1-4\s\-–→,]+\s*है[।.]\s*)",
         r"^(?:सही\s+सुमेलन\s+(?:[A-D]\s*[-–]\s*[1-4][,\s]*)+है[।.]\s*)",
-        r"^(?:Both\s+Assertion\s*\(A\)\s*and\s*Reason\s*\(R\)\s*are\s+(?:true|correct)[^.]*\.\s*)",
-        r"^(?:Statements?\s+[\d,\sand]+(?:is|are)\s+(?:true|correct|false|incorrect)[^.]*\.\s*)",
+        r"^(?:Both\s+Assertion\s*\(A\)\s*and\s*Reason\s*\(R\)\s*are\s+(?:true|correct)(?![^.]*\bbecause\b)[^.]*\.\s*)",
+        r"^(?:Statements?\s+[\d,\sand]+(?:is|are)\s+(?:true|correct|false|incorrect)(?![^.]*\b(?:because|since)\b)[^.]*\.\s*)",
         r"^(?:The\s+correct\s+chronological\s+(?:sequence|order)\s+is\s+[1-4\s\-–→,]+\s*\.\s*)",
         r"^(?:The\s+correct\s+match(?:ing)?\s+is\s+(?:[A-D]\s*[-–]\s*[1-4][,\s]*)+(?:\.\s*))",
     ]
