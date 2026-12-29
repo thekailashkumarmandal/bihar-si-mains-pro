@@ -381,12 +381,20 @@ def clean_explanation_fluff(text: str, lang: str = "hi") -> str:
     s = en_stmt
 
     lead_patterns = [
-        r"^(?:अभिकथन\s*\(A\)\s*और\s*कारण\s*\(R\)\s*दोनों\s*(?:सत्य|सही)\s*हैं(?![^।.]*क्योंकि)[^।.]*[।.]\s*)",
+        # Full & short A-R lead-ins (HI)
+        r"^(?:(?:अभिकथन\s*\(A\)|\(A\)|A)\s*(?:और|एवं|व)\s*(?:कारण\s*\(R\)|\(R\)|R)\s*दोनों\s*(?:अलग-अलग\s+रूप\s+से\s+)?(?:सत्य|सही|गलत|असत्य)\s*हैं(?![^।.]*क्योंकि)[^।.]*[।.]\s*)",
+        r"^(?:(?:अभिकथन\s*\(A\)|\(A\)|A)\s*(?:सत्य|सही|गलत|असत्य)\s*है\s*[,;]\s*(?:लेकिन|किंतु|परंतु|जबकि)\s*(?:कारण\s*\(R\)|\(R\)|R)\s*(?:सत्य|सही|गलत|असत्य)\s*है[।.]\s*)",
+        # Statement-count, chronology, and match summary lead-ins (HI)
         r"^(?:कथन\s+[\d,\sऔरतथा]+(?:सही|सत्य|गलत|असत्य)\s*हैं(?![^।.]*क्योंकि)[^।.]*[।.]\s*)",
+        r"^(?:तीनों|दोनों|चारों|सभी)\s+कथन\s+(?:सही|सत्य|गलत|असत्य)\s*हैं[।.]\s*",
         r"^(?:सही\s+कालानुक्रम\s+[1-4\s\-–→,]+\s*है[।.]\s*)",
         r"^(?:सही\s+सुमेलन\s+(?:[A-D]\s*[-–]\s*[1-4][,\s]*)+है[।.]\s*)",
-        r"^(?:Both\s+Assertion\s*\(A\)\s*and\s*Reason\s*\(R\)\s*are\s+(?:true|correct)(?![^.]*\bbecause\b)[^.]*\.\s*)",
-        r"^(?:Statements?\s+[\d,\sand]+(?:is|are)\s+(?:true|correct|false|incorrect)(?![^.]*\b(?:because|since)\b)[^.]*\.\s*)",
+        # Full & short A-R lead-ins (EN)
+        r"^(?:Both\s+(?:Assertion\s*\(A\)|\(A\)|A)\s+and\s+(?:Reason\s*\(R\)|\(R\)|R)\s+are\s+(?:individually\s+|independently\s+)?(?:true|correct|false|incorrect)(?![^.]*\b(?:because|since|as)\b)[^.]*\.\s*)",
+        r"^(?:(?:Assertion\s*\(A\)|\(A\)|A)\s+is\s+(?:true|correct|false|incorrect)\s*,\s*(?:but|whereas|while)\s*(?:Reason\s*\(R\)|\(R\)|R)\s+is\s+(?:true|correct|false|incorrect)(?![^.]*\b(?:because|since|as)\b)[^.]*\.\s*)",
+        # Statement-count, chronology, and match summary lead-ins (EN)
+        r"^(?:Statements?\s+[\d,\sand]+(?:is|are)\s+(?:true|correct|false|incorrect)(?![^.]*\b(?:because|since|as)\b)[^.]*\.\s*)",
+        r"^(?:All\s+(?:two|three|four)\s+statements\s+are\s+(?:true|correct|false|incorrect)\.\s*)",
         r"^(?:The\s+correct\s+chronological\s+(?:sequence|order)\s+is\s+[1-4\s\-–→,]+\s*\.\s*)",
         r"^(?:The\s+correct\s+match(?:ing)?\s+is\s+(?:[A-D]\s*[-–]\s*[1-4][,\s]*)+(?:\.\s*))",
     ]
@@ -404,22 +412,68 @@ def clean_explanation_fluff(text: str, lang: str = "hi") -> str:
         en_stripped = en_stripped[0].upper() + en_stripped[1:]
     s = en_stripped
 
-    # 4. Remove generic A-R elimination filler clause
-    s = re.sub(r"[,;]\s*इसलिए\s+केवल\s+A\s+या\s+केवल\s+R[^।.]*(?=[।.]|$)", "", s)
-    s = re.sub(r"\s*Therefore,\s+options?\s+claiming\s+either\s+statement[^.]*\.\s*", " ", s, flags=re.IGNORECASE)
+    # 5. Strip pure generic option-elimination sentences (no real factual correction inside)
+    drop_sentences = [
+        r"(?:^|(?<=[।.]\s))(?:अतः\s+)?(?:विकल्प\s*\(?[a-dA-D]\)?(?:\s*(?:,|और|एवं|व)\s*\(?[a-dA-D]\)?)*\s*(?:तथ्यात्मक\s+रूप\s+से\s+)?(?:गलत|असत्य)\s*(?:है|हैं|हो\s+जाता\s+है|हो\s+जाते\s+हैं)(?!\s*क्योंकि)[^।.]*[।.]\s*)",
+        r"(?:^|(?<=[।.]\s))विकल्प\s*\(?[a-dA-D]\)?(?:\s*(?:,|और|एवं|व)\s*\(?[a-dA-D]\)?)*\s+(?:काल्पनिक|भ्रामक|में\s+[^।.]*आपस\s+में\s+बदल)[^।.]*[।.]\s*",
+        r"(?:^|(?<=[।.]\s))विकल्प\s*\(?[a-dA-D]\)?\s+भ्रमित\s+करता\s+है[^।.]*[।.]\s*",
+        r"(?:^|(?<=[।.]\s))अन्य\s+विकल्प\s+इन\s+अनुच्छेदों[^।.]*[।.]\s*",
+        r"(?:^|(?<=[।.]\s))अतः\s+कथन\s+\d+\s+वाले\s+विकल्प\s+(?:गलत|असत्य)\s*हैं[।.]\s*",
+        r"(?:^|(?<=[।.]\s))इसलिए\s+[^।.]*विकल्प\s+(?:गलत|असत्य)\s*हैं[।.]\s*",
+        r"(?:^|(?<=[।.]\s))चिह्न\s+की\s+अनदेखी\s+करने\s+वाले\s+अभ्यर्थी\s+विकल्प\s*\(?[a-dA-D]\)?[^।.]*[।.]\s*",
+        r"(?:^|(?<=\.\s))Options?\s*\(?[a-dA-D]\)?(?:\s*(?:,|and)\s*\(?[a-dA-D]\)?)*\s+(?:is|are)\s+(?:incorrect|wrong|false|fabricated|a\s+distractor|distractors?|factually\s+wrong|a\s+common\s+trap|a\s+trap\s+referring)[^.]*\.\s*",
+        r"(?:^|(?<=\.\s))Options?\s*\(?[a-dA-D]\)?\s+(?:errs?|wrongly\s+swaps?)[^.]*\.\s*",
+        r"(?:^|(?<=\.\s))Options?\s+placing\s+[^.]*\bincorrect\.\s*",
+        r"(?:^|(?<=\.\s))Ignoring\s+the\s+negative\s+sign\s+traps\s+candidates\s+into\s+picking\s+option\s*\(?[a-dA-D]\)?\.\s*",
+    ]
+    for pat in drop_sentences:
+        s = re.sub(pat, "", s, flags=re.IGNORECASE)
 
-    # 5. Remove standalone "विकल्प (a) गलत है..." / "Option (a) is incorrect..." sentences
-    s = re.sub(r"(?:^|(?<=[।.]\s))(?:विकल्प\s*\(?[a-dA-D]\)?\s*(?:गलत|असत्य)\s*है[^।.]*[।.]\s*)", "", s)
-    s = re.sub(r"(?:^|(?<=\.\s))(?:Option\s*\(?[a-dA-D]\)?\s*is\s+(?:incorrect|wrong|false)[^.]*\.\s*)", "", s, flags=re.IGNORECASE)
+    # 6. Strip trailing/inline option-elimination clauses (keeping the factual part before/around them!)
+    clause_drops = [
+        # HI
+        r"[,;]\s*इसलिए\s+केवल\s+A\s+या\s+केवल\s+R[^।.]*(?=[।.]|$)",
+        r"[,;]\s*जबकि\s+विकल्प\s*\(?[a-dA-D]\)?\s*के\s+सभी\s+[^।.,;]*(?=[।.]|$)",
+        r"[,;]\s*(?:इसलिए|अतः|जिससे)\s+विकल्प\s*\(?[a-dA-D]\)?(?:\s*(?:,|और|एवं|व)\s*\(?[a-dA-D]\)?)*\s*(?:गलत|असत्य)\s*(?:है|हैं|हो\s+जाता\s+है|हो\s+जाते\s+हैं)(?=[।.]|$)",
+        r"\s*\(\s*विकल्प\s*\(?[a-dA-D]\)?\s*\)",
+        # EN
+        r"\s*[—–-]\s*eliminating\s+(?:all\s+)?options?\s+[^—–.]*[—–-]\s*",
+        r"[,;]\s*(?:thereby\s+)?eliminating\s+(?:all\s+)?options?\s+[^.]*(?=\.|$)",
+        r"[,;]\s*(?:ruling\s+out|making)\s+options?\s*\(?[a-dA-D]\)?(?:\s*(?:,|and)\s*\(?[a-dA-D]\)?)*\s*(?:incorrect|wrong|false|factually\s+wrong)?(?=\.|$)",
+        r"\s*Therefore,\s+options?\s+claiming\s+either\s+statement[^.]*\.\s*",
+        r"[,;]\s*and\s+all\s+articles\s+listed\s+in\s+option\s*\(?[a-dA-D]\)?",
+        r"\s+in\s+option\s*\(?[a-dA-D]\)?(?=[\s,.;])",
+        r"\s*\(\s*option\s*\(?[a-dA-D]\)?\s*\)",
+    ]
+    for pat in clause_drops:
+        s = re.sub(pat, " ", s, flags=re.IGNORECASE)
 
-    # 6. Strip meta label prefixes (keep the actual fact immediately after)
+    # 7. Unwrap inline "विकल्प (C) में शामिल X" -> "X", "विकल्प B (फायरवॉल)" -> "फायरवॉल", "Option A (ethanol)" -> "ethanol"
+    s = re.sub(r"विकल्प\s*\(?[a-dA-D]\)?\s*में\s+शामिल\s+", "", s)
+    s = re.sub(r"विकल्प\s*\(?[a-dA-D]\)?\s*\(([^)]+)\)", r"\1", s)
+    s = re.sub(r"विकल्प\s*\(?[a-dA-D]\)?\s+(?=\S)", "", s)
+    s = re.sub(r"(?:^|(?<=[।.,;]\s))अन्य\s+विकल्प\s+(?:गलत\s+हैं\s+क्योंकि|गलत\s+हैं:|अलग\s+विषयों\s+से\s+जुड़े\s+हैं:|अलग\s+सिद्धांतों\s+से\s+जुड़े\s+हैं:|भिन्न\s+श्रेणी\s+के\s+हैं:|भी\s+महत्वपूर्ण\s+परीक्षा\s+तथ्य\s+हैं:|पूर्व\s+वर्षों\s+की\s+थीम\s+हैं:)\s*", "", s)
+    s = re.sub(r"(?:^|(?<=[।.,;]\s))अन्य\s+विकल्प[—–-]\s*", "", s)
+    s = re.sub(r"\bOptions?\s*\(?[a-dA-D]\)?\s*\(([^)]+)\)", r"\1", s, flags=re.IGNORECASE)
+    s = re.sub(r"(?<=and\s)\(?[a-dA-D]\)?\s*\(([^)]+)\)", r"\1", s)
+    s = re.sub(r"(?<=और\s)\(?[a-dA-D]\)?\s*\(([^)]+)\)", r"\1", s)
+    s = re.sub(r"\bOption\s*\(?[a-dA-D]\)?\s+(?=\d)", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"(?:^|(?<=\.\s))(?:The\s+)?(?:other|remaining)\s+options?\s+(?:are\s+(?:distinct|matched\s+to\s+different\s+\w+)|belong\s+to\s+(?:different\s+\w+|earlier\s+editions)):\s*", "", s, flags=re.IGNORECASE)
+
+    # 8. Strip meta label prefixes (keep the actual fact immediately after)
     s = re.sub(r"(?:BPSC\s*/\s*BPSSC|BPSSC\s*/\s*BPSC|BPSSC|BPSC)\s+के\s+लिए\s+महत्वपूर्ण\s*:\s*", "", s)
     s = re.sub(r"\b(?:High-yield\s+(?:(?:BPSSC|BPSC|exam)\s+)?fact|Exam\s+fact)\s*:\s*", "", s, flags=re.IGNORECASE)
 
+    # Clean punctuation & spacing artifacts
     s = re.sub(r"\s{2,}", " ", s).strip()
     s = re.sub(r"\s+([।.,;:])", r"\1", s)
-    if lang == "en" and s and s[0].islower():
-        s = s[0].upper() + s[1:]
+    s = re.sub(r",\s*,", ",", s)
+    s = re.sub(r",\s*(?=[।.])", "", s)
+    s = re.sub(r"(?:^|[।.]\s*),\s*", lambda m: m.group(0).replace(",", ""), s)
+    s = re.sub(r"([।.])\s+\1+", r"\1", s)
+    if lang == "en":
+        # Capitalize sentence starts after stripping leading wrappers
+        s = re.sub(r"(?:^|(?<=\.\s))([a-z])", lambda m: m.group(1).upper(), s)
     return s if len(s) >= 40 else orig
 
 
