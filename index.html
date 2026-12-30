@@ -179,10 +179,10 @@
       0% { opacity: 0; transform: translate3d(0, 8px, 0); }
       100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
-    button {
+    button:not(.opt-btn) {
       transition: transform 0.13s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.14s ease, box-shadow 0.16s ease, opacity 0.16s ease;
     }
-    button:active:not(:disabled) {
+    button:not(.opt-btn):active:not(:disabled) {
       transform: scale(0.96);
     }
     .glass-card-hover {
@@ -193,29 +193,188 @@
       box-shadow: 0 12px 28px -8px rgba(37, 99, 235, 0.16);
     }
 
-    /* Silky Quiz Option Selection, Feedback & Navigation Animations */
+    /* Silky 120fps iPadOS Quiz Option Selection, Sliding Pill & Feedback Animations */
+    #quizOptionsList {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      padding-top: 0.25rem;
+      isolation: isolate;
+    }
+    .opt-slider-pill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 0;
+      z-index: 0;
+      pointer-events: none;
+      border-radius: 0.75rem;
+      border: 1.5px solid #2563eb;
+      background: rgba(239, 246, 255, 0.96);
+      box-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.28), 0 0 0 1px rgba(37, 99, 235, 0.14);
+      opacity: 0;
+      transform: translate3d(0, 0, 0) scale(0.99);
+      transform-origin: center center;
+      will-change: transform, height, opacity;
+      transition:
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.18s ease,
+        background-color 0.22s ease,
+        border-color 0.22s ease,
+        box-shadow 0.22s ease;
+    }
+    .opt-slider-pill.is-visible {
+      opacity: 1;
+    }
+    .opt-slider-pill.is-instant {
+      transition: none !important;
+    }
+    .opt-slider-pill[data-state="correct"] {
+      border-color: #10b981;
+      background: rgba(236, 253, 245, 0.96);
+      box-shadow: 0 6px 16px -6px rgba(16, 185, 129, 0.26), 0 0 0 1px rgba(16, 185, 129, 0.18);
+    }
+    .opt-slider-pill[data-state="wrong"] {
+      border-color: #f43f5e;
+      background: rgba(255, 241, 242, 0.96);
+      box-shadow: 0 6px 16px -6px rgba(244, 63, 94, 0.24), 0 0 0 1px rgba(244, 63, 94, 0.16);
+    }
+    .dark .opt-slider-pill {
+      border-color: #3b82f6;
+      background: rgba(30, 58, 138, 0.36);
+      box-shadow: 0 8px 20px -8px rgba(37, 99, 235, 0.42), 0 0 0 1px rgba(59, 130, 246, 0.24);
+    }
+    .dark .opt-slider-pill[data-state="correct"] {
+      border-color: #10b981;
+      background: rgba(6, 78, 59, 0.45);
+      box-shadow: 0 8px 20px -8px rgba(16, 185, 129, 0.38), 0 0 0 1px rgba(16, 185, 129, 0.24);
+    }
+    .dark .opt-slider-pill[data-state="wrong"] {
+      border-color: #f43f5e;
+      background: rgba(136, 19, 55, 0.42);
+      box-shadow: 0 8px 20px -8px rgba(244, 63, 94, 0.35), 0 0 0 1px rgba(244, 63, 94, 0.22);
+    }
     .opt-btn {
-      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.16s ease;
+      position: relative;
+      z-index: 1;
+      border-width: 1px;
+      border-color: #e2e8f0;
+      background-color: rgba(248, 250, 252, 0.78);
+      transform: translate3d(0, 0, 0);
+      will-change: transform, opacity;
+      transition:
+        transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.22s ease,
+        border-color 0.22s ease,
+        color 0.2s ease,
+        opacity 0.22s ease;
+    }
+    .dark .opt-btn {
+      border-color: #334155;
+      background-color: rgba(30, 41, 59, 0.48);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .opt-btn:not(.is-selected):not(.is-correct):not(.is-wrong):not(.is-dimmed):hover {
+        border-color: #60a5fa;
+        background-color: rgba(239, 246, 255, 0.55);
+      }
+      .dark .opt-btn:not(.is-selected):not(.is-correct):not(.is-wrong):not(.is-dimmed):hover {
+        border-color: #3b82f6;
+        background-color: rgba(30, 58, 138, 0.22);
+      }
     }
     .opt-btn:active:not(:disabled) {
-      transform: scale(0.985);
+      transform: translate3d(0, 0, 0) scale(0.986);
+    }
+    .opt-btn.is-selected,
+    .opt-btn.is-wrong {
+      background-color: transparent;
+      border-color: transparent;
+    }
+    .dark .opt-btn.is-selected,
+    .dark .opt-btn.is-wrong {
+      background-color: transparent;
+      border-color: transparent;
+    }
+    .opt-btn.is-wrong {
+      color: #881337;
+    }
+    .dark .opt-btn.is-wrong {
+      color: #ffe4e6;
+    }
+    .opt-btn.is-correct {
+      color: #064e3b;
+      border-color: #10b981;
+      background-color: rgba(236, 253, 245, 0.94);
+    }
+    .opt-btn.is-correct.has-slider {
+      background-color: transparent;
+      border-color: transparent;
+    }
+    .dark .opt-btn.is-correct {
+      color: #d1fae5;
+      border-color: #10b981;
+      background-color: rgba(6, 78, 59, 0.42);
+    }
+    .dark .opt-btn.is-correct.has-slider {
+      background-color: transparent;
+      border-color: transparent;
+    }
+    .opt-btn.is-dimmed {
+      opacity: 0.68;
+      background-color: rgba(248, 250, 252, 0.42);
+    }
+    .dark .opt-btn.is-dimmed {
+      background-color: rgba(30, 41, 59, 0.26);
     }
     .opt-badge {
-      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease, color 0.16s ease;
+      border-width: 1px;
+      border-color: #cbd5e1;
+      background-color: #ffffff;
+      color: #334155;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition:
+        transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.18s ease;
     }
-    .opt-selected-pop {
-      animation: optPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    .dark .opt-badge {
+      border-color: #475569;
+      background-color: #1e293b;
+      color: #e2e8f0;
+    }
+    .opt-btn.is-selected .opt-badge {
+      background-color: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #ffffff;
+      transform: translate3d(0, 0, 0) scale(1.06);
+    }
+    .opt-btn.is-correct .opt-badge {
+      background-color: #059669;
+      border-color: #059669;
+      color: #ffffff;
+      transform: translate3d(0, 0, 0) scale(1.06);
+    }
+    .opt-btn.is-wrong .opt-badge {
+      background-color: #e11d48;
+      border-color: #e11d48;
+      color: #ffffff;
+      transform: translate3d(0, 0, 0) scale(1.04);
     }
     .opt-selected-pop .opt-badge {
-      transform: scale(1.08);
+      animation: optPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .opt-wrong-shake {
       animation: optShake 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97);
     }
     @keyframes optPop {
-      0% { transform: scale(0.982); }
-      55% { transform: scale(1.012); }
-      100% { transform: scale(1); }
+      0% { transform: translate3d(0, 0, 0) scale(0.88); }
+      55% { transform: translate3d(0, 0, 0) scale(1.14); }
+      100% { transform: translate3d(0, 0, 0) scale(1.06); }
     }
     @keyframes optShake {
       0%, 100% { transform: translate3d(0, 0, 0); }
@@ -227,18 +386,24 @@
       display: grid;
       grid-template-rows: 0fr;
       opacity: 0;
-      transform: translate3d(0, -4px, 0);
-      transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), margin-top 0.24s ease;
-      margin-top: 0;
+      transform: translate3d(0, -6px, 0);
+      contain: layout style;
+      will-change: grid-template-rows, opacity, transform;
+      transition:
+        grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.22s ease,
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .exp-collapse.open {
       grid-template-rows: 1fr;
       opacity: 1;
       transform: translate3d(0, 0, 0);
-      margin-top: 1rem;
     }
     .exp-collapse-inner {
       overflow: hidden;
+    }
+    .exp-collapse-pad {
+      padding-top: 1rem;
     }
     .quiz-slide-next {
       animation: quizSlideNext 0.21s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -7183,7 +7348,14 @@ function clearSavedQuizSession(sessionId) {
   }
 }
 
+let pendingQuizSaveTimer = null;
+let buddyOptReactTimer = null;
+
 function saveActiveQuizSession() {
+  if (pendingQuizSaveTimer) {
+    clearTimeout(pendingQuizSaveTimer);
+    pendingQuizSaveTimer = null;
+  }
   if (!activeQuiz || activeQuiz.finished) return;
   const sessionId = activeQuiz.sessionId || getQuizSessionId(activeQuiz);
   const snapshot = {
@@ -7206,6 +7378,22 @@ function saveActiveQuizSession() {
   const map = loadQuizSessions();
   map[sessionId] = snapshot;
   saveQuizSessions(map);
+}
+
+function scheduleSaveActiveQuizSession(delayMs = 140) {
+  if (pendingQuizSaveTimer) clearTimeout(pendingQuizSaveTimer);
+  pendingQuizSaveTimer = setTimeout(() => {
+    pendingQuizSaveTimer = null;
+    if (activeQuiz && !activeQuiz.finished) saveActiveQuizSession();
+  }, delayMs);
+}
+
+function flushPendingQuizSave() {
+  if (pendingQuizSaveTimer) {
+    clearTimeout(pendingQuizSaveTimer);
+    pendingQuizSaveTimer = null;
+    if (activeQuiz && !activeQuiz.finished) saveActiveQuizSession();
+  }
 }
 
 function buildQuizQuestionLookup(extraQuestions = [], savedHint = null) {
@@ -7567,45 +7755,68 @@ function launchQuiz(cfg) {
   renderApp();
 }
 
-function getQuizOptionClasses(idx, q, chosen, showSolution) {
-  let btnCls = 'border-slate-200 dark:border-slate-700 hover:border-brand-400 bg-slate-50/75 dark:bg-slate-800/45';
-  let badgeCls = 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200';
+function getQuizOptionStateClass(idx, q, chosen, showSolution) {
   if (showSolution) {
     if (idx === q.correct_index) {
-      btnCls = 'border-emerald-500 bg-emerald-50/95 dark:bg-emerald-950/45 text-emerald-950 dark:text-emerald-100 ring-1 ring-emerald-500/40 shadow-sm shadow-emerald-500/10';
-      badgeCls = 'bg-emerald-600 text-white border border-emerald-600';
-    } else if (idx === chosen && idx !== q.correct_index) {
-      btnCls = 'border-rose-500 bg-rose-50/95 dark:bg-rose-950/45 text-rose-950 dark:text-rose-100 ring-1 ring-rose-500/35';
-      badgeCls = 'bg-rose-600 text-white border border-rose-600';
-    } else {
-      btnCls = 'border-slate-200/80 dark:border-slate-700/70 bg-slate-50/40 dark:bg-slate-800/25 opacity-75';
+      return chosen === q.correct_index ? 'is-correct has-slider' : 'is-correct';
     }
-  } else if (idx === chosen) {
-    btnCls = 'border-brand-600 bg-brand-50/95 dark:bg-brand-900/35 ring-1 ring-brand-600 shadow-sm shadow-brand-600/15';
-    badgeCls = 'bg-brand-600 text-white border border-brand-600';
+    if (idx === chosen) return 'is-wrong';
+    return 'is-dimmed';
   }
-  return { btnCls, badgeCls };
+  return idx === chosen ? 'is-selected' : '';
+}
+
+function syncQuizOptSlider(targetIdx, sliderState = 'selected', instant = false) {
+  const slider = document.getElementById('quizOptSlider');
+  const optsWrap = document.getElementById('quizOptionsList');
+  if (!slider || !optsWrap) return;
+  const btns = optsWrap.querySelectorAll('.opt-btn');
+  const targetBtn = (targetIdx >= 0 && targetIdx < btns.length) ? btns[targetIdx] : null;
+  if (!targetBtn) {
+    slider.classList.remove('is-visible');
+    slider.style.transform = 'translate3d(0, 0, 0) scale(0.99)';
+    return;
+  }
+  const applyPos = () => {
+    slider.dataset.state = sliderState;
+    slider.style.height = `${targetBtn.offsetHeight}px`;
+    slider.style.transform = `translate3d(0, ${targetBtn.offsetTop}px, 0) scale(1)`;
+    slider.classList.add('is-visible');
+  };
+  if (instant) {
+    slider.classList.add('is-instant');
+    applyPos();
+    // Re-enable smooth glide cleanly on the next animation frame
+    requestAnimationFrame(() => {
+      slider.classList.remove('is-instant');
+    });
+  } else {
+    slider.classList.remove('is-instant');
+    applyPos();
+  }
 }
 
 function buildQuizExplanationInnerHtml(q, chosen) {
   if (chosen === undefined) return '';
   const isRight = chosen === q.correct_index;
   return `
-    <div class="rounded-2xl p-4 border ${
-      isRight
-        ? 'bg-emerald-50/85 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800'
-        : 'bg-rose-50/85 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800'
-    } space-y-2">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-xs font-extrabold ${isRight ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">
-          ${isRight ? '✓ सही उत्तर! (+2.0 marks)' : '✗ गलत उत्तर — Exam Mode impact: -0.20 marks'}
-        </span>
-        <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/85 dark:bg-slate-900/85 text-slate-700 dark:text-slate-300">
-          ${escapeHtml(q.ncert_ref || 'BPSSC Blueprint')}
-        </span>
-      </div>
-      <div class="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
-        ${renderBi(q.hi.explanation, q.en.explanation)}
+    <div class="exp-collapse-pad">
+      <div class="rounded-2xl p-4 border ${
+        isRight
+          ? 'bg-emerald-50/85 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800'
+          : 'bg-rose-50/85 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800'
+      } space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-extrabold ${isRight ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">
+            ${isRight ? '✓ सही उत्तर! (+2.0 marks)' : '✗ गलत उत्तर — Exam Mode impact: -0.20 marks'}
+          </span>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/85 dark:bg-slate-900/85 text-slate-700 dark:text-slate-300">
+            ${escapeHtml(q.ncert_ref || 'BPSSC Blueprint')}
+          </span>
+        </div>
+        <div class="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+          ${renderBi(q.hi.explanation, q.en.explanation)}
+        </div>
       </div>
     </div>
   `;
@@ -7619,25 +7830,31 @@ function updateQuizOptionVisuals(q, optIdx, action = 'select') {
   const optsWrap = document.getElementById('quizOptionsList');
   if (optsWrap) {
     optsWrap.querySelectorAll('.opt-btn').forEach((btn, idx) => {
-      const { btnCls, badgeCls } = getQuizOptionClasses(idx, q, chosen, showSolution);
-      btn.className = `opt-btn w-full text-left p-3 rounded-xl border flex items-start gap-3 ${btnCls}`;
-      const badge = btn.querySelector('.opt-badge');
-      if (badge) {
-        badge.className = `opt-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${badgeCls}`;
-      }
+      const nextState = getQuizOptionStateClass(idx, q, chosen, showSolution);
+      btn.classList.remove('is-selected', 'is-correct', 'is-wrong', 'is-dimmed', 'has-slider', 'opt-selected-pop', 'opt-wrong-shake');
+      if (nextState) btn.classList.add(...nextState.split(' '));
+      btn.setAttribute('aria-pressed', idx === chosen ? 'true' : 'false');
+
       if (action === 'select') {
         const isClicked = idx === optIdx;
         const isRevealRight = showSolution && optIdx !== q.correct_index && idx === q.correct_index;
         if (isClicked || isRevealRight) {
-          void btn.offsetWidth; // restart CSS micro-animation cleanly on this button only
-          if (showSolution && isClicked && idx !== q.correct_index) {
-            btn.classList.add('opt-wrong-shake');
-          } else {
-            btn.classList.add('opt-selected-pop');
-          }
+          const animCls = (showSolution && isClicked && idx !== q.correct_index)
+            ? 'opt-wrong-shake'
+            : 'opt-selected-pop';
+          requestAnimationFrame(() => btn.classList.add(animCls));
         }
       }
     });
+  }
+
+  if (isAnswered) {
+    const sliderState = showSolution
+      ? (chosen === q.correct_index ? 'correct' : 'wrong')
+      : 'selected';
+    syncQuizOptSlider(chosen, sliderState, false);
+  } else {
+    syncQuizOptSlider(-1, 'selected', false);
   }
 
   const expSlot = document.getElementById('quizExplanationSlot');
@@ -7659,6 +7876,10 @@ function updateQuizOptionVisuals(q, optIdx, action = 'select') {
 
 function renderQuizQuestion(direction = 'none') {
   if (!activeQuiz || activeQuiz.finished) return;
+  if (buddyOptReactTimer) {
+    clearTimeout(buddyOptReactTimer);
+    buddyOptReactTimer = null;
+  }
   const q = activeQuiz.questions[activeQuiz.index];
   const total = activeQuiz.questions.length;
   const chosen = activeQuiz.answers[q.id];
@@ -7710,15 +7931,16 @@ function renderQuizQuestion(direction = 'none') {
     <!-- Pattern-Specific Structured Block -->
     ${renderQuestionPatternBlock(q)}
 
-    <!-- Options -->
-    <div id="quizOptionsList" class="space-y-2.5 pt-1">
+    <!-- Options (with GPU-composited sliding selection pill) -->
+    <div id="quizOptionsList">
+      <div id="quizOptSlider" aria-hidden="true" class="opt-slider-pill"></div>
       ${q.hi.options.map((optHi, idx) => {
         const optEn = q.en.options[idx] || optHi;
         const letter = ['A', 'B', 'C', 'D'][idx];
-        const { btnCls, badgeCls } = getQuizOptionClasses(idx, q, chosen, showSolution);
+        const stateCls = getQuizOptionStateClass(idx, q, chosen, showSolution);
         return `
-          <button data-opt="${idx}" class="opt-btn w-full text-left p-3 rounded-xl border flex items-start gap-3 ${btnCls}">
-            <span class="opt-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${badgeCls}">${letter}</span>
+          <button type="button" data-opt="${idx}" aria-pressed="${idx === chosen ? 'true' : 'false'}" class="opt-btn w-full text-left p-3 rounded-xl border flex items-start gap-3 ${stateCls}">
+            <span class="opt-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">${letter}</span>
             <div class="text-xs sm:text-sm font-medium leading-snug flex-1">
               ${renderBi(optHi, optEn)}
             </div>
@@ -7735,10 +7957,19 @@ function renderQuizQuestion(direction = 'none') {
     </div>
   `;
 
+  // Position sliding highlight immediately if this question already has a saved answer
+  if (isAnswered) {
+    const sliderState = showSolution
+      ? (chosen === q.correct_index ? 'correct' : 'wrong')
+      : 'selected';
+    syncQuizOptSlider(chosen, sliderState, true);
+  }
+
   if (direction === 'next' || direction === 'prev') {
     bodyEl.classList.remove('quiz-slide-next', 'quiz-slide-prev');
-    void bodyEl.offsetWidth;
-    bodyEl.classList.add(direction === 'next' ? 'quiz-slide-next' : 'quiz-slide-prev');
+    requestAnimationFrame(() => {
+      bodyEl.classList.add(direction === 'next' ? 'quiz-slide-next' : 'quiz-slide-prev');
+    });
   }
 
   const bmBtn = document.getElementById('bmToggleBtn');
@@ -7758,40 +7989,54 @@ function renderQuizQuestion(direction = 'none') {
       const bmIcon = bmBtn.querySelector('svg, [data-lucide]');
       if (bmIcon) bmIcon.classList.toggle('fill-current', nowBm);
       bmBtn.classList.remove('bm-pop');
-      void bmBtn.offsetWidth;
-      bmBtn.classList.add('bm-pop');
+      requestAnimationFrame(() => bmBtn.classList.add('bm-pop'));
     });
   }
 
   bodyEl.querySelectorAll('.opt-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (!activeQuiz) return;
       if (activeQuiz.mode === 'practice' && activeQuiz.answers[q.id] !== undefined) return;
       const optIdx = Number(btn.dataset.opt);
+      if (activeQuiz.mode === 'exam' && activeQuiz.answers[q.id] === optIdx) return;
+
       activeQuiz.answers[q.id] = optIdx;
+
+      // 1. Frame-0 visual feedback FIRST (zero lag before highlight slides & badge pops!)
+      updateQuizOptionVisuals(q, optIdx, 'select');
+
+      // 2. Keep lightweight sound inside user gesture stack (required by iPadOS WebKit AudioContext)
       if (activeQuiz.mode === 'practice') {
-        if (optIdx === q.correct_index) {
+        const isRight = optIdx === q.correct_index;
+        playSoftSound(isRight ? 'correct' : 'wrong');
+        if (isRight) {
           activeQuiz.combo = (activeQuiz.combo || 0) + 1;
-          playSoftSound('correct');
-          if (activeQuiz.combo >= 3) {
-            triggerBuddyReaction('fire', `${activeQuiz.combo}x Streak! On Fire 🔥🔥`);
-          } else {
-            triggerBuddyReaction('happy');
-          }
         } else {
           activeQuiz.combo = 0;
-          playSoftSound('wrong');
-          triggerBuddyReaction('sad');
           if (!state.mistakes.includes(q.id)) {
             state.mistakes.push(q.id);
-            saveState();
+            setTimeout(saveState, 0);
           }
         }
+        const mood = isRight ? (activeQuiz.combo >= 3 ? 'fire' : 'happy') : 'sad';
+        const customMsg = (isRight && activeQuiz.combo >= 3) ? `${activeQuiz.combo}x Streak! On Fire 🔥🔥` : '';
+        if (buddyOptReactTimer) clearTimeout(buddyOptReactTimer);
+        buddyOptReactTimer = setTimeout(() => {
+          buddyOptReactTimer = null;
+          triggerBuddyReaction(mood, customMsg);
+        }, 45);
       } else {
         playSoftSound('click');
-        triggerBuddyReaction('think');
+        // Defer 3D buddy swap & particle burst so rapid A -> B -> C changes glide at full FPS
+        if (buddyOptReactTimer) clearTimeout(buddyOptReactTimer);
+        buddyOptReactTimer = setTimeout(() => {
+          buddyOptReactTimer = null;
+          triggerBuddyReaction('think');
+        }, 90);
       }
-      updateQuizOptionVisuals(q, optIdx, 'select');
-      saveActiveQuizSession();
+
+      // 3. Debounced background localStorage write (never blocks paint)
+      scheduleSaveActiveQuizSession(140);
     });
   });
 
@@ -7875,10 +8120,12 @@ function renderQuizView(container) {
   `;
 
   document.getElementById('exitQuizBtn').addEventListener('click', () => {
+    flushPendingQuizSave();
     if (activeQuiz && hasMeaningfulQuizProgress(activeQuiz)) {
       saveActiveQuizSession();
       showToast('Progress save ho gaya — Resume anytime!', 'info');
     }
+    if (buddyOptReactTimer) { clearTimeout(buddyOptReactTimer); buddyOptReactTimer = null; }
     if (activeQuiz.intervalId) clearInterval(activeQuiz.intervalId);
     activeQuiz = null;
     renderApp();
@@ -7887,14 +8134,14 @@ function renderQuizView(container) {
   document.getElementById('prevQBtn').addEventListener('click', () => {
     if (!activeQuiz || activeQuiz.index <= 0) return;
     activeQuiz.index--;
-    saveActiveQuizSession();
     renderQuizQuestion('prev');
+    scheduleSaveActiveQuizSession(140);
   });
   document.getElementById('nextQBtn').addEventListener('click', () => {
     if (!activeQuiz || activeQuiz.index >= activeQuiz.questions.length - 1) return;
     activeQuiz.index++;
-    saveActiveQuizSession();
     renderQuizQuestion('next');
+    scheduleSaveActiveQuizSession(140);
   });
   document.getElementById('finishQBtn').addEventListener('click', finishQuiz);
   document.getElementById('submitQuizTopBtn').addEventListener('click', finishQuiz);
@@ -7903,11 +8150,13 @@ function renderQuizView(container) {
     const q = activeQuiz.questions[activeQuiz.index];
     if (activeQuiz.answers[q.id] === undefined) return;
     delete activeQuiz.answers[q.id];
-    playSoftSound('click');
     updateQuizOptionVisuals(q, -1, 'clear');
+    playSoftSound('click');
+    if (buddyOptReactTimer) { clearTimeout(buddyOptReactTimer); buddyOptReactTimer = null; }
     if (hasMeaningfulQuizProgress(activeQuiz)) {
-      saveActiveQuizSession();
+      scheduleSaveActiveQuizSession(140);
     } else {
+      if (pendingQuizSaveTimer) { clearTimeout(pendingQuizSaveTimer); pendingQuizSaveTimer = null; }
       clearSavedQuizSession(activeQuiz.sessionId);
     }
   });
@@ -8082,6 +8331,8 @@ function renderQuestionPatternBlock(q) {
 
 function finishQuiz() {
   if (!activeQuiz) return;
+  if (pendingQuizSaveTimer) { clearTimeout(pendingQuizSaveTimer); pendingQuizSaveTimer = null; }
+  if (buddyOptReactTimer) { clearTimeout(buddyOptReactTimer); buddyOptReactTimer = null; }
   if (activeQuiz.intervalId) {
     clearInterval(activeQuiz.intervalId);
     activeQuiz.intervalId = null;
@@ -8410,10 +8661,16 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && activeQuiz && !activeQuiz.finished) saveActiveQuizSession();
+    if (document.hidden && activeQuiz && !activeQuiz.finished) {
+      flushPendingQuizSave();
+      saveActiveQuizSession();
+    }
   });
   window.addEventListener('pagehide', () => {
-    if (activeQuiz && !activeQuiz.finished) saveActiveQuizSession();
+    if (activeQuiz && !activeQuiz.finished) {
+      flushPendingQuizSave();
+      saveActiveQuizSession();
+    }
   });
 
   document.querySelectorAll('.lang-btn').forEach(btn => {
@@ -8455,7 +8712,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
   window.addEventListener('resize', () => {
-    requestAnimationFrame(syncNavPillSliders);
+    requestAnimationFrame(() => {
+      syncNavPillSliders();
+      if (activeQuiz && !activeQuiz.finished) {
+        const q = activeQuiz.questions[activeQuiz.index];
+        const chosen = q ? activeQuiz.answers[q.id] : undefined;
+        if (chosen !== undefined) {
+          const showSol = activeQuiz.mode === 'practice';
+          const st = showSol ? (chosen === q.correct_index ? 'correct' : 'wrong') : 'selected';
+          syncQuizOptSlider(chosen, st, true);
+        }
+      }
+    });
   }, { passive: true });
 
   if (window.lucide) lucide.createIcons();
