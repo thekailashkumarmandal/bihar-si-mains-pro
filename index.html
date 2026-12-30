@@ -419,7 +419,7 @@
     .exp-collapse-pad {
       padding-top: 1rem;
     }
-    /* Zero-reflow opacity-only explanation reveal on open + smooth frozen-text height collapse on Clear Option */
+    /* Zero-reflow GPU-only explanation open & close (locked 15px text, zero height reflow jitter!) */
     .quiz-exp-panel {
       display: none;
     }
@@ -428,20 +428,21 @@
     }
     .quiz-exp-panel .exp-collapse-inner {
       opacity: 1;
-      transition: opacity 0.16s ease-out;
+      transform: translate3d(0, 0, 0);
+      transition: opacity 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .quiz-exp-panel.is-fading .exp-collapse-inner {
       opacity: 0;
+      transform: translate3d(0, 6px, 0);
     }
     .quiz-exp-panel.is-closing {
       display: block;
-      overflow: hidden;
       pointer-events: none;
-      transition: height 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .quiz-exp-panel.is-closing .exp-collapse-inner {
       opacity: 0;
-      transition: opacity 0.12s ease-out;
+      transform: translate3d(0, -6px, 0);
+      transition: opacity 0.14s cubic-bezier(0.4, 0, 1, 1), transform 0.14s cubic-bezier(0.4, 0, 1, 1);
     }
     /* Equal-contrast colorful bold explanation highlights (HI + EN, Light & Dark) */
     .exp-lang-block {
@@ -593,23 +594,17 @@
       overscroll-behavior: contain;
     }
     .view-slide-next {
-      animation: viewSlideNext 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-      will-change: transform, opacity;
-      backface-visibility: hidden;
-      -webkit-backface-visibility: hidden;
+      animation: viewSlideNext 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .view-slide-prev {
-      animation: viewSlidePrev 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-      will-change: transform, opacity;
-      backface-visibility: hidden;
-      -webkit-backface-visibility: hidden;
+      animation: viewSlidePrev 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     @keyframes viewSlideNext {
-      0% { opacity: 0; transform: translate3d(14px, 0, 0); }
+      0% { opacity: 0; transform: translate3d(10px, 0, 0); }
       100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     @keyframes viewSlidePrev {
-      0% { opacity: 0; transform: translate3d(-14px, 0, 0); }
+      0% { opacity: 0; transform: translate3d(-10px, 0, 0); }
       100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     #modalOverlay {
@@ -815,10 +810,10 @@
     .float-gentle { animation: floatGentle 3.4s ease-in-out infinite; }
     .ca-radar-shell { contain: layout paint style; isolation: isolate; }
     .ca-ticker-shell { contain: layout paint; isolation: isolate; overflow: hidden; }
-    .ca-note-card { content-visibility: auto; contain-intrinsic-size: auto 260px; }
-    .orbit-spin { transform-box: fill-box; transform-origin: center; animation: orbitSpin 14s linear infinite; will-change: transform; }
-    .radar-pulse { transform-box: fill-box; transform-origin: center; animation: radarPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; will-change: transform, opacity; }
-    .ticker-track { display: inline-flex; width: max-content; animation: tickerScroll 34s linear infinite; will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .ca-note-card { contain: layout style; }
+    .orbit-spin { transform-origin: 40px 40px; animation: orbitSpin 14s linear 0.24s infinite; }
+    .radar-pulse { transform-origin: 40px 40px; animation: radarPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.24s infinite; }
+    .ticker-track { display: inline-flex; width: max-content; animation: tickerScroll 34s linear 0.24s infinite; will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
     .ticker-track:hover { animation-play-state: paused; }
     .shooting-star { animation: shootingStar 7.5s ease-in-out infinite; }
     @keyframes heroMeteor {
@@ -4977,12 +4972,18 @@ function computeThemePalette(themeId, tod, isDark) {
 
 let activeThemePalette = null;
 let lastAutoTodApplied = '';
+let lastThemeCssKey = '';
 
 function applyActiveColorTheme(tod, isDark) {
   const themeId = (state && state.colorTheme) ? state.colorTheme : 'ocean';
+  const cssKey = `${themeId}|${tod}|${isDark ? 1 : 0}`;
+  lastAutoTodApplied = tod;
+  if (activeThemePalette && lastThemeCssKey === cssKey) {
+    return activeThemePalette;
+  }
   const pal = computeThemePalette(themeId, tod, isDark);
   activeThemePalette = pal;
-  lastAutoTodApplied = tod;
+  lastThemeCssKey = cssKey;
   const rs = document.documentElement.style;
   for (const k of ['50','100','200','300','400','500','600','700','800','900']) {
     rs.setProperty(`--t-brand-${k}`, rgbTrip(pal.shades[k]));
@@ -6834,17 +6835,17 @@ function renderNcertView(container) {
           const count = allQ.filter(q => q.subject === key).length;
           const active = state.ncertSubject === key;
           return `
-            <button data-subj="${key}" class="subj-card glass-card-hover p-3 rounded-2xl border text-left transition-colors ${
+            <button data-subj="${key}" style="animation-delay:${sIdx * 35}ms" class="subj-card stagger-card glass-card-hover p-3 rounded-2xl border text-left transition-colors ${
               active
                 ? 'bg-brand-600 text-white border-brand-600 shadow-md'
                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-brand-400'
             }">
               <div class="flex items-center justify-between mb-1.5">
-                <i data-lucide="${meta.icon}" class="w-4 h-4 ${active ? 'text-blue-100' : 'text-brand-600 dark:text-brand-400'}"></i>
-                <span class="text-[11px] font-bold px-1.5 py-0.5 rounded-md ${active ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${count} Qs</span>
+                <i data-lucide="${meta.icon}" class="subj-icon w-4 h-4 ${active ? 'text-blue-100' : 'text-brand-600 dark:text-brand-400'}"></i>
+                <span class="subj-count text-[11px] font-bold px-1.5 py-0.5 rounded-md ${active ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${count} Qs</span>
               </div>
               <p class="text-sm font-bold leading-tight">${state.lang === 'en' ? meta.en : meta.hi}</p>
-              <p class="text-[11px] ${active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}">${meta.en}</p>
+              <p class="subj-sub text-[11px] ${active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}">${meta.en}</p>
             </button>
           `;
         }).join('')}
@@ -6853,10 +6854,10 @@ function renderNcertView(container) {
       <!-- Quiz Config Card -->
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-bold text-base">
+          <h3 id="ncertSetupHeading" class="font-bold text-base">
             ${SUBJECT_META[state.ncertSubject].hi} (${SUBJECT_META[state.ncertSubject].en}) — Quiz Setup
           </h3>
-          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300">
+          <span id="ncertMatchBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300">
             ${filtered.length} matching Qs in bank
           </span>
         </div>
@@ -6892,7 +6893,7 @@ function renderNcertView(container) {
                 }">${n} Qs</button>
               `).join('')}
             </div>
-            <p class="text-[11px] text-slate-400 mt-1">Bank mein jitne Qs hain utne (ya max ${state.ncertCount}) load honge.</p>
+            <p id="ncertCountHint" class="text-[11px] text-slate-400 mt-1">Bank mein jitne Qs hain utne (ya max ${state.ncertCount}) load honge.</p>
           </div>
 
           <!-- Pattern Filter -->
@@ -6909,13 +6910,13 @@ function renderNcertView(container) {
           <!-- Timer Toggle -->
           <div>
             <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Timer &amp; Mode</label>
-            <button id="ncertTimerBtn" class="w-full py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-between ${
+            <button id="ncertTimerBtn" class="w-full py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-between transition-colors ${
               state.ncertTimer
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
                 : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
             }">
               <span>Exam Timer (1 min/Q)</span>
-              <span>${state.ncertTimer ? 'ON' : 'OFF'}</span>
+              <span id="ncertTimerLbl">${state.ncertTimer ? 'ON' : 'OFF'}</span>
             </button>
           </div>
         </div>
@@ -6932,42 +6933,139 @@ function renderNcertView(container) {
     </div>
   `;
 
+  // Recompute filtered pool & patch NCERT DOM in-place (zero fade-in blink, zero icon/CSS thrash!)
+  const getCurrentFiltered = () => {
+    const sp = allQ.filter(q => q.subject === state.ncertSubject);
+    const pyqC = sp.filter(q => q.source_type === 'pyq').length;
+    const expC = sp.filter(q => q.source_type === 'expected_ncert').length;
+    const fl = sp.filter(q => {
+      const okPat = state.ncertPattern === 'all' || q.pattern_type === state.ncertPattern;
+      const okSrc = state.ncertSource === 'all' || (q.source_type || 'expected_ncert') === state.ncertSource;
+      return okPat && okSrc;
+    });
+    return { sp, pyqC, expC, fl };
+  };
+  const syncNcertUIInPlace = () => {
+    const { sp, pyqC, expC, fl } = getCurrentFiltered();
+    container.querySelectorAll('.subj-card').forEach(card => {
+      const act = card.dataset.subj === state.ncertSubject;
+      card.classList.toggle('bg-brand-600', act);
+      card.classList.toggle('text-white', act);
+      card.classList.toggle('border-brand-600', act);
+      card.classList.toggle('shadow-md', act);
+      card.classList.toggle('bg-white', !act);
+      card.classList.toggle('dark:bg-slate-900', !act);
+      card.classList.toggle('border-slate-200', !act);
+      card.classList.toggle('dark:border-slate-800', !act);
+      card.classList.toggle('hover:border-brand-400', !act);
+      const ic = card.querySelector('.subj-icon');
+      if (ic) {
+        ic.classList.toggle('text-blue-100', act);
+        ic.classList.toggle('text-brand-600', !act);
+        ic.classList.toggle('dark:text-brand-400', !act);
+      }
+      const ct = card.querySelector('.subj-count');
+      if (ct) {
+        ct.classList.toggle('bg-white/20', act);
+        ct.classList.toggle('text-white', act);
+        ct.classList.toggle('bg-slate-100', !act);
+        ct.classList.toggle('dark:bg-slate-800', !act);
+        ct.classList.toggle('text-slate-600', !act);
+        ct.classList.toggle('dark:text-slate-300', !act);
+      }
+      const sb = card.querySelector('.subj-sub');
+      if (sb) {
+        sb.classList.toggle('text-blue-100', act);
+        sb.classList.toggle('text-slate-500', !act);
+        sb.classList.toggle('dark:text-slate-400', !act);
+      }
+    });
+    const heading = document.getElementById('ncertSetupHeading');
+    if (heading) heading.textContent = `${SUBJECT_META[state.ncertSubject].hi} (${SUBJECT_META[state.ncertSubject].en}) — Quiz Setup`;
+    const badge = document.getElementById('ncertMatchBadge');
+    if (badge) badge.textContent = `${fl.length} matching Qs in bank`;
+    const srcLabels = {
+      all: `All Mix (${sp.length})`,
+      pyq: `Bihar SI PYQ (${pyqC})`,
+      expected_ncert: `NCERT Exp. (${expC})`
+    };
+    container.querySelectorAll('.src-btn').forEach(b => {
+      const v = b.dataset.src;
+      const act = state.ncertSource === v;
+      b.textContent = srcLabels[v] || b.textContent;
+      b.className = `src-btn py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-xs font-bold border leading-tight transition-colors ${
+        act
+          ? 'bg-indigo-600 text-white border-indigo-600'
+          : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+      }`;
+    });
+    container.querySelectorAll('.cnt-btn').forEach(b => {
+      const act = state.ncertCount === Number(b.dataset.cnt);
+      b.className = `cnt-btn py-2 rounded-xl text-xs font-bold border transition-colors ${
+        act
+          ? 'bg-brand-600 text-white border-brand-600'
+          : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+      }`;
+    });
+    const hint = document.getElementById('ncertCountHint');
+    if (hint) hint.textContent = `Bank mein jitne Qs hain utne (ya max ${state.ncertCount}) load honge.`;
+    const tBtn = document.getElementById('ncertTimerBtn');
+    const tLbl = document.getElementById('ncertTimerLbl');
+    if (tBtn) {
+      tBtn.className = `w-full py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-between transition-colors ${
+        state.ncertTimer
+          ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+          : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+      }`;
+    }
+    if (tLbl) tLbl.textContent = state.ncertTimer ? 'ON' : 'OFF';
+  };
+
   document.querySelectorAll('.secdate-btn').forEach(btn => {
     btn.addEventListener('click', () => selectSectionDateFolder(btn.dataset.secdate));
   });
   document.querySelectorAll('.subj-card').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (state.ncertSubject === btn.dataset.subj) return;
+      playSoftSound('click');
       state.ncertSubject = btn.dataset.subj;
-      renderApp();
+      syncNcertUIInPlace();
     });
   });
   document.querySelectorAll('.src-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (state.ncertSource === btn.dataset.src) return;
+      playSoftSound('click');
       state.ncertSource = btn.dataset.src;
-      renderApp();
+      syncNcertUIInPlace();
     });
   });
   document.querySelectorAll('.cnt-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      state.ncertCount = Number(btn.dataset.cnt);
-      renderApp();
+      const n = Number(btn.dataset.cnt);
+      if (state.ncertCount === n) return;
+      playSoftSound('click');
+      state.ncertCount = n;
+      syncNcertUIInPlace();
     });
   });
   document.getElementById('ncertPatternSelect').addEventListener('change', (e) => {
     state.ncertPattern = e.target.value;
-    renderApp();
+    syncNcertUIInPlace();
   });
   document.getElementById('ncertTimerBtn').addEventListener('click', () => {
+    playSoftSound('click');
     state.ncertTimer = !state.ncertTimer;
-    renderApp();
+    syncNcertUIInPlace();
   });
 
   const launchNcert = (mode) => {
-    if (!filtered.length) {
+    const { fl } = getCurrentFiltered();
+    if (!fl.length) {
       showToast('Is filter mein koi question nahi mila — Source ya Pattern ko "All" karein.', 'warn');
       return;
     }
-    const picked = seededShuffle(filtered, 'ncert_' + Date.now()).slice(0, state.ncertCount);
+    const picked = seededShuffle(fl, 'ncert_' + Date.now()).slice(0, state.ncertCount);
     const srcLabel = state.ncertSource === 'pyq' ? 'Bihar SI PYQ' : state.ncertSource === 'expected_ncert' ? 'NCERT Expected' : 'PYQ + NCERT';
     launchQuiz({
       title: `${SUBJECT_META[state.ncertSubject].en} (${srcLabel}) Quiz`,
@@ -7246,7 +7344,7 @@ function renderCaView(container) {
               mergedPts.push({ hi: item.hi.points[p] || item.en.points[p] || '', en: item.en.points[p] || item.hi.points[p] || '' });
             }
             return `
-            <article class="ca-note-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+            <article class="${isAllDates && items.length > 15 ? 'perf-card ' : ''}ca-note-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-2">
                   <span class="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
@@ -8464,11 +8562,11 @@ function cancelQuizExpAnim() {
     expAnimTimer = null;
   }
   const expSlot = document.getElementById('quizExplanationSlot');
-  const expInner = document.getElementById('quizExplanationInner');
   if (expSlot) {
-    expSlot.classList.remove('is-closing');
+    expSlot.classList.remove('is-closing', 'is-fading');
     expSlot.style.height = '';
   }
+  const expInner = document.getElementById('quizExplanationInner');
   if (expInner) {
     expInner.style.minHeight = '';
   }
@@ -8485,13 +8583,12 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
       expSlot.classList.add('open');
       return;
     }
-    // Pure opacity reveal at exact final layout height — zero reflow, zero text-size shift
-    expSlot.classList.remove('is-closing');
-    expSlot.style.height = '';
-    expInner.style.minHeight = '';
+    // Pure GPU opacity + 6px rise reveal at exact final height — zero reflow, zero text-size shift
     expSlot.classList.add('open', 'is-fading');
     requestAnimationFrame(() => {
-      expSlot.classList.remove('is-fading');
+      if (expSlot.classList.contains('open') && !expSlot.classList.contains('is-closing')) {
+        expSlot.classList.remove('is-fading');
+      }
     });
   } else {
     if (!expSlot.classList.contains('open')) {
@@ -8504,31 +8601,14 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
       expInner.innerHTML = '';
       return;
     }
-    // Smooth frozen-text clip collapse: eliminates the sudden display:none height cliff without re-wrapping text
-    const curH = Math.ceil(expSlot.getBoundingClientRect().height);
-    if (curH <= 0) {
-      expSlot.classList.remove('open', 'is-fading', 'is-closing');
-      expInner.innerHTML = '';
-      return;
-    }
-    expInner.style.minHeight = `${curH}px`;
-    expSlot.style.height = `${curH}px`;
+    // Pure GPU opacity + -6px fade-out (ZERO per-frame height reflow / repaint stutter on iPadOS Safari!)
     expSlot.classList.remove('is-fading');
     expSlot.classList.add('is-closing');
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        if (expSlot.classList.contains('is-closing')) {
-          expSlot.style.height = '0px';
-        }
-      });
-    });
     expAnimTimer = setTimeout(() => {
       expAnimTimer = null;
       expSlot.classList.remove('open', 'is-fading', 'is-closing');
-      expSlot.style.height = '';
-      expInner.style.minHeight = '';
       expInner.innerHTML = '';
-    }, 240);
+    }, 150);
   }
 }
 
@@ -9390,9 +9470,10 @@ document.addEventListener('DOMContentLoaded', () => {
       pendingViewDir = wasQuiz ? 'prev' : (nextIdx > curIdx ? 'next' : 'prev');
       playSoftSound('click');
       state.tab = nextTab;
-      saveState();
+      if (window.scrollY > 60) window.scrollTo(0, 0);
       renderApp();
-      if (window.scrollY > 60) window.scrollTo({ top: 0, behavior: 'smooth' });
+      clearTimeout(window.__tabSaveTimer);
+      window.__tabSaveTimer = setTimeout(saveState, 260);
     });
   });
 
