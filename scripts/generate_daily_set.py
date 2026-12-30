@@ -57,37 +57,141 @@ TTS_VOICE_MALE = "Achird"   # Friendly, easy-going peer
 TTS_SAMPLE_RATE = 24000
 TTS_MP3_BITRATE = "80k"
 
-# 1) Daily 5 PM Mains Set Batches (4 x 25 = 100 Qs)
+# 1) Daily 5 PM Mains Set Batches — EXACT BPSSC Post 1799 (27.05.2026 Mains) 10x10 = 100 Qs Blueprint
+# Subject totals: Polity 16, Science 15, Reasoning 15, History 14, Geography 14, Maths 12, CA 8, Bihar 4, Economy 2 = 100 Qs
 DAILY_BATCHES = [
     {
-        "name": "Daily Batch 1 — Science, Computer & CA (20 Qs)",
-        "count": 20,
-        "breakdown": "15 science (NCERT Class 9-10 Physics, Chemistry, Biology + 2 Computer/IT basics) + 5 ca (2026 Current Affairs, Awards, Defence & Static GK)",
-        "patterns": "2 assertion_reason, 2 multi_statement, 4 match_columns, 12 standard_mcq",
+        "name": "Blueprint Block 1 (Q1-Q10) — NCERT Science-I, Maths-I & Polity-I",
+        "count": 10,
+        "subjects": ["science", "maths", "polity"],
+        "breakdown": (
+            "5 science (NCERT Class 9-11 Physics/Biology: 2 assertion_reason on real-life Physics/Bio principles, "
+            "2 multi_statement with i/ii/iii/iv on cell/plant/human physiology, 1 direct NCERT Bio/Physics application MCQ) + "
+            "2 maths (1 Profit/Loss percentage with realistic rupee values, 1 3D combined solid volume like cone+hemisphere or cylinder+cone in terms of pi) + "
+            "3 polity (NCERT Class 10-12 Political Theory/Security: 1 match_columns of 4 political/security terms with meanings, "
+            "1 conceptual distinction MCQ comparing two political concepts, 1 4-statement conceptual MCQ on government/democracy)"
+        ),
+        "patterns": "2 assertion_reason, 3 multi_statement, 1 match_columns, 4 standard_mcq",
     },
     {
-        "name": "Daily Batch 2 — History, Bihar & Economy (20 Qs)",
-        "count": 20,
-        "breakdown": "14 history (Ancient, Medieval, Modern NCERT Class 6-12) + 4 bihar (Bihar History, Literature & GK) + 2 economy (Indian & Bihar Economy)",
-        "patterns": "4 multi_statement, 2 match_columns, 3 chronology, 11 standard_mcq",
+        "name": "Blueprint Block 2 (Q11-Q20) — Polity A-R, Science Chem/Physics Numericals & History-I",
+        "count": 10,
+        "subjects": ["polity", "science", "history"],
+        "breakdown": (
+            "1 polity (1 SHUFFLED-option assertion_reason from NCERT Class 10-11 Polity) + "
+            "7 science (4 match_columns: [a] Periodic Table trends/elements, [b] 4 chemical equations matched to reaction types, "
+            "[c] 4 elements matched to electronic configurations, [d] 4 physical quantities matched to formulas & SI units; "
+            "1 NCERT Class 10 Chemistry process MCQ; 2 Physics numericals: Work vs Power comparison + Parallel/Series resistor current I=V/R) + "
+            "2 history (2 NCERT Class 10/12 History multi_statement on medieval travellers, print culture, or colonial society)"
+        ),
+        "patterns": "1 assertion_reason, 2 multi_statement, 4 match_columns, 3 standard_mcq",
     },
     {
-        "name": "Daily Batch 3 — Geography, Environment & Polity-I (20 Qs)",
-        "count": 20,
-        "breakdown": "14 geography (Indian & World Geography, Rivers, Soil, Climate, Environment & Ecology NCERT) + 6 polity (Constitution Articles, Federalism, Judiciary)",
-        "patterns": "2 assertion_reason, 5 multi_statement, 4 match_columns, 2 chronology, 7 standard_mcq",
+        "name": "Blueprint Block 3 (Q21-Q30) — NCERT History-II, Geography A-R & Maths-II",
+        "count": 10,
+        "subjects": ["history", "geography", "maths"],
+        "breakdown": (
+            "4 history (1 character-scenario multi_statement like 'X wanted to follow Bhakti/Sufi/Reform ideals—pick aligned qualities', "
+            "1 fill-in-the-blank dynasty successor 'In place of X, ____ and ____ rose', 1 'NOT a major centre/feature' MCQ, 1 Ancient Indian text mention MCQ) + "
+            "1 geography (1 SHUFFLED-option assertion_reason from NCERT Class 11 Physical Geography/Climate) + "
+            "5 maths (1 Compound Interest dual-case '(i) annual, (ii) half-yearly', 1 Hollow Sphere/Cylinder inner surface area, "
+            "1 Two-dice probability, 1 3-variable algebraic polynomial factorization (ax+by+cz)^2, 1 Maths assertion_reason on mensuration/geometry)"
+        ),
+        "patterns": "2 assertion_reason, 1 multi_statement, 7 standard_mcq",
     },
     {
-        "name": "Daily Batch 4 — Polity-II & Maths (20 Qs)",
-        "count": 20,
-        "breakdown": "10 polity (Parliament, Money Bill, Governor, Fundamental Rights, Political Theory) + 10 maths (Profit/Loss, CI, Mensuration, Probability, Algebra, AP, Trigonometry — include 1 Maths A-R and 1 S1/S2)",
-        "patterns": "2 assertion_reason, 4 multi_statement, 2 match_columns, 12 standard_mcq",
+        "name": "Blueprint Block 4 (Q31-Q40) — Deep Polity-III & NCERT Geography-II",
+        "count": 10,
+        "subjects": ["polity", "geography"],
+        "breakdown": (
+            "5 polity (1 'Identify the incorrect pair' MCQ on Constitution/Leaders, 1 5-statement A-E MCQ on Parliament/Bills, "
+            "1 6-feature a-f selection MCQ on Federal/Constitutional traits, 1 5-statement a-e MCQ on Governor/President powers, 1 specific Article MCQ) + "
+            "5 geography (1 4-step natural/energy process sequence chronology, 1 hint-based case-study multi_statement 'A student gave 4 hints about a soil/forest/mineral', "
+            "1 match_columns on clouds/winds/landforms, 1 3-statement NCERT drainage/physiography MCQ, 1 5-item a-e descending area/length chronology)"
+        ),
+        "patterns": "5 multi_statement, 1 match_columns, 2 chronology, 2 standard_mcq",
     },
     {
-        "name": "Daily Batch 5 — Reasoning, Maths & CA (20 Qs)",
-        "count": 20,
-        "breakdown": "15 reasoning (Coding-Decoding, Dice, Clocks, Analogy, Blood Relations, Inequalities, Ages, Statement-Conclusion) + 2 maths (Quantitative Aptitude) + 3 ca (Current Affairs, Books/Authors, Days, International Orgs)",
-        "patterns": "2 multi_statement, 18 standard_mcq",
+        "name": "Blueprint Block 5 (Q41-Q50) — Political Theory, History Chronology/Match & Computer-I",
+        "count": 10,
+        "subjects": ["polity", "history", "geography", "science"],
+        "breakdown": (
+            "2 polity (1 Political Thinker 4-statement MCQ on equality/liberty/justice, 1 3-statement Judiciary/PIL/Committees MCQ) + "
+            "6 history (1 4-event Peasant/Tribal revolt chronology, 1 3-statement Buddhism/Jainism/Philosophy multi_statement, "
+            "1 4-event British agrarian/constitutional chronology, 1 match_columns of 4 British officials/thinkers & roles, "
+            "1 match_columns of 4 Harappan/Ancient sites & findings, 1 4-item Sufi/Bhakti/Dynasty chronology) + "
+            "1 geography (1 Indian Environmental/Wildlife statutory Act MCQ) + "
+            "1 science (1 Computer Awareness 'Which is NOT a presentation/browser/OS/spreadsheet program' MCQ)"
+        ),
+        "patterns": "3 multi_statement, 2 match_columns, 3 chronology, 2 standard_mcq",
+    },
+    {
+        "name": "Blueprint Block 6 (Q51-Q60) — CA/Static-I, Bihar-I, Cyber Reasoning & Geo-IV",
+        "count": 10,
+        "subjects": ["ca", "bihar", "reasoning", "science", "geography"],
+        "breakdown": (
+            "4 ca (1 National/International Day, 1 2025-26 Science/Tech Award, 1 newly designated Ramsar/Conservation site, 1 World Peak/Mountaineering or Cultural Commemoration CA) + "
+            "1 bihar (1 Bihar Literature/Folk Culture famous author & work) + "
+            "1 reasoning (1 Cyber/Tech Statement + 2 Conclusions multi_statement) + "
+            "1 science (1 Clinical/Medical practical science MCQ like administration route or diagnostic/first-aid principle) + "
+            "3 geography (1 match_columns of 4 Mineral/Iron-ore/Power regions to States, 1 3-statement NCERT Class 10 Crop conditions MCQ, 1 River 'NOT true' MCQ)"
+        ),
+        "patterns": "2 multi_statement, 1 match_columns, 7 standard_mcq",
+    },
+    {
+        "name": "Blueprint Block 7 (Q61-Q70) — Geo/Polity Case Study & Reasoning Block-I",
+        "count": 10,
+        "subjects": ["geography", "polity", "reasoning"],
+        "breakdown": (
+            "1 geography (1 match_columns of 4 Drought/Hazard/National Park/Biosphere zones to Indian regions) + "
+            "1 polity (1 Researcher/Student Case-Study MCQ identifying the exact statutory body/authority to visit for data) + "
+            "8 reasoning (1 5-person Age-Average ordering puzzle, 1 3-line Word-Code '3a, 2b, 7c' decoding, "
+            "1 Letter-to-Operator BODMAS expression, 1 4-position Colour/Symbol Dice opposite face, "
+            "1 2-position Number Dice opposite face, 1 Clock Mirror/Water image time, 1 Letter-Pair Analogy 'AG:?::EK:MS', "
+            "1 Coded Blood Relations expression with +,-,x,/,*,#)"
+        ),
+        "patterns": "1 match_columns, 9 standard_mcq",
+    },
+    {
+        "name": "Blueprint Block 8 (Q71-Q80) — Maths Block-III, Polity-V & Human Geography",
+        "count": 10,
+        "subjects": ["reasoning", "maths", "polity", "geography", "bihar"],
+        "breakdown": (
+            "1 reasoning (1 Coded Blood Relations second expression finding relation between two members) + "
+            "5 maths (1 Algebraic Property assertion_reason, 1 Trigonometry dual-statement S1 & S2 multi_statement, "
+            "1 Urn/Ticket range probability 'numbered a..b, greater than X and multiple of Y', "
+            "1 Surds rationalization x=(sqrt(a)+b)/(sqrt(a)-b) find x^2+y^2+-xy, 1 Arithmetic Progression count of terms) + "
+            "2 polity (1 match_columns of 4 Constitutional Articles to Provisions, 1 Political Thinker famous quote/concept MCQ) + "
+            "1 geography (1 match_columns of Human Geography rural settlements/tribes/grasslands) + "
+            "1 bihar (1 Bihar Modern History revolt/movement year or leader)"
+        ),
+        "patterns": "1 assertion_reason, 1 multi_statement, 2 match_columns, 6 standard_mcq",
+    },
+    {
+        "name": "Blueprint Block 9 (Q81-Q90) — History/Geo/Defence/Economy/Computer/Bihar",
+        "count": 10,
+        "subjects": ["history", "geography", "polity", "bihar", "economy", "science", "ca"],
+        "breakdown": (
+            "2 history (1 Classic Modern Indian freedom-era book & author, 1 Classic Indian/World literature book & author) + "
+            "2 geography (1 Himalayan Glacier/Mountain Pass/Range, 1 Indian State Capital/NE State fact) + "
+            "1 polity (1 Tri-Service Indian Defence Rank Equivalence Army/Navy/IAF) + "
+            "2 bihar (1 Bihar Geography/Wetland/River fact, 1 Bihar Governance/Personality/Scheme fact) + "
+            "2 economy (1 Bihar/India Economic Survey sectoral growth or NITI/RBI metric, 1 NCERT Macroeconomics/Banking/Monetary policy tool) + "
+            "1 science (1 Computer Awareness 'Which is NOT a DBMS / Protocol / Hardware / Language' MCQ)"
+        ),
+        "patterns": "10 standard_mcq",
+    },
+    {
+        "name": "Blueprint Block 10 (Q91-Q100) — CA/Full-Forms & Reasoning Block-III",
+        "count": 10,
+        "subjects": ["ca", "polity", "reasoning"],
+        "breakdown": (
+            "4 ca (1 Tech/Business 'Who is NOT a founder' MCQ, 1 Global/National Day, 1 International Award 2024-26 Pulitzer/Booker/Nobel, 1 Defence/Space/Maritime Full Form like IFC-IOR/NavIC) + "
+            "1 polity (1 International Organisation Full Form like UNSC/UNHCR/BIMSTEC) + "
+            "5 reasoning (1 Coded Inequalities with Greek/symbol operators, 1 Direct Letter Substitution coding, "
+            "1 Symbol-Digit word coding, 1 Opposite-Letter/Shift coding, 1 Non-Verbal text-described 2x2 or rotation figure series)"
+        ),
+        "patterns": "10 standard_mcq",
     },
 ]
 

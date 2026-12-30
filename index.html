@@ -968,6 +968,9 @@
       }
     }
   </style>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#1e3a8a">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-28 sm:pb-14">
   <!-- Full-Page Live Animated Mountain Landscape (5 Time-of-Day Scenes) -->
@@ -985,7 +988,7 @@
           </div>
           <div class="min-w-0">
             <h1 class="text-[11px] sm:text-sm font-bold leading-tight truncate">Bihar SI Mains Pro</h1>
-            <p class="text-[9.5px] sm:text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.8</p>
+            <p class="text-[9.5px] sm:text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.9</p>
           </div>
         </div>
 
@@ -2678,11 +2681,23 @@ function formatRichExplanation(rawText) {
   });
 }
 
-function renderRichBiExplanation(hiText, enText) {
-  if (state.lang === 'hi') {
+function getQuizQuestionLang() {
+  if (activeQuiz && (activeQuiz.qLang === 'hi' || activeQuiz.qLang === 'en')) {
+    return activeQuiz.qLang;
+  }
+  return state.lang === 'en' ? 'en' : 'hi';
+}
+
+function renderQuizSingle(hiText, enText, qLang, cls = '') {
+  const chosen = qLang === 'en' ? (enText || hiText || '') : (hiText || enText || '');
+  return cls ? `<span class="${cls}">${escapeHtml(chosen)}</span>` : `<span>${escapeHtml(chosen)}</span>`;
+}
+
+function renderRichBiExplanation(hiText, enText, forceBoth = false) {
+  if (!forceBoth && state.lang === 'hi') {
     return `<div class="exp-lang-block">${formatRichExplanation(hiText)}</div>`;
   }
-  if (state.lang === 'en') {
+  if (!forceBoth && state.lang === 'en') {
     return `<div class="exp-lang-block">${formatRichExplanation(enText)}</div>`;
   }
   return `
@@ -7200,7 +7215,7 @@ function renderSavedQuestionList(list, kind) {
       <details class="text-xs bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5">
         <summary class="cursor-pointer font-semibold text-brand-600 dark:text-brand-400">Explanation &amp; NCERT Ref</summary>
         <div class="mt-2 space-y-1 leading-relaxed">
-          ${renderRichBiExplanation(q.hi.explanation, q.en.explanation)}
+          ${renderRichBiExplanation(q.hi.explanation, q.en.explanation, true)}
           <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-2">Ref: ${escapeHtml(q.ncert_ref || 'BPSSC Blueprint')}</p>
         </div>
       </details>
@@ -7980,7 +7995,7 @@ function buildQuizExplanationInnerHtml(q, chosen) {
           </span>
         </div>
         <div>
-          ${renderRichBiExplanation(q.hi.explanation, q.en.explanation)}
+          ${renderRichBiExplanation(q.hi.explanation, q.en.explanation, true)}
         </div>
       </div>
     </div>
@@ -8158,29 +8173,36 @@ function renderQuizQuestion(direction = 'none') {
 
   const bodyEl = document.getElementById('quizQuestionBody');
   if (!bodyEl) return;
+  const qLang = getQuizQuestionLang();
 
   bodyEl.innerHTML = `
-    <!-- Badges + Bookmark -->
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">${state.lang === 'en' ? subj.en : subj.hi}</span>
-        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${pat.badge}">${state.lang === 'en' ? pat.en : pat.hi}</span>
+    <!-- Badges + Corner Question Language Switcher + Bookmark -->
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">${qLang === 'en' ? subj.en : subj.hi}</span>
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${pat.badge}">${qLang === 'en' ? pat.en : pat.hi}</span>
         ${q.pyq_tag ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">${escapeHtml(q.pyq_tag)}</span>` : ''}
       </div>
-      <button id="bmToggleBtn" class="p-1.5 rounded-lg border ${isBookmarked ? 'bg-amber-50 border-amber-300 text-amber-600 dark:bg-amber-950/40 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700 text-slate-400 hover:text-amber-500'}" title="Bookmark Question" aria-label="Bookmark Question">
-        <i data-lucide="bookmark" class="w-4 h-4 ${isBookmarked ? 'fill-current' : ''}"></i>
-      </button>
+      <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+        <div id="quizCardLangToggle" class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-extrabold" role="group" aria-label="Switch Question Language">
+          <button type="button" data-qlang="hi" class="qlang-btn px-2 py-0.5 rounded-md transition-all ${qLang === 'hi' ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">हिं</button>
+          <button type="button" data-qlang="en" class="qlang-btn px-2 py-0.5 rounded-md transition-all ${qLang === 'en' ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">EN</button>
+        </div>
+        <button id="bmToggleBtn" class="p-1.5 rounded-lg border ${isBookmarked ? 'bg-amber-50 border-amber-300 text-amber-600 dark:bg-amber-950/40 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700 text-slate-400 hover:text-amber-500'}" title="Bookmark Question" aria-label="Bookmark Question">
+          <i data-lucide="bookmark" class="w-4 h-4 ${isBookmarked ? 'fill-current' : ''}"></i>
+        </button>
+      </div>
     </div>
 
-    <!-- Stem -->
+    <!-- Stem (Single Language — Switchable via Corner हिं / EN Button) -->
     <div class="text-sm sm:text-base font-bold leading-relaxed">
-      ${renderBi(q.hi.stem, q.en.stem)}
+      ${renderQuizSingle(q.hi.stem, q.en.stem, qLang)}
     </div>
 
     <!-- Pattern-Specific Structured Block -->
-    ${renderQuestionPatternBlock(q)}
+    ${renderQuestionPatternBlock(q, qLang)}
 
-    <!-- Options (with GPU-composited sliding selection pill) -->
+    <!-- Options (Single Language + GPU-composited sliding selection pill) -->
     <div id="quizOptionsList">
       <div id="quizOptSlider" aria-hidden="true" class="opt-slider-pill"></div>
       ${q.hi.options.map((optHi, idx) => {
@@ -8191,7 +8213,7 @@ function renderQuizQuestion(direction = 'none') {
           <button type="button" data-opt="${idx}" aria-pressed="${idx === chosen ? 'true' : 'false'}" class="opt-btn w-full text-left p-3 rounded-xl border flex items-start gap-3 ${stateCls}">
             <span class="opt-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">${letter}</span>
             <div class="text-xs sm:text-sm font-medium leading-snug flex-1">
-              ${renderBi(optHi, optEn)}
+              ${renderQuizSingle(optHi, optEn, qLang)}
             </div>
           </button>
         `;
@@ -8220,6 +8242,17 @@ function renderQuizQuestion(direction = 'none') {
       bodyEl.classList.add(direction === 'next' ? 'quiz-slide-next' : 'quiz-slide-prev');
     });
   }
+
+  bodyEl.querySelectorAll('.qlang-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!activeQuiz) return;
+      const nextLang = btn.dataset.qlang === 'en' ? 'en' : 'hi';
+      if (getQuizQuestionLang() === nextLang) return;
+      activeQuiz.qLang = nextLang;
+      playSoftSound('click');
+      renderQuizQuestion('none');
+    });
+  });
 
   const bmBtn = document.getElementById('bmToggleBtn');
   if (bmBtn) {
@@ -8384,12 +8417,14 @@ function renderQuizView(container) {
   document.getElementById('prevQBtn').addEventListener('click', () => {
     if (!activeQuiz || activeQuiz.index <= 0) return;
     activeQuiz.index--;
+    activeQuiz.qLang = null;
     renderQuizQuestion('prev');
     scheduleSaveActiveQuizSession(140);
   });
   document.getElementById('nextQBtn').addEventListener('click', () => {
     if (!activeQuiz || activeQuiz.index >= activeQuiz.questions.length - 1) return;
     activeQuiz.index++;
+    activeQuiz.qLang = null;
     renderQuizQuestion('next');
     scheduleSaveActiveQuizSession(140);
   });
@@ -8509,6 +8544,7 @@ function renderQuizView(container) {
       b.addEventListener('click', () => {
         const target = Number(b.dataset.jump);
         const dir = target > activeQuiz.index ? 'next' : (target < activeQuiz.index ? 'prev' : 'none');
+        if (target !== activeQuiz.index) activeQuiz.qLang = null;
         activeQuiz.index = target;
         saveActiveQuizSession();
         closeModal();
@@ -8520,17 +8556,22 @@ function renderQuizView(container) {
   renderQuizQuestion('none');
 }
 
-function renderQuestionPatternBlock(q) {
+function renderQuestionPatternBlock(q, qLang = null) {
+  const useSingle = qLang === 'hi' || qLang === 'en';
+  const showText = (hiVal, enVal) => useSingle ? renderQuizSingle(hiVal, enVal, qLang) : renderBi(hiVal, enVal);
+
   if (q.pattern_type === 'assertion_reason') {
+    const aLbl = useSingle ? (qLang === 'en' ? 'Assertion (A):' : 'अभिकथन (A):') : 'Assertion (A) / अभिकथन:';
+    const rLbl = useSingle ? (qLang === 'en' ? 'Reason (R):' : 'कारण (R):') : 'Reason (R) / कारण:';
     return `
       <div class="space-y-2 text-xs sm:text-sm">
         <div class="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70">
-          <span class="font-extrabold text-indigo-700 dark:text-indigo-300 text-xs uppercase">Assertion (A) / अभिकथन:</span>
-          <div class="mt-1">${renderBi(q.hi.assertion, q.en.assertion)}</div>
+          <span class="font-extrabold text-indigo-700 dark:text-indigo-300 text-xs uppercase">${aLbl}</span>
+          <div class="mt-1">${showText(q.hi.assertion, q.en.assertion)}</div>
         </div>
         <div class="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span class="font-extrabold text-slate-700 dark:text-slate-300 text-xs uppercase">Reason (R) / कारण:</span>
-          <div class="mt-1">${renderBi(q.hi.reason, q.en.reason)}</div>
+          <span class="font-extrabold text-slate-700 dark:text-slate-300 text-xs uppercase">${rLbl}</span>
+          <div class="mt-1">${showText(q.hi.reason, q.en.reason)}</div>
         </div>
       </div>
     `;
@@ -8540,27 +8581,29 @@ function renderQuestionPatternBlock(q) {
     const enList = q.en.statements || [];
     return `
       <div class="p-3 rounded-xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800/60 space-y-2 text-xs sm:text-sm">
-        ${hiList.map((sHi, i) => `<div>${renderBi(sHi, enList[i] || sHi)}</div>`).join('')}
+        ${hiList.map((sHi, i) => `<div>${showText(sHi, enList[i] || sHi)}</div>`).join('')}
       </div>
     `;
   }
   if (q.pattern_type === 'match_columns') {
     const l1Hi = q.hi.list_1 || [], l2Hi = q.hi.list_2 || [];
     const l1En = q.en.list_1 || [], l2En = q.en.list_2 || [];
+    const h1 = useSingle ? (qLang === 'en' ? 'List-I' : 'सूची-I') : 'List-I / सूची-I';
+    const h2 = useSingle ? (qLang === 'en' ? 'List-II' : 'सूची-II') : 'List-II / सूची-II';
     return `
       <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
         <table class="w-full text-left text-xs sm:text-sm">
           <thead class="bg-slate-100 dark:bg-slate-800 text-[11px] uppercase">
             <tr>
-              <th class="p-2.5 border-r border-slate-200 dark:border-slate-700">List-I / सूची-I</th>
-              <th class="p-2.5">List-II / सूची-II</th>
+              <th class="p-2.5 border-r border-slate-200 dark:border-slate-700">${h1}</th>
+              <th class="p-2.5">${h2}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
             ${l1Hi.map((_, i) => `
               <tr>
-                <td class="p-2.5 border-r border-slate-200 dark:border-slate-700 align-top">${renderBi(l1Hi[i], l1En[i] || l1Hi[i])}</td>
-                <td class="p-2.5 align-top">${renderBi(l2Hi[i], l2En[i] || l2Hi[i])}</td>
+                <td class="p-2.5 border-r border-slate-200 dark:border-slate-700 align-top">${showText(l1Hi[i], l1En[i] || l1Hi[i])}</td>
+                <td class="p-2.5 align-top">${showText(l2Hi[i], l2En[i] || l2Hi[i])}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -8569,10 +8612,11 @@ function renderQuestionPatternBlock(q) {
     `;
   }
   if (q.pattern_type === 'chronology') {
-    const eHi = q.hi.events || [], eEn = q.en.events || [];
+    const eHi = q.hi.events || q.hi.statements || [];
+    const eEn = q.en.events || q.en.statements || [];
     return `
       <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 space-y-1.5 text-xs sm:text-sm">
-        ${eHi.map((ev, i) => `<div>${renderBi(ev, eEn[i] || ev)}</div>`).join('')}
+        ${eHi.map((ev, i) => `<div>${showText(ev, eEn[i] || ev)}</div>`).join('')}
       </div>
     `;
   }
@@ -8693,7 +8737,7 @@ function renderQuizSummary(container) {
                 ${ans !== undefined && ans !== q.correct_index ? `<p class="text-rose-600 dark:text-rose-400">Your Answer: ${escapeHtml(state.lang === 'en' ? q.en.options[ans] : q.hi.options[ans])}</p>` : ''}
               </div>
               <div class="text-xs bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl leading-relaxed">
-                ${renderRichBiExplanation(q.hi.explanation, q.en.explanation)}
+                ${renderRichBiExplanation(q.hi.explanation, q.en.explanation, true)}
                 <p class="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 mt-2">NCERT / Source: ${escapeHtml(q.ncert_ref || 'BPSSC Blueprint')}</p>
               </div>
             </div>
@@ -8982,5 +9026,12 @@ document.addEventListener('DOMContentLoaded', () => {
   syncHostedDailySet();
 });
 </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
