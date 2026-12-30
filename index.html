@@ -405,35 +405,32 @@
     .exp-collapse-pad {
       padding-top: 1rem;
     }
-    /* Crisp zero-glitch height + opacity explanation reveal for iPad Safari/WebKit (no text scaling, no GPU blur snap) */
+    /* Zero-reflow opacity-only explanation reveal for iPad Safari/WebKit (no height resize, zero text-size shift) */
     .quiz-exp-panel {
-      height: 0;
-      overflow: hidden;
-      transition: height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: none;
     }
     .quiz-exp-panel.open {
-      height: auto;
-      overflow: visible;
+      display: block;
     }
     .quiz-exp-panel .exp-collapse-inner {
-      opacity: 0;
-      transition: opacity 0.2s ease-out;
-    }
-    .quiz-exp-panel.open .exp-collapse-inner,
-    .quiz-exp-panel.is-opening .exp-collapse-inner {
       opacity: 1;
+      transition: opacity 0.16s ease-out;
+    }
+    .quiz-exp-panel.is-fading .exp-collapse-inner {
+      opacity: 0;
     }
     /* Equal-contrast colorful bold explanation highlights (HI + EN, Light & Dark) */
     .exp-lang-block {
       color: #0f172a;
-      font-size: 0.875rem;
+      font-size: 14.5px;
       line-height: 1.65;
       font-weight: 500;
       -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
     }
     @media (min-width: 640px) {
       .exp-lang-block {
-        font-size: 0.9rem;
+        font-size: 15px;
       }
     }
     .dark .exp-lang-block {
@@ -8022,53 +8019,32 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
   if (show) {
     expInner.innerHTML = html;
     if (reduceMotion) {
-      expSlot.classList.remove('is-opening');
+      expSlot.classList.remove('is-fading');
       expSlot.classList.add('open');
-      expSlot.style.height = 'auto';
-      expSlot.style.overflow = 'visible';
       return;
     }
-    // Start strictly from 0px, measure pure layout height (no transform/scale distortion!)
-    expSlot.classList.remove('open', 'is-opening');
-    expSlot.style.overflow = 'hidden';
-    expSlot.style.height = '0px';
-    const targetH = expInner.offsetHeight;
+    // Pure opacity reveal at exact final layout height — zero reflow, zero text-size shift
+    expSlot.classList.add('open', 'is-fading');
     requestAnimationFrame(() => {
-      expSlot.classList.add('is-opening');
-      expSlot.style.height = `${targetH}px`;
-      expAnimTimer = setTimeout(() => {
-        expAnimTimer = null;
-        expSlot.classList.remove('is-opening');
-        expSlot.classList.add('open');
-        expSlot.style.height = 'auto';
-        expSlot.style.overflow = 'visible';
-      }, 260);
+      expSlot.classList.remove('is-fading');
     });
   } else {
-    if (!expSlot.classList.contains('open') && !expSlot.classList.contains('is-opening')) {
+    if (!expSlot.classList.contains('open')) {
       expInner.innerHTML = '';
-      expSlot.style.height = '0px';
-      expSlot.style.overflow = 'hidden';
+      expSlot.classList.remove('is-fading');
       return;
     }
     if (reduceMotion) {
-      expSlot.classList.remove('open', 'is-opening');
-      expSlot.style.height = '0px';
-      expSlot.style.overflow = 'hidden';
+      expSlot.classList.remove('open', 'is-fading');
       expInner.innerHTML = '';
       return;
     }
-    const curH = expSlot.offsetHeight;
-    expSlot.style.overflow = 'hidden';
-    expSlot.style.height = `${curH}px`;
-    expSlot.classList.remove('open', 'is-opening');
-    requestAnimationFrame(() => {
-      expSlot.style.height = '0px';
-      expAnimTimer = setTimeout(() => {
-        expAnimTimer = null;
-        expInner.innerHTML = '';
-      }, 240);
-    });
+    expSlot.classList.add('is-fading');
+    expAnimTimer = setTimeout(() => {
+      expAnimTimer = null;
+      expSlot.classList.remove('open', 'is-fading');
+      expInner.innerHTML = '';
+    }, 170);
   }
 }
 
