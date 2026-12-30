@@ -90,7 +90,6 @@
       background-color: var(--t-surface-light) !important;
       border-color: var(--t-card-border-light);
       box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.11), 0 1px 4px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.92);
-      transition: background-color 0.35s ease, border-color 0.35s ease;
     }
     .floating-pill-bar,
     #modalCard {
@@ -103,7 +102,6 @@
       background-color: var(--t-surface-dark) !important;
       border-color: var(--t-card-border-dark);
       box-shadow: 0 10px 28px -10px rgba(2, 6, 23, 0.52), 0 2px 6px rgba(2, 6, 23, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-      transition: background-color 0.35s ease, border-color 0.35s ease;
     }
     .dark .floating-pill-bar,
     .dark #modalCard {
@@ -405,11 +403,10 @@
       opacity: 0;
       transform: translate3d(0, -6px, 0);
       contain: layout style;
-      will-change: grid-template-rows, opacity, transform;
       transition:
-        grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.22s ease,
-        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.2s ease,
+        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .exp-collapse.open {
       grid-template-rows: 1fr;
@@ -422,7 +419,7 @@
     .exp-collapse-pad {
       padding-top: 1rem;
     }
-    /* Zero-reflow opacity-only explanation reveal for iPad Safari/WebKit (no height resize, zero text-size shift) */
+    /* Zero-reflow opacity-only explanation reveal on open + smooth frozen-text height collapse on Clear Option */
     .quiz-exp-panel {
       display: none;
     }
@@ -435,6 +432,16 @@
     }
     .quiz-exp-panel.is-fading .exp-collapse-inner {
       opacity: 0;
+    }
+    .quiz-exp-panel.is-closing {
+      display: block;
+      overflow: hidden;
+      pointer-events: none;
+      transition: height 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .quiz-exp-panel.is-closing .exp-collapse-inner {
+      opacity: 0;
+      transition: opacity 0.12s ease-out;
     }
     /* Equal-contrast colorful bold explanation highlights (HI + EN, Light & Dark) */
     .exp-lang-block {
@@ -586,17 +593,23 @@
       overscroll-behavior: contain;
     }
     .view-slide-next {
-      animation: viewSlideNext 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: viewSlideNext 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
     }
     .view-slide-prev {
-      animation: viewSlidePrev 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: viewSlidePrev 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
     }
     @keyframes viewSlideNext {
-      0% { opacity: 0; transform: translate3d(20px, 0, 0); }
+      0% { opacity: 0; transform: translate3d(14px, 0, 0); }
       100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     @keyframes viewSlidePrev {
-      0% { opacity: 0; transform: translate3d(-20px, 0, 0); }
+      0% { opacity: 0; transform: translate3d(-14px, 0, 0); }
       100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     #modalOverlay {
@@ -773,12 +786,12 @@
       to { transform: rotate(360deg); }
     }
     @keyframes radarPulse {
-      0% { transform: scale(0.75); opacity: 0.9; }
-      100% { transform: scale(1.9); opacity: 0; }
+      0% { transform: scale3d(0.75, 0.75, 1); opacity: 0.9; }
+      100% { transform: scale3d(1.9, 1.9, 1); opacity: 0; }
     }
     @keyframes tickerScroll {
-      0% { transform: translateX(0%); }
-      100% { transform: translateX(-50%); }
+      0% { transform: translate3d(0%, 0, 0); }
+      100% { transform: translate3d(-50%, 0, 0); }
     }
     @keyframes shootingStar {
       0%, 84% { transform: translate(0, 0) scale(0.4); opacity: 0; }
@@ -794,9 +807,12 @@
       100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
     .float-gentle { animation: floatGentle 3.4s ease-in-out infinite; }
-    .orbit-spin { transform-box: fill-box; transform-origin: center; animation: orbitSpin 14s linear infinite; }
-    .radar-pulse { transform-box: fill-box; transform-origin: center; animation: radarPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
-    .ticker-track { display: inline-flex; width: max-content; animation: tickerScroll 34s linear infinite; }
+    .ca-radar-shell { contain: layout paint style; isolation: isolate; }
+    .ca-ticker-shell { contain: layout paint; isolation: isolate; overflow: hidden; }
+    .ca-note-card { content-visibility: auto; contain-intrinsic-size: auto 260px; }
+    .orbit-spin { transform-box: fill-box; transform-origin: center; animation: orbitSpin 14s linear infinite; will-change: transform; }
+    .radar-pulse { transform-box: fill-box; transform-origin: center; animation: radarPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; will-change: transform, opacity; }
+    .ticker-track { display: inline-flex; width: max-content; animation: tickerScroll 34s linear infinite; will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
     .ticker-track:hover { animation-play-state: paused; }
     .shooting-star { animation: shootingStar 7.5s ease-in-out infinite; }
     @keyframes heroMeteor {
@@ -6215,16 +6231,16 @@ function renderApp() {
     renderAnalyticsView(main);
   }
 
+  if (window.lucide && main && main.querySelector('[data-lucide]')) {
+    lucide.createIcons();
+  }
+
   if (!activeQuiz && pendingViewDir && main && main.firstElementChild) {
     const rootEl = main.firstElementChild;
     rootEl.classList.remove('fade-in', 'view-slide-next', 'view-slide-prev');
     rootEl.classList.add(pendingViewDir === 'next' ? 'view-slide-next' : 'view-slide-prev');
   }
   pendingViewDir = '';
-
-  if (window.lucide && main && main.querySelector('[data-lucide]')) {
-    lucide.createIcons();
-  }
 }
 
 // ============================================================
@@ -6987,7 +7003,7 @@ function renderCaView(container) {
       <div class="bg-white dark:bg-slate-900 border border-white/70 dark:border-slate-700/60 rounded-3xl p-4 sm:p-5 space-y-3 overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-14 h-14 shrink-0 relative flex items-center justify-center">
+            <div class="w-14 h-14 shrink-0 relative flex items-center justify-center ca-radar-shell">
               <svg viewBox="0 0 80 80" class="w-full h-full">
                 <circle cx="40" cy="40" r="22" fill="none" stroke="#f97316" stroke-width="2" class="radar-pulse" />
                 <circle cx="40" cy="40" r="22" fill="none" stroke="#f97316" stroke-width="1.5" class="radar-pulse" style="animation-delay:1.1s" />
@@ -7003,7 +7019,7 @@ function renderCaView(container) {
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                  <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span> LIVE PIB + CA RADAR
+                  <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> LIVE PIB + CA RADAR
                 </span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">10 Bilingual Notes + Memory Tricks</span>
               </div>
@@ -7013,7 +7029,7 @@ function renderCaView(container) {
           </div>
         </div>
         ${items.length ? `
-          <div class="overflow-hidden rounded-xl bg-orange-50/80 dark:bg-slate-800/80 border border-orange-200/70 dark:border-slate-700 py-1.5 px-2">
+          <div class="ca-ticker-shell rounded-xl bg-orange-50/80 dark:bg-slate-800/80 border border-orange-200/70 dark:border-slate-700 py-1.5 px-2">
             <div class="ticker-track text-xs font-semibold text-orange-900 dark:text-orange-200 gap-8">
               ${[...items, ...items].map(it => `<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-orange-500">●</span> ${escapeHtml(state.lang === 'en' ? it.en.title : it.hi.title)}</span>`).join('')}
             </div>
@@ -7048,7 +7064,7 @@ function renderCaView(container) {
           </div>
         </div>
 
-        <audio id="caPodcastAudio" preload="metadata" src="./${escapeHtml(podcastAudioUrl)}"></audio>
+        <audio id="caPodcastAudio" preload="none" src="./${escapeHtml(podcastAudioUrl)}"></audio>
 
         <!-- Scrubber & Time -->
         <div class="flex items-center gap-2.5">
@@ -7057,7 +7073,7 @@ function renderCaView(container) {
           <span id="caPodDurTime" class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 w-10 text-right">00:00</span>
         </div>
 
-        <!-- Collapsible Interactive Dialogue Script -->
+        <!-- Collapsible Interactive Dialogue Script (lazily rendered on first open for silky tab switch) -->
         <div class="pt-1 border-t border-indigo-200/60 dark:border-slate-800">
           <button id="caPodScriptToggle" class="w-full flex items-center justify-between text-xs font-bold text-indigo-700 dark:text-indigo-300 py-1">
             <span class="flex items-center gap-1.5"><i data-lucide="message-square-text" class="w-3.5 h-3.5"></i> Ananya & Aarav Study Script (${podcastScript.length} Turns)</span>
@@ -7065,23 +7081,7 @@ function renderCaView(container) {
           </button>
           <div id="caPodScriptBox" class="exp-collapse">
             <div class="exp-collapse-inner">
-              <div class="pt-2 space-y-2 max-h-72 overflow-y-auto pr-1">
-            ${podcastScript.map(turn => {
-              const isFem = String(turn.speaker || '').toLowerCase() === 'female';
-              const spkName = turn.name || (isFem ? 'Ananya' : 'Aarav');
-              const cleanText = String(turn.text || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-              return `
-                <div class="p-2.5 rounded-2xl text-xs leading-relaxed ${
-                  isFem
-                    ? 'bg-rose-50/90 dark:bg-rose-950/35 border border-rose-200/70 dark:border-rose-800/40'
-                    : 'bg-sky-50/90 dark:bg-sky-950/35 border border-sky-200/70 dark:border-sky-800/40'
-                }">
-                  <span class="font-extrabold ${isFem ? 'text-rose-700 dark:text-rose-300' : 'text-sky-700 dark:text-sky-300'}">${isFem ? '🎙️' : '🎧'} ${escapeHtml(spkName)}:</span>
-                  <span class="text-slate-800 dark:text-slate-200 ml-1">${escapeHtml(cleanText)}</span>
-                </div>
-              `;
-            }).join('')}
-              </div>
+              <div id="caPodScriptList" data-rendered="0" class="pt-2 space-y-2 max-h-72 overflow-y-auto pr-1"></div>
             </div>
           </div>
         </div>
@@ -7179,7 +7179,7 @@ function renderCaView(container) {
               mergedPts.push({ hi: item.hi.points[p] || item.en.points[p] || '', en: item.en.points[p] || item.hi.points[p] || '' });
             }
             return `
-            <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+            <article class="ca-note-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-2">
                   <span class="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
@@ -7294,12 +7294,34 @@ function renderCaView(container) {
 
   document.getElementById('caPodScriptToggle')?.addEventListener('click', () => {
     const box = document.getElementById('caPodScriptBox');
+    const list = document.getElementById('caPodScriptList');
     const lbl = document.getElementById('caPodScriptChevLbl');
     const icon = document.getElementById('caPodScriptChevIcon');
+    if (list && list.dataset.rendered !== '1') {
+      list.innerHTML = podcastScript.map(turn => {
+        const isFem = String(turn.speaker || '').toLowerCase() === 'female';
+        const spkName = turn.name || (isFem ? 'Ananya' : 'Aarav');
+        const cleanText = String(turn.text || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+        return `
+          <div class="p-2.5 rounded-2xl text-xs leading-relaxed ${
+            isFem
+              ? 'bg-rose-50/90 dark:bg-rose-950/35 border border-rose-200/70 dark:border-rose-800/40'
+              : 'bg-sky-50/90 dark:bg-sky-950/35 border border-sky-200/70 dark:border-sky-800/40'
+          }">
+            <span class="font-extrabold ${isFem ? 'text-rose-700 dark:text-rose-300' : 'text-sky-700 dark:text-sky-300'}">${isFem ? '🎙️' : '🎧'} ${escapeHtml(spkName)}:</span>
+            <span class="text-slate-800 dark:text-slate-200 ml-1">${escapeHtml(cleanText)}</span>
+          </div>
+        `;
+      }).join('');
+      list.dataset.rendered = '1';
+    }
     if (box) {
-      const isOpen = box.classList.toggle('open');
-      if (lbl) lbl.textContent = isOpen ? 'Hide Script' : 'Show Script';
-      if (icon) icon.classList.toggle('open', isOpen);
+      const willOpen = !box.classList.contains('open');
+      requestAnimationFrame(() => {
+        box.classList.toggle('open', willOpen);
+      });
+      if (lbl) lbl.textContent = willOpen ? 'Hide Script' : 'Show Script';
+      if (icon) icon.classList.toggle('open', willOpen);
     }
   });
 
@@ -8372,6 +8394,15 @@ function cancelQuizExpAnim() {
     clearTimeout(expAnimTimer);
     expAnimTimer = null;
   }
+  const expSlot = document.getElementById('quizExplanationSlot');
+  const expInner = document.getElementById('quizExplanationInner');
+  if (expSlot) {
+    expSlot.classList.remove('is-closing');
+    expSlot.style.height = '';
+  }
+  if (expInner) {
+    expInner.style.minHeight = '';
+  }
 }
 function animateQuizExplanation(expSlot, expInner, show, html = '') {
   if (!expSlot || !expInner) return;
@@ -8381,11 +8412,14 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
   if (show) {
     expInner.innerHTML = html;
     if (reduceMotion) {
-      expSlot.classList.remove('is-fading');
+      expSlot.classList.remove('is-fading', 'is-closing');
       expSlot.classList.add('open');
       return;
     }
     // Pure opacity reveal at exact final layout height — zero reflow, zero text-size shift
+    expSlot.classList.remove('is-closing');
+    expSlot.style.height = '';
+    expInner.style.minHeight = '';
     expSlot.classList.add('open', 'is-fading');
     requestAnimationFrame(() => {
       expSlot.classList.remove('is-fading');
@@ -8393,20 +8427,39 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
   } else {
     if (!expSlot.classList.contains('open')) {
       expInner.innerHTML = '';
-      expSlot.classList.remove('is-fading');
+      expSlot.classList.remove('is-fading', 'is-closing');
       return;
     }
     if (reduceMotion) {
-      expSlot.classList.remove('open', 'is-fading');
+      expSlot.classList.remove('open', 'is-fading', 'is-closing');
       expInner.innerHTML = '';
       return;
     }
-    expSlot.classList.add('is-fading');
+    // Smooth frozen-text clip collapse: eliminates the sudden display:none height cliff without re-wrapping text
+    const curH = Math.ceil(expSlot.getBoundingClientRect().height);
+    if (curH <= 0) {
+      expSlot.classList.remove('open', 'is-fading', 'is-closing');
+      expInner.innerHTML = '';
+      return;
+    }
+    expInner.style.minHeight = `${curH}px`;
+    expSlot.style.height = `${curH}px`;
+    expSlot.classList.remove('is-fading');
+    expSlot.classList.add('is-closing');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (expSlot.classList.contains('is-closing')) {
+          expSlot.style.height = '0px';
+        }
+      });
+    });
     expAnimTimer = setTimeout(() => {
       expAnimTimer = null;
-      expSlot.classList.remove('open', 'is-fading');
+      expSlot.classList.remove('open', 'is-fading', 'is-closing');
+      expSlot.style.height = '';
+      expInner.style.minHeight = '';
       expInner.innerHTML = '';
-    }, 170);
+    }, 240);
   }
 }
 
@@ -8759,7 +8812,7 @@ function renderQuizView(container) {
     playSoftSound('click');
     if (buddyOptReactTimer) { clearTimeout(buddyOptReactTimer); buddyOptReactTimer = null; }
     if (hasMeaningfulQuizProgress(activeQuiz)) {
-      scheduleSaveActiveQuizSession(140);
+      scheduleSaveActiveQuizSession(300);
     } else {
       if (pendingQuizSaveTimer) { clearTimeout(pendingQuizSaveTimer); pendingQuizSaveTimer = null; }
       clearSavedQuizSession(activeQuiz.sessionId);
