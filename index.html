@@ -405,26 +405,31 @@
     .exp-collapse-pad {
       padding-top: 1rem;
     }
-    /* Zero-jitter WAAPI height-animated explanation panel for iPad Safari/WebKit */
+    /* Crisp zero-glitch height + opacity explanation reveal for iPad Safari/WebKit (no text scaling, no GPU blur snap) */
     .quiz-exp-panel {
       height: 0;
       overflow: hidden;
-      will-change: height;
+      transition: height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .quiz-exp-panel.open {
       height: auto;
       overflow: visible;
     }
     .quiz-exp-panel .exp-collapse-inner {
-      will-change: transform, opacity;
-      transform: translate3d(0, 0, 0);
+      opacity: 0;
+      transition: opacity 0.2s ease-out;
+    }
+    .quiz-exp-panel.open .exp-collapse-inner,
+    .quiz-exp-panel.is-opening .exp-collapse-inner {
+      opacity: 1;
     }
     /* Equal-contrast colorful bold explanation highlights (HI + EN, Light & Dark) */
     .exp-lang-block {
       color: #0f172a;
-      font-size: 0.84rem;
+      font-size: 0.875rem;
       line-height: 1.65;
       font-weight: 500;
+      -webkit-text-size-adjust: 100%;
     }
     @media (min-width: 640px) {
       .exp-lang-block {
@@ -447,7 +452,7 @@
       align-items: center;
       font-size: 0.625rem;
       line-height: 1;
-      font-weight: 800;
+      font-weight: 700;
       letter-spacing: 0.04em;
       padding: 0.2rem 0.38rem;
       border-radius: 0.375rem;
@@ -471,7 +476,7 @@
       color: #93c5fd;
     }
     .exp-hl-ref {
-      font-weight: 800;
+      font-weight: 700;
       color: #1d4ed8;
       background: rgba(59, 130, 246, 0.1);
       padding: 0.02rem 0.26rem;
@@ -482,7 +487,7 @@
       background: rgba(59, 130, 246, 0.2);
     }
     .exp-hl-year {
-      font-weight: 800;
+      font-weight: 700;
       color: #b45309;
       background: rgba(245, 158, 11, 0.13);
       padding: 0.02rem 0.26rem;
@@ -493,7 +498,7 @@
       background: rgba(245, 158, 11, 0.2);
     }
     .exp-hl-term {
-      font-weight: 800;
+      font-weight: 700;
       color: #047857;
       background: rgba(16, 185, 129, 0.11);
       padding: 0.02rem 0.26rem;
@@ -504,7 +509,7 @@
       background: rgba(16, 185, 129, 0.18);
     }
     .exp-hl-warn {
-      font-weight: 800;
+      font-weight: 700;
       color: #be123c;
       background: rgba(244, 63, 94, 0.11);
       padding: 0.02rem 0.28rem;
@@ -515,7 +520,7 @@
       background: rgba(244, 63, 94, 0.22);
     }
     .exp-hl-acro {
-      font-weight: 800;
+      font-weight: 700;
       color: #6d28d9;
       background: rgba(139, 92, 246, 0.11);
       padding: 0.02rem 0.24rem;
@@ -8002,90 +8007,68 @@ function buildQuizExplanationInnerHtml(q, chosen) {
   `;
 }
 
-let expSlotAnim = null;
-let expInnerAnim = null;
+let expAnimTimer = null;
+function cancelQuizExpAnim() {
+  if (expAnimTimer) {
+    clearTimeout(expAnimTimer);
+    expAnimTimer = null;
+  }
+}
 function animateQuizExplanation(expSlot, expInner, show, html = '') {
   if (!expSlot || !expInner) return;
-  if (expSlotAnim) { expSlotAnim.cancel(); expSlotAnim = null; }
-  if (expInnerAnim) { expInnerAnim.cancel(); expInnerAnim = null; }
+  cancelQuizExpAnim();
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   if (show) {
     expInner.innerHTML = html;
-    if (reduceMotion || typeof expSlot.animate !== 'function') {
+    if (reduceMotion) {
+      expSlot.classList.remove('is-opening');
+      expSlot.classList.add('open');
       expSlot.style.height = 'auto';
       expSlot.style.overflow = 'visible';
-      expInner.style.opacity = '1';
-      expInner.style.transform = 'none';
-      expSlot.classList.add('open');
       return;
     }
-    // Pre-measure exact pixel height once while hidden so animation never step-jitters
-    expSlot.classList.remove('open');
+    // Start strictly from 0px, measure pure layout height (no transform/scale distortion!)
+    expSlot.classList.remove('open', 'is-opening');
     expSlot.style.overflow = 'hidden';
-    expSlot.style.height = 'auto';
-    expInner.style.opacity = '0';
-    const targetH = Math.ceil(expInner.getBoundingClientRect().height);
     expSlot.style.height = '0px';
-
-    expSlotAnim = expSlot.animate(
-      [{ height: '0px' }, { height: `${targetH}px` }],
-      { duration: 290, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
-    );
-    expInnerAnim = expInner.animate(
-      [
-        { opacity: 0, transform: 'translate3d(0, -10px, 0) scale(0.992)' },
-        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
-      ],
-      { duration: 270, delay: 20, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
-    );
-    expSlotAnim.onfinish = () => {
-      expSlot.classList.add('open');
-      expSlot.style.height = 'auto';
-      expSlot.style.overflow = 'visible';
-      if (expSlotAnim) { expSlotAnim.cancel(); expSlotAnim = null; }
-    };
-    expInnerAnim.onfinish = () => {
-      expInner.style.opacity = '1';
-      expInner.style.transform = 'translate3d(0, 0, 0)';
-      if (expInnerAnim) { expInnerAnim.cancel(); expInnerAnim = null; }
-    };
+    const targetH = expInner.offsetHeight;
+    requestAnimationFrame(() => {
+      expSlot.classList.add('is-opening');
+      expSlot.style.height = `${targetH}px`;
+      expAnimTimer = setTimeout(() => {
+        expAnimTimer = null;
+        expSlot.classList.remove('is-opening');
+        expSlot.classList.add('open');
+        expSlot.style.height = 'auto';
+        expSlot.style.overflow = 'visible';
+      }, 260);
+    });
   } else {
-    if (!expSlot.classList.contains('open') && expSlot.style.height !== 'auto') {
+    if (!expSlot.classList.contains('open') && !expSlot.classList.contains('is-opening')) {
       expInner.innerHTML = '';
       expSlot.style.height = '0px';
+      expSlot.style.overflow = 'hidden';
       return;
     }
-    if (reduceMotion || typeof expSlot.animate !== 'function') {
-      expSlot.classList.remove('open');
+    if (reduceMotion) {
+      expSlot.classList.remove('open', 'is-opening');
       expSlot.style.height = '0px';
       expSlot.style.overflow = 'hidden';
       expInner.innerHTML = '';
       return;
     }
-    const curH = Math.ceil(expSlot.getBoundingClientRect().height);
-    expSlot.classList.remove('open');
+    const curH = expSlot.offsetHeight;
     expSlot.style.overflow = 'hidden';
     expSlot.style.height = `${curH}px`;
-    expSlotAnim = expSlot.animate(
-      [{ height: `${curH}px` }, { height: '0px' }],
-      { duration: 210, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
-    );
-    expInnerAnim = expInner.animate(
-      [
-        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-        { opacity: 0, transform: 'translate3d(0, -6px, 0)' }
-      ],
-      { duration: 150, easing: 'ease-out', fill: 'forwards' }
-    );
-    expSlotAnim.onfinish = () => {
+    expSlot.classList.remove('open', 'is-opening');
+    requestAnimationFrame(() => {
       expSlot.style.height = '0px';
-      expSlot.style.overflow = 'hidden';
-      expInner.innerHTML = '';
-      expInner.style.opacity = '0';
-      if (expSlotAnim) { expSlotAnim.cancel(); expSlotAnim = null; }
-      if (expInnerAnim) { expInnerAnim.cancel(); expInnerAnim = null; }
-    };
+      expAnimTimer = setTimeout(() => {
+        expAnimTimer = null;
+        expInner.innerHTML = '';
+      }, 240);
+    });
   }
 }
 
@@ -8138,8 +8121,7 @@ function updateQuizOptionVisuals(q, optIdx, action = 'select') {
 
 function renderQuizQuestion(direction = 'none') {
   if (!activeQuiz || activeQuiz.finished) return;
-  if (expSlotAnim) { expSlotAnim.cancel(); expSlotAnim = null; }
-  if (expInnerAnim) { expInnerAnim.cancel(); expInnerAnim = null; }
+  cancelQuizExpAnim();
   if (buddyOptReactTimer) {
     clearTimeout(buddyOptReactTimer);
     buddyOptReactTimer = null;
