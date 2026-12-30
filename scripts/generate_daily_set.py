@@ -2,9 +2,9 @@
 """
 Bihar SI Mains Pro v2 — Complete Automated Daily Generator
 1. Daily 5:00 PM Auto Mains Set (100 Bilingual Qs — BPSSC 2026 Blueprint)
-2. Separate Daily Section-wise NCERT + Bihar SI PYQ Bank (30 fresh Qs/day across 6 subjects)
-3. Daily Current Affairs Pack (10 Bilingual PIB + Bihar + National + Intl Notes with Memory Tricks + 10 CA MCQs)
-3B. Daily Auto-Generated Two-Speaker Interactive Hinglish Audio Podcast (edge-tts Neural Female + Male)
+2. Weekly Section-wise NCERT + PYQ Bank — PERMANENTLY DISABLED (existing bank preserved)
+3. Daily Current Affairs Pack (10 Bilingual PIB + Bihar + National + Intl Notes with Memory Tricks; CA MCQs disabled)
+3B. Daily Auto-Generated Two-Speaker Interactive Hinglish Audio Quiz (Ananya & Aarav — Gemini 3.8 TTS)
 4. Exact 25/25/25/25 A/B/C/D option balancing + 503 retry + 4:55 PM Telegram Alert
 """
 
@@ -238,7 +238,8 @@ Rules: exactly 4 options in both hi and en, double-checked Maths/Reasoning answe
   5. Keep "ncert_ref" FULL, SPECIFIC, and DETAILED (e.g., "NCERT Class 12 Biology, Chapter 12 (Ecosystem) & Class 11 Geography, Chapter 5") — never shorten or remove details from "ncert_ref"."""
 
 CA_SYSTEM_INSTRUCTION = """You are a senior BPSSC Bihar SI Mains, BPSC & PIB National Daily Current Affairs editor.
-Return ONLY a single valid JSON object with two keys: "notes" (array of EXACTLY 10 bilingual current affairs notes) and "questions" (array of EXACTLY 10 bilingual MCQs).
+Return ONLY a single valid JSON object with one key: "notes" (array of EXACTLY 10 bilingual current affairs notes).
+Do NOT generate any "questions" or MCQs array.
 Schema:
 {
   "notes": [
@@ -259,19 +260,6 @@ Schema:
         "memory_trick": "Memory Hook: [Short clever English/Hinglish mnemonic, acronym, or visual association hook]"
       }
     }
-  ],
-  "questions": [
-    {
-      "id": "ca_q_1",
-      "subject": "ca",
-      "pattern_type": "standard_mcq|multi_statement|match_columns|assertion_reason",
-      "source_type": "expected_2026",
-      "pyq_tag": "Daily PIB & CA",
-      "ncert_ref": "PIB / Current Affairs Digest",
-      "hi": {"stem": "...", "options": ["4 Hindi options"], "explanation": "Detailed 2-3 sentence Hindi explanation with Ministry/Date/Fact + static GK exam link"},
-      "en": {"stem": "...", "options": ["4 English options"], "explanation": "Detailed 2-3 sentence English explanation with Ministry/Date/Fact + static GK exam link"},
-      "correct_index": 0
-    }
   ]
 }
 Category distribution for the 10 notes (EXACT):
@@ -279,7 +267,7 @@ Category distribution for the 10 notes (EXACT):
 - 3 "bihar" notes (Bihar Government schemes, infrastructure, culture, awards, BPSC/BPSSC Bihar Special)
 - 2 "national" notes (Supreme Court, Sports, Science/Tech, Summits, Appointments)
 - 1 "international" note (Major global summit, treaty, bilateral relation, or international index)
-Every single note MUST include a sharp, memorable "memory_trick" in both Hindi and English. The 10 MCQs must directly test these 10 notes."""
+Every single note MUST include a sharp, memorable "memory_trick" in both Hindi and English."""
 
 PODCAST_SYSTEM_INSTRUCTION = """You write ultra-natural, authentic Hinglish study-group audio scripts for two close Bihar SI Mains aspirants — "Ananya" and "Aarav" — revising together over tea with notebooks, NOT hosting a formal podcast or news broadcast.
 
@@ -306,7 +294,7 @@ Strict Rules:
 2. Cover ALL 10 notes using active recall — alternate who asks and who answers across notes:
    - Quick casual opener (2 turns, e.g., jumping straight into today's 10 notes test).
    - For each note: trap quiz question -> guess/thinking/near-miss or quick answer -> sharp exam detail (Ministry/date/figure/article/static GK) + relatable memory trick.
-   - End with a punchy 4-question lightning rapid-fire recap + energetic sign-off ("चलो अब ऐप में 10 Qs मारते हैं!").
+   - End with a punchy 4-question lightning rapid-fire recap + energetic sign-off ("चलो अब आज के नोट्स एक बार फटाफट रिवाइज कर लेते हैं!").
 3. Spoken Hindi/Hinglish MUST sound like real students from Patna/Delhi talking: use simple Devanagari Hindi mixed naturally with everyday exam terms (PIB, ISRO, UNESCO, BPSSC, GDP, budget, option, trap, revise, confirm, timeline, article). Write numbers clearly so Indian voices read them naturally.
 4. STRICTLY BAN formal textbook/Doordarshan clichés such as: "कितना सुकून मिलता है", "मन गर्व से भर जाता है", "बहुत अच्छा सवाल है", "स्वागत है आपका", "चलिए सीधे शुरू करते हैं", "उल्लेखनीय है", "शोधकर्ताओं के लिए दूरियां मिट रही हैं", "अंतर्देशीय", "लाभान्वित", "प्रेरणादायक".
 5. Keep "text" completely clean (zero markdown *, **, #, bullets, zero [brackets], zero <angle tags>, zero emojis). Put sparse natural vocal cues ONLY inside "tts_text" using angle brackets (<short pause>, <laugh>, <chuckle>, <breath>) — never overdo tags (max 1-2 per turn). Keep "style" short (2-5 English words)."""
@@ -940,43 +928,8 @@ def should_generate_section_bank(
     force: bool = False,
     interval_days: int = SECTION_BANK_INTERVAL_DAYS,
 ) -> tuple[bool, str]:
-    """Generate the NCERT section-wise quiz bank once a week (Sunday IST, >=7 days, empty bank, or forced)."""
-    if force:
-        return True, "forced by FORCE_SECTION_BANK"
-    if not isinstance(existing_bank, dict) or not existing_bank.get("questions"):
-        return True, "section bank is empty"
-
-    last_date: datetime.date | None = None
-    for raw_val in (
-        existing_bank.get("last_generated_date"),
-        existing_latest.get("date") if isinstance(existing_latest, dict) else "",
-    ):
-        s = str(raw_val or "").strip()
-        if s:
-            try:
-                last_date = datetime.date.fromisoformat(s[:10])
-                break
-            except ValueError:
-                pass
-    if last_date is None:
-        raw_lbl = str(existing_bank.get("updated_at") or "").strip()
-        if raw_lbl:
-            try:
-                last_date = datetime.datetime.strptime(raw_lbl, "%d %b %Y").date()
-            except ValueError:
-                pass
-
-    if last_date is None:
-        return True, "no previous generation date found"
-
-    days_since = (now_ist.date() - last_date).days
-    if now_ist.weekday() == 6 and days_since >= 1:
-        return True, f"weekly Sunday run (last: {last_date.isoformat()}, {days_since}d ago)"
-    if days_since >= interval_days:
-        return True, f"{days_since}d elapsed since last run ({last_date.isoformat()})"
-
-    next_due = (last_date + datetime.timedelta(days=interval_days)).strftime("%d %b %Y")
-    return False, f"last generated {last_date.isoformat()} ({days_since}d ago); next weekly run ~{next_due} (or Sunday)"
+    """Weekly NCERT section-wise quiz bank auto-generation is permanently disabled."""
+    return False, "permanently disabled"
 
 
 def send_telegram(
@@ -994,17 +947,16 @@ def send_telegram(
         print("Telegram credentials not set; skipping alert.")
         return
 
-    sec_line = (
-        f"• Weekly Section-wise NCERT + PYQs: *+{sec_n} Naye Qs*\n"
-        if sec_n > 0
-        else f"• Section-wise NCERT Bank: _{sec_note or 'Weekly only — skipped today'}_\n"
+    ca_line = (
+        f"• Daily PIB & Current Affairs: *10 Bilingual Notes (with Memory Tricks) + {ca_q_n} CA MCQs*\n"
+        if ca_q_n > 0
+        else "• Daily PIB & Current Affairs: *10 Bilingual Notes (with Memory Tricks)*\n"
     )
     msg = (
         f"🚨 *Bihar SI Mains Pro — 4:55 PM Update!*\n\n"
         f"📘 *Daily Mains Set #{set_no}* ({date_label}) live hone wala hai:\n"
         f"• Full Mains Set: *{daily_n} Bilingual Qs* (Balanced A/B/C/D)\n"
-        f"{sec_line}"
-        f"• Daily PIB & Current Affairs: *10 Bilingual Notes (with Memory Tricks) + {ca_q_n} CA MCQs*\n"
+        f"{ca_line}"
         f"• 🎙️ *Daily Study-Group Audio Quiz* (Ananya & Aarav) Ready!\n"
     )
     if app_url:
@@ -1204,18 +1156,17 @@ def main() -> None:
             )
 
     # ------------------------------------------------------------
-    # PART 3: Daily PIB & Current Affairs (10 Bilingual Notes + Memory Tricks + 10 CA MCQs)
+    # PART 3: Daily PIB & Current Affairs (10 Bilingual Notes + Memory Tricks; CA MCQs disabled)
     # ------------------------------------------------------------
     ca_prompt = (
         f"Create today's ({date_label}) Bihar SI Mains, BPSC & PIB National Daily Current Affairs pack.\n"
         f"1) 'notes': EXACTLY 10 detailed bilingual notes: 4 'pib_national' + 3 'bihar' + 2 'national' + 1 'international'.\n"
         f"   Each note MUST have 'hi' and 'en' with: 'title', 'oneliner', 'points' (2-3 exam facts), and 'memory_trick' (isko aise yaad rakh sakte ho mnemonic).\n"
-        f"2) 'questions': EXACTLY 10 bilingual MCQs (subject='ca') directly testing these 10 notes.\n"
-        f"Return ONLY the JSON object with keys 'notes' and 'questions'."
+        f"Do NOT generate any 'questions' or MCQs.\n"
+        f"Return ONLY the JSON object with the single key 'notes'."
     )
-    ca_raw = call_gemini_json(client, ca_prompt, CA_SYSTEM_INSTRUCTION, "Daily PIB & CA (10 Notes + 10 MCQs)")
+    ca_raw = call_gemini_json(client, ca_prompt, CA_SYSTEM_INSTRUCTION, "Daily PIB & CA (10 Notes)")
     ca_notes = ca_raw.get("notes", []) if isinstance(ca_raw, dict) else []
-    ca_qs_valid = [q for q in (ca_raw.get("questions", []) if isinstance(ca_raw, dict) else []) if validate_question(q)]
     normalized_notes = []
     for n_idx, note in enumerate(ca_notes):
         if not isinstance(note, dict):
@@ -1250,7 +1201,7 @@ def main() -> None:
             "en": en_b,
         })
     ca_notes = normalized_notes[:10]
-    final_ca_qs = balance_options(ca_qs_valid[:10], date_str + "_ca", "ca")
+    final_ca_qs: List[Dict[str, Any]] = []
 
     # ------------------------------------------------------------
     # PART 3B: Daily Study-Group Audio Quiz (Ananya & Aarav — gemini-helium + Gemini 3.8 TTS)
@@ -1347,8 +1298,8 @@ def main() -> None:
     hist["recent_stems"] = excluded[-1800:]
     HISTORY_FILE.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    sec_summary = f"+{len(final_sec_qs)} Qs" if final_sec_qs else f"SKIPPED ({sec_reason})"
-    print(f"DONE | Daily: {len(final_daily_qs)} Qs | Section Bank: {sec_summary} | CA: {len(ca_notes)} notes + {len(final_ca_qs)} MCQs")
+    sec_summary = "OFF (permanently disabled)"
+    print(f"DONE | Daily: {len(final_daily_qs)} Qs | Section Bank: {sec_summary} | CA: {len(ca_notes)} notes (MCQs disabled)")
     send_telegram(
         set_no,
         date_label,
@@ -1356,7 +1307,7 @@ def main() -> None:
         len(final_sec_qs),
         len(final_ca_qs),
         os.environ.get("APP_URL", "").strip(),
-        sec_note="" if final_sec_qs else f"Weekly only ({sec_reason})",
+        sec_note="Permanently disabled",
     )
 
 

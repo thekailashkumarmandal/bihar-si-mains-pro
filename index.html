@@ -19,13 +19,16 @@
           },
           colors: {
             brand: {
-              50: '#eff6ff',
-              100: '#dbeafe',
-              500: '#2563eb',
-              600: '#1d4ed8',
-              700: '#1e40af',
-              800: '#1e3a8a',
-              900: '#172554',
+              50: 'rgb(var(--t-brand-50) / <alpha-value>)',
+              100: 'rgb(var(--t-brand-100) / <alpha-value>)',
+              200: 'rgb(var(--t-brand-200) / <alpha-value>)',
+              300: 'rgb(var(--t-brand-300) / <alpha-value>)',
+              400: 'rgb(var(--t-brand-400) / <alpha-value>)',
+              500: 'rgb(var(--t-brand-500) / <alpha-value>)',
+              600: 'rgb(var(--t-brand-600) / <alpha-value>)',
+              700: 'rgb(var(--t-brand-700) / <alpha-value>)',
+              800: 'rgb(var(--t-brand-800) / <alpha-value>)',
+              900: 'rgb(var(--t-brand-900) / <alpha-value>)',
             }
           }
         }
@@ -36,6 +39,29 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
+    :root {
+      --t-brand-50: 239 246 255;
+      --t-brand-100: 219 234 254;
+      --t-brand-200: 191 219 254;
+      --t-brand-300: 147 197 253;
+      --t-brand-400: 96 165 250;
+      --t-brand-500: 59 130 246;
+      --t-brand-600: 37 99 235;
+      --t-brand-700: 29 78 216;
+      --t-brand-800: 30 64 175;
+      --t-brand-900: 23 37 84;
+      --t-accent-500: 99 102 241;
+      --t-accent-600: 79 70 229;
+      --t-grad-primary: linear-gradient(135deg, rgb(37 99 235) 0%, rgb(79 70 229) 100%);
+      --t-glow-rgba: rgba(37, 99, 235, 0.42);
+      --t-hover-shadow: rgba(37, 99, 235, 0.16);
+      --t-bg-grad: linear-gradient(145deg, #e0f2fe 0%, #eff6ff 40%, #f0fdf4 80%, #f8fafc 100%);
+      --t-surface-light: rgba(255, 255, 255, 0.87);
+      --t-surface-dark: rgba(15, 23, 42, 0.85);
+      --t-card-border-light: rgba(255, 255, 255, 0.82);
+      --t-card-border-dark: rgba(148, 163, 184, 0.18);
+      --t-swatch-dot: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+    }
     body {
       font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
       -webkit-tap-highlight-color: transparent;
@@ -50,50 +76,21 @@
       z-index: -1;
       pointer-events: none;
       transform: translateZ(0);
-      background: linear-gradient(145deg, #e0f2fe 0%, #eff6ff 40%, #f0fdf4 80%, #f8fafc 100%);
-      transition: opacity 0.35s ease;
+      background: var(--t-bg-grad);
+      transition: background 0.45s ease, opacity 0.35s ease;
     }
     /* Serif Headings */
     h1, h2, h3, .font-serif-heading {
       font-family: 'Playfair Display', 'Noto Sans Devanagari', Georgia, serif;
       letter-spacing: -0.01em;
     }
-    /* 5 Time-of-Day Soft Gradient Backdrops */
-    body[data-tod="dawn"]::before {
-      background: linear-gradient(145deg, #fff1eb 0%, #fde2e4 35%, #e2e8f9 75%, #f8fafc 100%);
-    }
-    body[data-tod="day"]::before {
-      background: linear-gradient(145deg, #e0f2fe 0%, #eff6ff 40%, #f0fdf4 80%, #f8fafc 100%);
-    }
-    body[data-tod="sunset"]::before {
-      background: linear-gradient(145deg, #ffedd5 0%, #fecdd3 40%, #e9d5ff 80%, #f8fafc 100%);
-    }
-    body[data-tod="dusk"]::before {
-      background: linear-gradient(145deg, #e0e7ff 0%, #ddd6fe 45%, #e2e8f0 100%);
-    }
-    body[data-tod="night"]::before {
-      background: linear-gradient(145deg, #dbeafe 0%, #e0e7ff 45%, #ede9fe 100%);
-    }
-    .dark body[data-tod="dawn"]::before {
-      background: linear-gradient(145deg, #1e1b2e 0%, #2b1d34 45%, #0f172a 100%);
-    }
-    .dark body[data-tod="day"]::before {
-      background: linear-gradient(145deg, #0c192c 0%, #0f172a 50%, #111827 100%);
-    }
-    .dark body[data-tod="sunset"]::before {
-      background: linear-gradient(145deg, #27172a 0%, #1e1b3a 50%, #0f172a 100%);
-    }
-    .dark body[data-tod="dusk"]::before {
-      background: linear-gradient(145deg, #17153b 0%, #1e1b4b 50%, #090d1f 100%);
-    }
-    .dark body[data-tod="night"]::before {
-      background: linear-gradient(145deg, #060b19 0%, #0b132b 50%, #020617 100%);
-    }
 
     /* iPadOS High-FPS Glass: crisp translucent cards (zero stacked blur readback lag) + lush blur on sticky bar & modals */
     html:not(.dark) main .bg-white {
-      background-color: rgba(255, 255, 255, 0.87) !important;
+      background-color: var(--t-surface-light) !important;
+      border-color: var(--t-card-border-light);
       box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.11), 0 1px 4px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      transition: background-color 0.35s ease, border-color 0.35s ease;
     }
     .floating-pill-bar,
     #modalCard {
@@ -103,15 +100,23 @@
       box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.94);
     }
     .dark main .dark\:bg-slate-900 {
-      background-color: rgba(15, 23, 42, 0.85) !important;
+      background-color: var(--t-surface-dark) !important;
+      border-color: var(--t-card-border-dark);
       box-shadow: 0 10px 28px -10px rgba(2, 6, 23, 0.52), 0 2px 6px rgba(2, 6, 23, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      transition: background-color 0.35s ease, border-color 0.35s ease;
     }
     .dark .floating-pill-bar,
     .dark #modalCard {
-      background-color: rgba(15, 23, 42, 0.78) !important;
+      background-color: var(--t-surface-dark) !important;
       backdrop-filter: blur(16px) saturate(150%);
       -webkit-backdrop-filter: blur(16px) saturate(150%);
       box-shadow: 0 14px 36px -8px rgba(2, 6, 23, 0.58), 0 2px 10px rgba(2, 6, 23, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .theme-grad-bg {
+      background: var(--t-grad-primary) !important;
+    }
+    .theme-brand-shadow {
+      box-shadow: 0 6px 16px -4px var(--t-glow-rgba), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
     }
     .pill-track {
       background: rgba(15, 23, 42, 0.05);
@@ -132,11 +137,11 @@
       z-index: 0;
       pointer-events: none;
       border-radius: 9999px;
-      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
-      box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+      background: var(--t-grad-primary);
+      box-shadow: 0 6px 16px -4px var(--t-glow-rgba), inset 0 1px 0 rgba(255, 255, 255, 0.32);
       opacity: 0;
       will-change: transform, width, height, opacity;
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, background 0.35s ease;
     }
     #mobileTopNav .nav-pill-slider {
       border-radius: 12px;
@@ -158,9 +163,9 @@
       background: rgba(255, 255, 255, 0.08);
     }
     .floating-tab-pill.tab-active {
-      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
+      background: var(--t-grad-primary) !important;
       color: #ffffff !important;
-      box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+      box-shadow: 0 6px 16px -4px var(--t-glow-rgba), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
     }
     nav[data-has-slider="1"] .floating-tab-pill.tab-active {
       background: transparent !important;
@@ -190,7 +195,7 @@
     }
     .glass-card-hover:hover {
       transform: translate3d(0, -2px, 0);
-      box-shadow: 0 12px 28px -8px rgba(37, 99, 235, 0.16);
+      box-shadow: 0 12px 28px -8px var(--t-hover-shadow);
     }
 
     /* Silky 120fps iPadOS Quiz Option Selection, Sliding Pill & Feedback Animations */
@@ -211,9 +216,9 @@
       z-index: 0;
       pointer-events: none;
       border-radius: 0.75rem;
-      border: 1.5px solid #2563eb;
-      background: rgba(239, 246, 255, 0.96);
-      box-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.28), 0 0 0 1px rgba(37, 99, 235, 0.14);
+      border: 1.5px solid rgb(var(--t-brand-600));
+      background: rgb(var(--t-brand-50) / 0.96);
+      box-shadow: 0 6px 16px -6px var(--t-glow-rgba), 0 0 0 1px rgb(var(--t-brand-600) / 0.14);
       opacity: 0;
       transform: translate3d(0, 0, 0) scale(0.99);
       transform-origin: center center;
@@ -243,9 +248,9 @@
       box-shadow: 0 6px 16px -6px rgba(244, 63, 94, 0.24), 0 0 0 1px rgba(244, 63, 94, 0.16);
     }
     .dark .opt-slider-pill {
-      border-color: #3b82f6;
-      background: rgba(30, 58, 138, 0.36);
-      box-shadow: 0 8px 20px -8px rgba(37, 99, 235, 0.42), 0 0 0 1px rgba(59, 130, 246, 0.24);
+      border-color: rgb(var(--t-brand-500));
+      background: rgb(var(--t-brand-900) / 0.48);
+      box-shadow: 0 8px 20px -8px var(--t-glow-rgba), 0 0 0 1px rgb(var(--t-brand-500) / 0.26);
     }
     .dark .opt-slider-pill[data-state="correct"] {
       border-color: #10b981;
@@ -256,6 +261,18 @@
       border-color: #f43f5e;
       background: rgba(136, 19, 55, 0.42);
       box-shadow: 0 8px 20px -8px rgba(244, 63, 94, 0.35), 0 0 0 1px rgba(244, 63, 94, 0.22);
+    }
+    /* Theme Studio Picker Cards */
+    .theme-swatch-card {
+      position: relative;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .theme-swatch-card:hover {
+      transform: translate3d(0, -1px, 0);
+    }
+    .theme-swatch-card.is-active {
+      border-color: rgb(var(--t-brand-600)) !important;
+      box-shadow: 0 0 0 2px rgb(var(--t-brand-500) / 0.28), 0 8px 20px -8px var(--t-glow-rgba);
     }
     .opt-btn {
       position: relative;
@@ -905,8 +922,8 @@
     }
     .sk-dot:hover { transform: scale(1.18); }
     .sk-dot.active {
-      background: rgba(37, 99, 235, 0.16);
-      border-color: #3b82f6;
+      background: rgb(var(--t-brand-500) / 0.18);
+      border-color: rgb(var(--t-brand-500));
       transform: scale(1.12);
     }
 
@@ -985,7 +1002,7 @@
       <div class="flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
         <!-- Brand -->
         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 pl-0.5">
-          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-brand-600 to-indigo-600 text-white flex items-center justify-center font-extrabold text-[11px] sm:text-xs shrink-0 shadow-md shadow-brand-600/30">
+          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full theme-grad-bg theme-brand-shadow text-white flex items-center justify-center font-extrabold text-[11px] sm:text-xs shrink-0">
             SI
           </div>
           <div class="min-w-0">
@@ -1021,6 +1038,10 @@
             <button id="langHi" data-lang="hi" class="lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full">हिं</button>
             <button id="langEn" data-lang="en" class="lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full">EN</button>
           </div>
+          <button id="themePickerBtn" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-full hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200" title="Change Color Theme (13 Time-Adaptive Themes)" aria-label="Change Color Theme">
+            <span id="themeSwatchDot" class="w-3.5 h-3.5 rounded-full ring-2 ring-white/80 dark:ring-slate-800 shadow-sm shrink-0" style="background: var(--t-swatch-dot);"></span>
+            <i data-lucide="palette" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          </button>
           <button id="soundToggle" class="p-1 sm:p-1.5 rounded-full hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200" title="Toggle Soft Sounds" aria-label="Toggle Soft Sounds">
             <i data-lucide="volume-2" class="w-3.5 h-3.5 sm:w-4 sm:h-4" id="soundOnIcon"></i>
             <i data-lucide="volume-x" class="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden" id="soundOffIcon"></i>
@@ -2370,7 +2391,7 @@ const DEFAULT_CA_PODCAST_SCRIPT = [
   { speaker: 'male', name: 'Aarav', text: 'Haan, sabse bada sawaal — Bihar Police ko Patna me President\'s Colour mila hai. India ka kaunsa number ka police force bana Bihar?' },
   { speaker: 'female', name: 'Ananya', text: '21st police force! 21 topo ki salaami se yaad rakh. Aur Banka-Siwan me 5,600 MW ke do proposed nuclear plants — BS matlab Banka-Siwan!' },
   { speaker: 'male', name: 'Aarav', text: 'Ek last rapid hit: Jehanabad ki Barabar aur Nagarjuni gufayein jo UNESCO tentative list me aayi hain — total kitni Mauryan caves hain?' },
-  { speaker: 'female', name: 'Ananya', text: '7 caves — 4 Ashoka ki aur 3 Dasharatha ki, Ajivika sect wali! Badhiya revision hua Aarav, ab neeche wale 10 CA MCQs solve karke score check karte hain!' }
+  { speaker: 'female', name: 'Ananya', text: '7 caves — 4 Ashoka ki aur 3 Dasharatha ki, Ajivika sect wali! Badhiya revision hua Aarav, ab aaj ke notes ek baar fatfat revise kar lete hain!' }
 ];
 
 // ============================================================
@@ -2383,6 +2404,7 @@ const DEFAULT_STATE = {
   tab: 'home',
   lang: 'both', // 'both' | 'hi' | 'en'
   dark: false,
+  colorTheme: 'ocean', // 'ocean' + 12 new time-adaptive themes
   reminderEnabled: true,
   dailyMode: 'practice', // 'practice' | 'exam'
   smartShuffle: true,
@@ -4768,6 +4790,332 @@ function getActiveTimeOfDay() {
   return 'night';
 }
 
+// ============================================================
+// 3B. TIME-ADAPTIVE COLOR THEME ENGINE (1 Default + 12 New = 13)
+// ============================================================
+
+const APP_THEMES = [
+  { id: 'ocean',   name: 'Ocean Classic',     hi: 'नीला सागर (Default)', h: 221, s: 82, ah: 243, as: 75, darkL: 52, btnL: 46, isDefault: true },
+  { id: 'emerald', name: 'Emerald Forest',    hi: 'वन पन्ना',            h: 158, s: 76, ah: 176, as: 72, darkL: 44, btnL: 34 },
+  { id: 'saffron', name: 'Saffron Gold',      hi: 'केसरिया स्वर्ण',      h: 28,  s: 90, ah: 12,  as: 86, darkL: 52, btnL: 42 },
+  { id: 'crimson', name: 'Ruby Crimson',      hi: 'माणिक लाल',           h: 348, s: 78, ah: 326, as: 72, darkL: 54, btnL: 44 },
+  { id: 'violet',  name: 'Royal Amethyst',    hi: 'शाही बैंगनी',         h: 268, s: 74, ah: 294, as: 68, darkL: 58, btnL: 48 },
+  { id: 'teal',    name: 'Peacock Teal',      hi: 'मयूर नील',            h: 189, s: 82, ah: 206, as: 78, darkL: 46, btnL: 35 },
+  { id: 'sakura',  name: 'Lotus Rose',        hi: 'कमल गुलाबी',          h: 332, s: 76, ah: 304, as: 66, darkL: 56, btnL: 45 },
+  { id: 'sunset',  name: 'Coral Horizon',     hi: 'संध्या प्रवाल',       h: 14,  s: 84, ah: 346, as: 76, darkL: 54, btnL: 44 },
+  { id: 'indigo',  name: 'Midnight Sapphire', hi: 'नीलम रात्रि',         h: 238, s: 74, ah: 264, as: 70, darkL: 58, btnL: 48 },
+  { id: 'mint',    name: 'Arctic Sage',       hi: 'शीतल पुदीना',         h: 168, s: 58, ah: 192, as: 62, darkL: 45, btnL: 33 },
+  { id: 'bronze',  name: 'Copper Sand',       hi: 'ताम्र बलुआ',          h: 22,  s: 66, ah: 38,  as: 70, darkL: 50, btnL: 39 },
+  { id: 'lime',    name: 'Matcha Citrus',     hi: 'माचा हरित',           h: 102, s: 56, ah: 148, as: 62, darkL: 42, btnL: 32 },
+  { id: 'slate',   name: 'Nordic Steel',      hi: 'धूसर इस्पात',         h: 215, s: 28, ah: 198, as: 36, darkL: 52, btnL: 38 }
+];
+
+const THEME_TOD_SHIFTS = {
+  dawn:   { hShift: 8,   sMul: 0.92, lShift: 2,  bgMixH: 20,  bgMixS: 88, label: 'Dawn',   hi: 'प्रातः' },
+  day:    { hShift: 0,   sMul: 1.00, lShift: 0,  bgMixH: null, bgMixS: 0, label: 'Day',    hi: 'दिन' },
+  sunset: { hShift: -10, sMul: 1.08, lShift: -1, bgMixH: 18,  bgMixS: 92, label: 'Sunset', hi: 'सूर्यास्त' },
+  dusk:   { hShift: 6,   sMul: 0.94, lShift: -3, bgMixH: 254, bgMixS: 68, label: 'Dusk',   hi: 'संध्या' },
+  night:  { hShift: 2,   sMul: 0.88, lShift: -2, bgMixH: 226, bgMixS: 56, label: 'Night',  hi: 'रात्रि' }
+};
+
+function clampVal(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function wrapHue(h) { return ((h % 360) + 360) % 360; }
+function lerpHue(h1, h2, t) {
+  let d = ((h2 - h1 + 540) % 360) - 180;
+  return wrapHue(h1 + d * t);
+}
+function hslToRgb(h, s, l) {
+  const hh = wrapHue(h) / 360;
+  const ss = clampVal(s, 0, 100) / 100;
+  const ll = clampVal(l, 0, 100) / 100;
+  if (ss === 0) {
+    const v = Math.round(ll * 255);
+    return [v, v, v];
+  }
+  const q = ll < 0.5 ? ll * (1 + ss) : ll + ss - ll * ss;
+  const p = 2 * ll - q;
+  const hue2rgb = (t) => {
+    let x = t;
+    if (x < 0) x += 1;
+    if (x > 1) x -= 1;
+    if (x < 1 / 6) return p + (q - p) * 6 * x;
+    if (x < 1 / 2) return q;
+    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
+    return p;
+  };
+  return [
+    Math.round(hue2rgb(hh + 1 / 3) * 255),
+    Math.round(hue2rgb(hh) * 255),
+    Math.round(hue2rgb(hh - 1 / 3) * 255)
+  ];
+}
+function rgbTrip(rgb) { return `${rgb[0]} ${rgb[1]} ${rgb[2]}`; }
+function rgbHex(rgb) { return '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join(''); }
+function rgbaStr(rgb, a) { return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`; }
+
+function getThemeDef(themeId) {
+  return APP_THEMES.find(t => t.id === themeId) || APP_THEMES[0];
+}
+
+function computeThemePalette(themeId, tod, isDark) {
+  const th = getThemeDef(themeId);
+  const sh = THEME_TOD_SHIFTS[tod] || THEME_TOD_SHIFTS.day;
+  const pHue = wrapHue(th.h + sh.hShift);
+  const aHue = wrapHue(th.ah + sh.hShift);
+  const pSat = clampVal(th.s * sh.sMul, 16, 94);
+  const aSat = clampVal(th.as * sh.sMul, 16, 92);
+  const bgBlendH = sh.bgMixH === null ? pHue : lerpHue(pHue, sh.bgMixH, tod === 'dawn' ? 0.38 : tod === 'sunset' ? 0.44 : tod === 'dusk' ? 0.48 : 0.34);
+  const bgBlendS = sh.bgMixH === null ? clampVal(pSat * 0.72, 16, 72) : clampVal(pSat * 0.55 + sh.bgMixS * 0.35, 18, 84);
+
+  const b600L = clampVal(th.btnL + sh.lShift, 28, 56);
+  const b500L = clampVal(th.darkL + sh.lShift, 38, 66);
+  const shades = {
+    50:  hslToRgb(pHue, clampVal(pSat * 0.95, 18, 92), 96),
+    100: hslToRgb(pHue, clampVal(pSat * 0.92, 18, 90), 92),
+    200: hslToRgb(pHue, clampVal(pSat * 0.88, 18, 88), 85),
+    300: hslToRgb(pHue, clampVal(pSat * 0.86, 18, 86), 75),
+    400: hslToRgb(pHue, clampVal(pSat * 0.92, 20, 90), clampVal(b500L + 10, 52, 74)),
+    500: hslToRgb(pHue, pSat, b500L),
+    600: hslToRgb(pHue, clampVal(pSat + 2, 20, 94), b600L),
+    700: hslToRgb(pHue, clampVal(pSat + 3, 20, 92), clampVal(b600L - 8, 22, 46)),
+    800: hslToRgb(pHue, clampVal(pSat, 18, 86), clampVal(b600L - 15, 17, 37)),
+    900: hslToRgb(pHue, clampVal(pSat * 0.88, 16, 78), 16)
+  };
+  const accent500 = hslToRgb(aHue, aSat, clampVal(b500L + 2, 40, 66));
+  const accent600 = hslToRgb(aHue, clampVal(aSat + 2, 20, 92), clampVal(b600L + 1, 28, 54));
+
+  let bgGrad, surfaceLight, surfaceDark, cardBorderLight, cardBorderDark, metaThemeColor;
+  if (!isDark) {
+    const c1 = tod === 'dawn'   ? hslToRgb(bgBlendH, clampVal(bgBlendS * 0.88, 20, 82), 93)
+             : tod === 'sunset' ? hslToRgb(bgBlendH, clampVal(bgBlendS * 0.92, 22, 86), 90)
+             : tod === 'dusk'   ? hslToRgb(bgBlendH, clampVal(bgBlendS * 0.72, 18, 68), 89)
+             : tod === 'night'  ? hslToRgb(bgBlendH, clampVal(bgBlendS * 0.65, 16, 62), 88)
+             : hslToRgb(pHue, clampVal(pSat * 0.78, 18, 76), 91);
+    const c2 = hslToRgb(pHue, clampVal(pSat * 0.68, 16, 68), tod === 'day' ? 95 : tod === 'dawn' ? 94 : 92);
+    const c3 = tod === 'sunset' ? hslToRgb(lerpHue(aHue, 295, 0.3), clampVal(aSat * 0.56, 14, 60), 92)
+             : tod === 'dawn'   ? hslToRgb(lerpHue(pHue, 340, 0.45), clampVal(pSat * 0.62, 16, 66), 94)
+             : tod === 'dusk'   ? hslToRgb(lerpHue(aHue, 245, 0.4), clampVal(aSat * 0.55, 16, 58), 90)
+             : tod === 'night'  ? hslToRgb(lerpHue(aHue, 228, 0.5), clampVal(aSat * 0.5, 14, 52), 91)
+             : hslToRgb(aHue, clampVal(aSat * 0.52, 14, 56), 95);
+    const c4 = hslToRgb(pHue, 24, tod === 'night' || tod === 'dusk' ? 94 : 97);
+    bgGrad = `linear-gradient(145deg, ${rgbHex(c1)} 0%, ${rgbHex(c2)} 38%, ${rgbHex(c3)} 76%, ${rgbHex(c4)} 100%)`;
+    surfaceLight = rgbaStr(hslToRgb(pHue, clampVal(pSat * 0.25, 4, 24), 99), 0.87);
+    surfaceDark = 'rgba(15, 23, 42, 0.85)';
+    cardBorderLight = rgbaStr(hslToRgb(pHue, clampVal(pSat * 0.45, 10, 44), 86), 0.72);
+    cardBorderDark = rgbaStr(shades[400], 0.18);
+    metaThemeColor = rgbHex(shades[700]);
+  } else {
+    const d1 = tod === 'dawn'   ? hslToRgb(bgBlendH, clampVal(bgBlendS * 0.52, 16, 50), 13)
+             : tod === 'sunset' ? hslToRgb(bgBlendH, clampVal(bgBlendS * 0.56, 18, 52), 12)
+             : tod === 'dusk'   ? hslToRgb(bgBlendH, clampVal(bgBlendS * 0.58, 18, 54), 11)
+             : tod === 'night'  ? hslToRgb(bgBlendH, clampVal(bgBlendS * 0.50, 14, 46), 7)
+             : hslToRgb(pHue, clampVal(pSat * 0.48, 14, 46), 11);
+    const d2 = hslToRgb(pHue, clampVal(pSat * 0.42, 12, 42), tod === 'night' ? 9 : 11);
+    const d3 = hslToRgb(aHue, clampVal(aSat * 0.36, 10, 38), tod === 'night' ? 5 : 8);
+    bgGrad = `linear-gradient(145deg, ${rgbHex(d1)} 0%, ${rgbHex(d2)} 50%, ${rgbHex(d3)} 100%)`;
+    surfaceLight = 'rgba(255, 255, 255, 0.87)';
+    surfaceDark = rgbaStr(hslToRgb(pHue, clampVal(pSat * 0.38, 10, 36), 11), 0.85);
+    cardBorderLight = 'rgba(255, 255, 255, 0.82)';
+    cardBorderDark = rgbaStr(shades[400], 0.22);
+    metaThemeColor = rgbHex(d1);
+  }
+
+  return {
+    theme: th,
+    tod,
+    pHue,
+    aHue,
+    pSat,
+    aSat,
+    bgBlendH,
+    shades,
+    accent500,
+    accent600,
+    bgGrad,
+    surfaceLight,
+    surfaceDark,
+    cardBorderLight,
+    cardBorderDark,
+    metaThemeColor,
+    gradPrimary: `linear-gradient(135deg, ${rgbHex(shades[600])} 0%, ${rgbHex(accent600)} 100%)`,
+    swatchDot: `linear-gradient(135deg, ${rgbHex(shades[500])} 0%, ${rgbHex(accent500)} 100%)`,
+    glowRgba: rgbaStr(shades[600], isDark ? 0.46 : 0.38),
+    hoverShadow: rgbaStr(shades[600], 0.18),
+    sky1: rgbHex(hslToRgb(bgBlendH, clampVal(bgBlendS * 0.9, 26, 86), tod === 'night' ? 7 : tod === 'dusk' ? 19 : tod === 'sunset' ? 48 : tod === 'dawn' ? 66 : 56)),
+    sky2: rgbHex(hslToRgb(lerpHue(pHue, aHue, 0.45), clampVal(pSat * 0.78, 22, 78), tod === 'night' ? 12 : tod === 'dusk' ? 34 : tod === 'sunset' ? 60 : tod === 'dawn' ? 78 : 70)),
+    sky3: rgbHex(hslToRgb(aHue, clampVal(aSat * 0.65, 20, 68), tod === 'night' ? 18 : tod === 'dusk' ? 46 : tod === 'sunset' ? 68 : tod === 'dawn' ? 86 : 86)),
+    m1: rgbHex(hslToRgb(pHue, clampVal(pSat * 0.46, 14, 48), tod === 'night' ? 10 : tod === 'dusk' ? 18 : tod === 'sunset' ? 23 : tod === 'dawn' ? 27 : 26)),
+    m2: rgbHex(hslToRgb(aHue, clampVal(aSat * 0.48, 14, 48), tod === 'night' ? 14 : tod === 'dusk' ? 24 : tod === 'sunset' ? 30 : tod === 'dawn' ? 34 : 33)),
+    m3: rgbHex(hslToRgb(pHue, clampVal(pSat * 0.5, 16, 48), tod === 'night' ? 7 : 15)),
+    horizonGlow: rgbaStr(hslToRgb(bgBlendH, clampVal(bgBlendS, 28, 92), tod === 'night' ? 50 : 62), isDark ? 0.15 : 0.2),
+    upperTint: rgbaStr(hslToRgb(aHue, clampVal(aSat * 0.85, 24, 82), isDark ? 34 : 58), isDark ? 0.2 : 0.14),
+    celHalo: rgbaStr(hslToRgb(lerpHue(pHue, 220, 0.5), 70, 88), isDark ? 0.36 : 0.3)
+  };
+}
+
+let activeThemePalette = null;
+let lastAutoTodApplied = '';
+
+function applyActiveColorTheme(tod, isDark) {
+  const themeId = (state && state.colorTheme) ? state.colorTheme : 'ocean';
+  const pal = computeThemePalette(themeId, tod, isDark);
+  activeThemePalette = pal;
+  lastAutoTodApplied = tod;
+  const rs = document.documentElement.style;
+  for (const k of ['50','100','200','300','400','500','600','700','800','900']) {
+    rs.setProperty(`--t-brand-${k}`, rgbTrip(pal.shades[k]));
+  }
+  rs.setProperty('--t-accent-500', rgbTrip(pal.accent500));
+  rs.setProperty('--t-accent-600', rgbTrip(pal.accent600));
+  rs.setProperty('--t-grad-primary', pal.gradPrimary);
+  rs.setProperty('--t-swatch-dot', pal.swatchDot);
+  rs.setProperty('--t-glow-rgba', pal.glowRgba);
+  rs.setProperty('--t-hover-shadow', pal.hoverShadow);
+  rs.setProperty('--t-bg-grad', pal.bgGrad);
+  rs.setProperty('--t-surface-light', pal.surfaceLight);
+  rs.setProperty('--t-surface-dark', pal.surfaceDark);
+  rs.setProperty('--t-card-border-light', pal.cardBorderLight);
+  rs.setProperty('--t-card-border-dark', pal.cardBorderDark);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', pal.metaThemeColor);
+  const dot = document.getElementById('themeSwatchDot');
+  if (dot) dot.style.background = pal.swatchDot;
+  return pal;
+}
+
+function getThemeTimeStripGradient(themeId, isDark) {
+  const stops = ['dawn', 'day', 'sunset', 'dusk', 'night'].map((t, i) => {
+    const p = computeThemePalette(themeId, t, isDark);
+    const col = isDark ? p.shades[500] : (t === 'dawn' || t === 'sunset' ? p.accent500 : p.shades[600]);
+    return `${rgbHex(col)} ${i * 25}%`;
+  });
+  return `linear-gradient(90deg, ${stops.join(', ')})`;
+}
+
+function openThemeStudioModal() {
+  const currentId = (state && state.colorTheme) ? state.colorTheme : 'ocean';
+  const currentScene = state.sceneMode || 'auto';
+  const activeTod = getActiveTimeOfDay();
+  const isDark = !!state.dark;
+  const activeDef = getThemeDef(currentId);
+  const todLabel = (THEME_TOD_SHIFTS[activeTod] || THEME_TOD_SHIFTS.day);
+
+  const bodyHtml = `
+    <div class="space-y-4">
+      <div class="p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/60 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+            <span>Active: ${escapeHtml(activeDef.name)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white theme-grad-bg">${todLabel.label} • ${todLabel.hi}</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Har theme samay (IST Dawn → Day → Sunset → Dusk → Night) ke saath apna tone auto shift karta hai.</p>
+        </div>
+        <button id="modalDarkSwitchBtn" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold flex items-center gap-1.5 hover:border-brand-400">
+          <i data-lucide="${isDark ? 'sun' : 'moon'}" class="w-3.5 h-3.5"></i>
+          <span>${isDark ? 'Light Mode' : 'Dark Mode'}</span>
+        </button>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Time-of-Day Tone Preview</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${[
+            ['auto', 'Auto (IST)'],
+            ['dawn', 'Dawn • प्रातः'],
+            ['day', 'Day • दिन'],
+            ['sunset', 'Sunset • सूर्यास्त'],
+            ['dusk', 'Dusk • संध्या'],
+            ['night', 'Night • रात्रि']
+          ].map(([val, lbl]) => `
+            <button data-modal-scene="${val}" class="modal-scene-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
+              currentScene === val
+                ? 'text-white border-transparent theme-grad-bg shadow-sm'
+                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-brand-400'
+            }">${lbl}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Choose Theme Color (${APP_THEMES.length} Time-Adaptive Themes)</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+          ${APP_THEMES.map(th => {
+            const p = computeThemePalette(th.id, activeTod, isDark);
+            const active = th.id === currentId;
+            return `
+              <button data-pick-theme="${th.id}" class="theme-swatch-card text-left p-2.5 rounded-2xl border bg-white dark:bg-slate-800/80 ${
+                active ? 'is-active border-brand-600' : 'border-slate-200 dark:border-slate-700 hover:border-brand-400'
+              }">
+                <div class="h-10 rounded-xl overflow-hidden border border-black/5 dark:border-white/10 shadow-inner relative" style="background: ${p.gradPrimary};">
+                  <div class="absolute inset-x-0 bottom-0 h-2.5" style="background: ${getThemeTimeStripGradient(th.id, isDark)};"></div>
+                  ${active ? `<span class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-white text-slate-900 flex items-center justify-center shadow text-[10px] font-black">✓</span>` : ''}
+                  ${th.isDefault ? `<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-black/30 text-white text-[9px] font-bold">Classic</span>` : ''}
+                </div>
+                <div class="mt-2 min-w-0">
+                  <div class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(th.name)}</div>
+                  <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">${escapeHtml(th.hi)}</div>
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+
+  const modalCard = document.getElementById('modalCard');
+  if (modalCard) {
+    modalCard.classList.remove('max-w-lg');
+    modalCard.classList.add('max-w-3xl');
+  }
+  openModal('🎨 Theme Studio — Time-Adaptive Colors', bodyHtml, `
+    <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-white theme-grad-bg shadow-sm">Done</button>
+  `, () => {
+    const mc = document.getElementById('modalCard');
+    if (mc) {
+      mc.classList.remove('max-w-3xl');
+      mc.classList.add('max-w-lg');
+    }
+  });
+
+  const mb = document.getElementById('modalBody');
+  if (!mb) return;
+  mb.querySelectorAll('[data-pick-theme]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tid = btn.dataset.pickTheme;
+      playSoftSound('click');
+      state.colorTheme = tid;
+      saveState();
+      applyThemeAndLangUI();
+      if (!activeQuiz && state.tab === 'home') renderApp();
+      openThemeStudioModal();
+      const chosen = getThemeDef(tid);
+      showToast(`🎨 ${chosen.name} theme applied (${THEME_TOD_SHIFTS[getActiveTimeOfDay()].label} tone)`, 'success');
+    });
+  });
+  mb.querySelectorAll('[data-modal-scene]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      playSoftSound('click');
+      state.sceneMode = btn.dataset.modalScene;
+      saveState();
+      applyThemeAndLangUI();
+      if (!activeQuiz && state.tab === 'home') renderApp();
+      openThemeStudioModal();
+    });
+  });
+  const ds = document.getElementById('modalDarkSwitchBtn');
+  if (ds) {
+    ds.addEventListener('click', () => {
+      playSoftSound('click');
+      state.dark = !state.dark;
+      saveState();
+      applyThemeAndLangUI();
+      if (!activeQuiz && state.tab === 'home') renderApp();
+      openThemeStudioModal();
+    });
+  }
+}
+
 function renderFullPageMountainBackdrop() {
   const host = document.getElementById('mountainBackdrop');
   if (!host) return;
@@ -5054,7 +5402,14 @@ function getRealisticSkyConfig(tod, isDark) {
       nightLike: true
     }
   };
-  return configs[tod] || configs.night;
+  const base = configs[tod] || configs.night;
+  const pal = activeThemePalette || computeThemePalette((state && state.colorTheme) || 'ocean', tod, isDark);
+  return {
+    ...base,
+    horizonGlow: pal.horizonGlow || base.horizonGlow,
+    upperTint: pal.upperTint || base.upperTint,
+    celHalo: pal.celHalo || base.celHalo
+  };
 }
 
 function renderAmbientAuroraBackdrop() {
@@ -5418,7 +5773,10 @@ function renderAmbientAuroraBackdrop() {
 }
 function applySceneTheme() {
   const tod = getActiveTimeOfDay();
+  const isDark = !!state.dark;
   document.body.setAttribute('data-tod', tod);
+  document.body.setAttribute('data-theme', (state && state.colorTheme) ? state.colorTheme : 'ocean');
+  applyActiveColorTheme(tod, isDark);
   const onIcon = document.getElementById('soundOnIcon');
   const offIcon = document.getElementById('soundOffIcon');
   if (onIcon && offIcon) {
@@ -5491,7 +5849,12 @@ function renderMountainHeroCard() {
     dusk:   { sky1: '#1e1b4b', sky2: '#4338ca', sky3: '#7c3aed', m1: '#1e293b', m2: '#312e81', m3: '#0f172a', snow: '#e0e7ff', orb: '#e2e8f0', orbX: 640, orbY: 58, stars: 0.75, label: 'Dusk • संध्या' },
     night:  { sky1: '#020617', sky2: '#0f172a', sky3: '#1e293b', m1: '#0f172a', m2: '#1e293b', m3: '#020617', snow: '#cbd5e1', orb: '#f8fafc', orbX: 660, orbY: 50, stars: 1, label: 'Night • रात्रि' }
   };
-  const pal = palettes[tod] || palettes.day;
+  const basePal = palettes[tod] || palettes.day;
+  const activeThId = (state && state.colorTheme) ? state.colorTheme : 'ocean';
+  const tp = activeThemePalette || computeThemePalette(activeThId, tod, !!state.dark);
+  const pal = (activeThId === 'ocean')
+    ? basePal
+    : { ...basePal, sky1: tp.sky1, sky2: tp.sky2, sky3: tp.sky3, m1: tp.m1, m2: tp.m2, m3: tp.m3 };
   const isWarmLit = tod === 'sunset' || tod === 'dusk' || tod === 'night' || tod === 'dawn';
 
   const dailyChecklist = [
@@ -5795,7 +6158,7 @@ function applyThemeAndLangUI() {
     const active = btn.dataset.lang === state.lang;
     btn.className = `lang-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full ${
       active
-        ? 'bg-gradient-to-r from-brand-600 to-indigo-600 text-white shadow-sm'
+        ? 'theme-grad-bg theme-brand-shadow text-white'
         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
     }`;
   });
@@ -5816,7 +6179,7 @@ function applyThemeAndLangUI() {
     const active = !activeQuiz && btn.dataset.tab === state.tab;
     btn.className = `mnav-btn floating-tab-pill flex flex-col items-center justify-center py-1.5 rounded-full text-[10px] font-semibold ${
       active
-        ? 'bg-gradient-to-r from-brand-600 to-indigo-600 text-white shadow-md shadow-brand-600/30'
+        ? 'theme-grad-bg theme-brand-shadow text-white'
         : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800/70'
     }`;
   });
@@ -6645,13 +7008,9 @@ function renderCaView(container) {
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">10 Bilingual Notes + Memory Tricks</span>
               </div>
               <h2 class="text-lg font-extrabold truncate">Daily PIB & Current Affairs — ${escapeHtml(headingLabel)}</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Roz 10 PIB + Bihar + National notes (with yaad rakhne ki trick), 10 CA MCQs aur Interactive Audio Podcast auto-update hota hai.</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Roz 10 PIB + Bihar + National notes (with yaad rakhne ki trick) aur Interactive Audio Quiz auto-update hota hai.</p>
             </div>
           </div>
-          <button id="startCaQuizBtn" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-bold shadow-xs flex items-center gap-1.5">
-            <i data-lucide="zap" class="w-4 h-4"></i>
-            <span>Play CA MCQ Quiz (${caQuestions.length} Qs)</span>
-          </button>
         </div>
         ${items.length ? `
           <div class="overflow-hidden rounded-xl bg-orange-50/80 dark:bg-slate-800/80 border border-orange-200/70 dark:border-slate-700 py-1.5 px-2">
@@ -6952,19 +7311,22 @@ function renderCaView(container) {
   });
   document.getElementById('caViewDetailed').addEventListener('click', () => { state.caView = 'detailed'; renderApp(); });
   document.getElementById('caViewOneliner').addEventListener('click', () => { state.caView = 'oneliner'; renderApp(); });
-  document.getElementById('startCaQuizBtn').addEventListener('click', () => {
-    if (!caQuestions.length) {
-      showToast('Is date ke liye koi CA MCQ available nahi hai.', 'warn');
-      return;
-    }
-    launchQuiz({
-      title: `Current Affairs Quiz — ${headingLabel}`,
-      mode: 'practice',
-      setKey: null,
-      questions: seededShuffle(caQuestions, 'ca_' + Date.now()),
-      timerSec: caQuestions.length * 60
+  const startCaBtn = document.getElementById('startCaQuizBtn');
+  if (startCaBtn) {
+    startCaBtn.addEventListener('click', () => {
+      if (!caQuestions.length) {
+        showToast('Is date ke liye koi CA MCQ available nahi hai.', 'warn');
+        return;
+      }
+      launchQuiz({
+        title: `Current Affairs Quiz — ${headingLabel}`,
+        mode: 'practice',
+        setKey: null,
+        questions: seededShuffle(caQuestions, 'ca_' + Date.now()),
+        timerSec: caQuestions.length * 60
+      });
     });
-  });
+  }
 }
 
 // ============================================================
@@ -8934,6 +9296,23 @@ document.addEventListener('DOMContentLoaded', () => {
       renderApp();
     });
   });
+
+  const themeBtn = document.getElementById('themePickerBtn');
+  if (themeBtn) {
+    themeBtn.addEventListener('click', () => {
+      playSoftSound('click');
+      openThemeStudioModal();
+    });
+  }
+  // Auto-update theme tone when real IST clock crosses Dawn/Day/Sunset/Dusk/Night
+  setInterval(() => {
+    if ((state.sceneMode || 'auto') !== 'auto') return;
+    const nowTod = getActiveTimeOfDay();
+    if (nowTod !== lastAutoTodApplied) {
+      applySceneTheme();
+      if (!activeQuiz && state.tab === 'home') renderApp();
+    }
+  }, 60000);
 
   document.getElementById('soundToggle').addEventListener('click', () => {
     state.soundMuted = !state.soundMuted;
