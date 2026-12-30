@@ -617,12 +617,18 @@
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
-      transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.2s ease;
+      transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.18s ease;
     }
     #modalOverlay.modal-open {
       opacity: 1;
       visibility: visible;
       pointer-events: auto;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    .perf-card {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 180px;
     }
     #modalCard {
       transform: translate3d(0, 14px, 0) scale(0.95);
@@ -1135,7 +1141,7 @@
   <div id="toastBox" class="fixed top-20 right-3 left-3 sm:left-auto sm:w-96 z-50 pointer-events-none flex flex-col gap-2"></div>
 
   <!-- Generic Modal Overlay -->
-  <div id="modalOverlay" class="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm items-center justify-center p-4" aria-hidden="true">
+  <div id="modalOverlay" class="fixed inset-0 z-50 bg-slate-950/55 items-center justify-center p-4" aria-hidden="true">
     <div id="modalCard" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden">
       <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <h3 id="modalTitle" class="font-bold text-base"></h3>
@@ -5043,7 +5049,7 @@ function openThemeStudioModal() {
             ['dusk', 'Dusk • संध्या'],
             ['night', 'Night • रात्रि']
           ].map(([val, lbl]) => `
-            <button data-modal-scene="${val}" class="modal-scene-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
+            <button data-modal-scene="${val}" class="modal-scene-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
               currentScene === val
                 ? 'text-white border-transparent theme-grad-bg shadow-sm'
                 : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-brand-400'
@@ -5062,9 +5068,9 @@ function openThemeStudioModal() {
               <button data-pick-theme="${th.id}" class="theme-swatch-card text-left p-2.5 rounded-2xl border bg-white dark:bg-slate-800/80 ${
                 active ? 'is-active border-brand-600' : 'border-slate-200 dark:border-slate-700 hover:border-brand-400'
               }">
-                <div class="h-10 rounded-xl overflow-hidden border border-black/5 dark:border-white/10 shadow-inner relative" style="background: ${p.gradPrimary};">
-                  <div class="absolute inset-x-0 bottom-0 h-2.5" style="background: ${getThemeTimeStripGradient(th.id, isDark)};"></div>
-                  ${active ? `<span class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-white text-slate-900 flex items-center justify-center shadow text-[10px] font-black">✓</span>` : ''}
+                <div data-swatch-bg="${th.id}" class="h-10 rounded-xl overflow-hidden border border-black/5 dark:border-white/10 shadow-inner relative" style="background: ${p.gradPrimary};">
+                  <div data-swatch-strip="${th.id}" class="absolute inset-x-0 bottom-0 h-2.5" style="background: ${getThemeTimeStripGradient(th.id, isDark)};"></div>
+                  <span data-swatch-check="${th.id}" class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-white text-slate-900 items-center justify-center shadow text-[10px] font-black ${active ? 'flex' : 'hidden'}">✓</span>
                   ${th.isDefault ? `<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-black/30 text-white text-[9px] font-bold">Classic</span>` : ''}
                 </div>
                 <div class="mt-2 min-w-0">
@@ -5084,6 +5090,7 @@ function openThemeStudioModal() {
     modalCard.classList.remove('max-w-lg');
     modalCard.classList.add('max-w-3xl');
   }
+  let dirtyBgHome = false;
   openModal('🎨 Theme Studio — Time-Adaptive Colors', bodyHtml, `
     <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-white theme-grad-bg shadow-sm">Done</button>
   `, () => {
@@ -5092,19 +5099,67 @@ function openThemeStudioModal() {
       mc.classList.remove('max-w-3xl');
       mc.classList.add('max-w-lg');
     }
+    if (dirtyBgHome && !activeQuiz && state.tab === 'home') {
+      dirtyBgHome = false;
+      renderApp();
+    }
   });
 
   const mb = document.getElementById('modalBody');
   if (!mb) return;
+  const syncModalInPlace = () => {
+    const cid = (state && state.colorTheme) ? state.colorTheme : 'ocean';
+    const cScene = state.sceneMode || 'auto';
+    const tod = getActiveTimeOfDay();
+    const dark = !!state.dark;
+    const def = getThemeDef(cid);
+    const tl = THEME_TOD_SHIFTS[tod] || THEME_TOD_SHIFTS.day;
+    const headerSpan = mb.querySelector('.text-xs.font-extrabold span:first-child');
+    if (headerSpan) headerSpan.textContent = `Active: ${def.name}`;
+    const todBadge = mb.querySelector('.text-xs.font-extrabold .theme-grad-bg');
+    if (todBadge) todBadge.textContent = `${tl.label} • ${tl.hi}`;
+    const dsLbl = mb.querySelector('#modalDarkSwitchBtn span');
+    if (dsLbl) dsLbl.textContent = dark ? 'Light Mode' : 'Dark Mode';
+    mb.querySelectorAll('[data-modal-scene]').forEach(el => {
+      const act = el.dataset.modalScene === cScene;
+      el.className = `modal-scene-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
+        act
+          ? 'text-white border-transparent theme-grad-bg shadow-sm'
+          : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-brand-400'
+      }`;
+    });
+    mb.querySelectorAll('[data-pick-theme]').forEach(el => {
+      const id = el.dataset.pickTheme;
+      const act = id === cid;
+      el.classList.toggle('is-active', act);
+      el.classList.toggle('border-brand-600', act);
+      el.classList.toggle('border-slate-200', !act);
+      el.classList.toggle('dark:border-slate-700', !act);
+      const p = computeThemePalette(id, tod, dark);
+      const bgEl = el.querySelector(`[data-swatch-bg="${id}"]`);
+      if (bgEl) bgEl.style.background = p.gradPrimary;
+      const stEl = el.querySelector(`[data-swatch-strip="${id}"]`);
+      if (stEl) stEl.style.background = getThemeTimeStripGradient(id, dark);
+      const ckEl = el.querySelector(`[data-swatch-check="${id}"]`);
+      if (ckEl) {
+        ckEl.classList.toggle('flex', act);
+        ckEl.classList.toggle('hidden', !act);
+      }
+    });
+  };
+  const deferSave = () => {
+    clearTimeout(window.__themeSaveTimer);
+    window.__themeSaveTimer = setTimeout(() => saveState(), 180);
+  };
   mb.querySelectorAll('[data-pick-theme]').forEach(btn => {
     btn.addEventListener('click', () => {
       const tid = btn.dataset.pickTheme;
       playSoftSound('click');
       state.colorTheme = tid;
-      saveState();
+      dirtyBgHome = true;
       applyThemeAndLangUI();
-      if (!activeQuiz && state.tab === 'home') renderApp();
-      openThemeStudioModal();
+      syncModalInPlace();
+      deferSave();
       const chosen = getThemeDef(tid);
       showToast(`🎨 ${chosen.name} theme applied (${THEME_TOD_SHIFTS[getActiveTimeOfDay()].label} tone)`, 'success');
     });
@@ -5113,10 +5168,10 @@ function openThemeStudioModal() {
     btn.addEventListener('click', () => {
       playSoftSound('click');
       state.sceneMode = btn.dataset.modalScene;
-      saveState();
+      dirtyBgHome = true;
       applyThemeAndLangUI();
-      if (!activeQuiz && state.tab === 'home') renderApp();
-      openThemeStudioModal();
+      syncModalInPlace();
+      deferSave();
     });
   });
   const ds = document.getElementById('modalDarkSwitchBtn');
@@ -5124,10 +5179,10 @@ function openThemeStudioModal() {
     ds.addEventListener('click', () => {
       playSoftSound('click');
       state.dark = !state.dark;
-      saveState();
+      dirtyBgHome = true;
       applyThemeAndLangUI();
-      if (!activeQuiz && state.tab === 'home') renderApp();
-      openThemeStudioModal();
+      syncModalInPlace();
+      deferSave();
     });
   }
 }
@@ -5305,6 +5360,23 @@ function startHeroSkyBirds(tod) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
+  const updateCanvasSize = () => {
+    const r = canvas.getBoundingClientRect();
+    const nw = Math.round(r.width || 0);
+    const nh = Math.round(r.height || 0);
+    if (nw > 100 && nh > 80 && (nw !== w || nh !== h)) {
+      w = nw; h = nh;
+      canvas.width = w; canvas.height = h;
+    }
+  };
+  let ro = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    ro = new ResizeObserver(updateCanvasSize);
+    ro.observe(canvas);
+  } else {
+    window.addEventListener('resize', updateCanvasSize);
+  }
+
   // Natural staggered flock soaring across the upper sky only
   const birds = Array.from({ length: 6 }, (_, i) => ({
     x: w * 0.16 + i * 24,
@@ -5319,6 +5391,8 @@ function startHeroSkyBirds(tod) {
 
   const step = (now = 0) => {
     if (!document.body.contains(canvas)) {
+      if (ro) ro.disconnect();
+      else window.removeEventListener('resize', updateCanvasSize);
       stopHeroSkyBirds();
       return;
     }
@@ -5331,14 +5405,6 @@ function startHeroSkyBirds(tod) {
       return;
     }
     lastTs = now;
-
-    const r = canvas.getBoundingClientRect();
-    const nw = Math.round(r.width || 0);
-    const nh = Math.round(r.height || 0);
-    if (nw > 100 && nh > 80 && (nw !== w || nh !== h)) {
-      w = nw; h = nh;
-      canvas.width = w; canvas.height = h;
-    }
 
     ctx.clearRect(0, 0, w, h);
     ctx.strokeStyle = strokeCol;
@@ -6068,10 +6134,10 @@ function renderMountainHeroCard() {
 
         <!-- Scene Overlay Badge -->
         <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
-          <span class="px-2.5 py-1 rounded-full bg-slate-950/55 backdrop-blur text-white text-[11px] font-semibold">
+          <span class="px-2.5 py-1 rounded-full bg-slate-950/65 text-white text-[11px] font-semibold">
             🏔️ ${pal.label} • Summit Progress: ${climbPct}%
           </span>
-          <span class="px-2.5 py-1 rounded-full bg-slate-950/55 backdrop-blur text-amber-200 text-[11px] font-semibold hidden sm:inline">
+          <span class="px-2.5 py-1 rounded-full bg-slate-950/65 text-amber-200 text-[11px] font-semibold hidden sm:inline">
             Tap Climber for Boost ✨
           </span>
         </div>
@@ -6154,9 +6220,10 @@ function syncNavPillSliders() {
       slider.style.height = `${h}px`;
       slider.style.transform = `translate3d(${x}px, ${y}px, 0)`;
       slider.style.opacity = '1';
-      void slider.offsetWidth;
-      slider.style.transition = prevTrans;
       slider.dataset.placed = '1';
+      requestAnimationFrame(() => {
+        slider.style.transition = prevTrans;
+      });
     } else {
       slider.style.width = `${w}px`;
       slider.style.height = `${h}px`;
@@ -6298,7 +6365,7 @@ function renderHomeView(container) {
             <div class="flex items-center gap-1.5">
               <button id="resumeSlidePrevBtn" type="button" class="w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center text-xs font-bold hover:border-indigo-400" aria-label="Previous unfinished quiz">‹</button>
               <div id="resumeSlideDots" class="flex items-center gap-1">
-                ${savedSessions.map((_, di) => `<button type="button" data-slide-idx="${di}" class="resume-dot h-1.5 rounded-full transition-all ${di === 0 ? 'w-4 bg-indigo-600 dark:bg-indigo-400' : 'w-1.5 bg-slate-300 dark:bg-slate-600'}" aria-label="Quiz slide ${di + 1}"></button>`).join('')}
+                ${savedSessions.map((_, di) => `<button type="button" data-slide-idx="${di}" class="resume-dot h-1.5 rounded-full transition-colors ${di === 0 ? 'w-4 bg-indigo-600 dark:bg-indigo-400' : 'w-1.5 bg-slate-300 dark:bg-slate-600'}" aria-label="Quiz slide ${di + 1}"></button>`).join('')}
               </div>
               <button id="resumeSlideNextBtn" type="button" class="w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center text-xs font-bold hover:border-indigo-400" aria-label="Next unfinished quiz">›</button>
             </div>
@@ -6345,7 +6412,7 @@ function renderHomeView(container) {
         <div class="flex flex-wrap items-start justify-between gap-4 relative z-10">
           <div class="space-y-1.5 max-w-xl">
             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-xs font-semibold">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
               <span>BPSSC 2026 Mains Trend • Sample Set 3 Pattern</span>
             </div>
             <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">
@@ -6355,7 +6422,7 @@ function renderHomeView(container) {
               Full 100 Questions • 200 Marks • 2 Hours • -0.2 Negative • Balanced A/B/C/D Shuffle • Total Bank: ${allQ.length} Verified BPSSC/BPSC Qs
             </p>
           </div>
-          <div class="bg-slate-950/30 backdrop-blur rounded-2xl px-4 py-3 text-center border border-white/15 w-full sm:w-auto shrink-0">
+          <div class="bg-slate-950/40 rounded-2xl px-4 py-3 text-center border border-white/15 w-full sm:w-auto shrink-0">
             <p class="text-[11px] uppercase tracking-wider text-blue-200 font-semibold">
               ${cd.isLiveToday ? 'Next 5:00 PM Set In' : 'Unlocks at 5:00 PM IST'}
             </p>
@@ -6767,7 +6834,7 @@ function renderNcertView(container) {
           const count = allQ.filter(q => q.subject === key).length;
           const active = state.ncertSubject === key;
           return `
-            <button data-subj="${key}" style="animation-delay:${sIdx * 45}ms" class="subj-card stagger-card glass-card-hover p-3 rounded-2xl border text-left transition-all ${
+            <button data-subj="${key}" class="subj-card glass-card-hover p-3 rounded-2xl border text-left transition-colors ${
               active
                 ? 'bg-brand-600 text-white border-brand-600 shadow-md'
                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-brand-400'
@@ -7411,7 +7478,7 @@ function renderArchiveView(container) {
                 <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">Auto-saved forever in GitHub</span>
               </div>
               ${hostedArchiveManifest.map((m, idx) => `
-                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+                <div class="perf-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div class="flex items-center gap-2 flex-wrap">
@@ -7420,7 +7487,7 @@ function renderArchiveView(container) {
                         <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(m.folder)}/</span>
                       </div>
                       <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Mains: ${m.mains_count || 100} Qs • Section-wise PYQ+NCERT: ${m.section_count || 0} Qs • CA: ${m.ca_notes_count || 0} Notes + ${m.ca_mcq_count || 10} MCQs
+                        Mains: ${m.mains_count || 100} Qs • Section-wise PYQ+NCERT: ${m.section_count || 0} Qs • CA: ${m.ca_notes_count || 0} Notes${m.ca_mcq_count ? ` + ${m.ca_mcq_count} MCQs` : ''}
                       </p>
                     </div>
                   </div>
@@ -7435,7 +7502,7 @@ function renderArchiveView(container) {
                       Section-wise (${m.section_count || 0} Qs)
                     </button>
                     <button data-fdate="${escapeHtml(m.date)}" class="folder-ca-btn px-3 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-xs font-bold">
-                      CA Notes + ${m.ca_mcq_count || 10}Q
+                      ${m.ca_mcq_count ? `CA Notes + ${m.ca_mcq_count}Q` : 'CA Notes'}
                     </button>
                   </div>
                 </div>
@@ -7446,7 +7513,7 @@ function renderArchiveView(container) {
           <div class="space-y-3">
             <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Built-in &amp; Recent Sets</h3>
           ${Object.entries(state.archiveHistory).map(([dateKey, meta]) => `
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="perf-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div class="flex items-center gap-2">
                   <span class="font-bold text-sm">Daily Mains Set #${meta.setNo}</span>
@@ -7586,7 +7653,7 @@ function renderSavedQuestionList(list, kind) {
     `;
   }
   return list.map(q => `
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2">
+    <div class="perf-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2">
       <div class="flex items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${SUBJECT_META[q.subject]?.en || q.subject}</span>
@@ -7706,7 +7773,7 @@ function renderAnalyticsView(container) {
                 <span>${rec.attempted > 0 ? `${pct}% (${rec.correct}/${rec.attempted})` : 'Not tested yet'}</span>
               </div>
               <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                <div class="h-full rounded-full bg-brand-600 transition-all" style="width: ${pct}%"></div>
+                <div class="h-full rounded-full bg-brand-600" style="width: ${pct}%"></div>
               </div>
             </div>
           `;
@@ -7754,6 +7821,8 @@ function renderAnalyticsView(container) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        resizeDelay: 120,
+        animation: { duration: 220, easing: 'easeOutQuart' },
         plugins: { legend: { display: false } },
         scales: {
           y: {
@@ -8558,8 +8627,8 @@ function renderQuizQuestion(direction = 'none') {
       </div>
       <div class="flex items-center gap-1.5 shrink-0 ml-auto">
         <div id="quizCardLangToggle" class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-extrabold" role="group" aria-label="Switch Question Language">
-          <button type="button" data-qlang="hi" class="qlang-btn px-2 py-0.5 rounded-md transition-all ${qLang === 'hi' ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">हिं</button>
-          <button type="button" data-qlang="en" class="qlang-btn px-2 py-0.5 rounded-md transition-all ${qLang === 'en' ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">EN</button>
+          <button type="button" data-qlang="hi" class="qlang-btn px-2 py-0.5 rounded-md transition-colors ${qLang === 'hi' ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">हिं</button>
+          <button type="button" data-qlang="en" class="qlang-btn px-2 py-0.5 rounded-md transition-colors ${qLang === 'en' ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">EN</button>
         </div>
         <button id="bmToggleBtn" class="p-1.5 rounded-lg border ${isBookmarked ? 'bg-amber-50 border-amber-300 text-amber-600 dark:bg-amber-950/40 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700 text-slate-400 hover:text-amber-500'}" title="Bookmark Question" aria-label="Bookmark Question">
           <i data-lucide="bookmark" class="w-4 h-4 ${isBookmarked ? 'fill-current' : ''}"></i>
@@ -9378,8 +9447,7 @@ document.addEventListener('DOMContentLoaded', () => {
     playSoftSound('click');
     const db = e.currentTarget;
     db.classList.remove('theme-pop');
-    void db.offsetWidth;
-    db.classList.add('theme-pop');
+    requestAnimationFrame(() => db.classList.add('theme-pop'));
     state.dark = !state.dark;
     saveState();
     renderApp();
