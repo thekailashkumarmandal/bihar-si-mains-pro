@@ -405,6 +405,126 @@
     .exp-collapse-pad {
       padding-top: 1rem;
     }
+    /* Zero-jitter WAAPI height-animated explanation panel for iPad Safari/WebKit */
+    .quiz-exp-panel {
+      height: 0;
+      overflow: hidden;
+      will-change: height;
+    }
+    .quiz-exp-panel.open {
+      height: auto;
+      overflow: visible;
+    }
+    .quiz-exp-panel .exp-collapse-inner {
+      will-change: transform, opacity;
+      transform: translate3d(0, 0, 0);
+    }
+    /* Equal-contrast colorful bold explanation highlights (HI + EN, Light & Dark) */
+    .exp-lang-block {
+      color: #0f172a;
+      font-size: 0.84rem;
+      line-height: 1.65;
+      font-weight: 500;
+    }
+    @media (min-width: 640px) {
+      .exp-lang-block {
+        font-size: 0.9rem;
+      }
+    }
+    .dark .exp-lang-block {
+      color: #f1f5f9;
+    }
+    .exp-lang-divider {
+      border-top: 1px solid rgba(100, 116, 139, 0.24);
+      margin-top: 0.65rem;
+      padding-top: 0.65rem;
+    }
+    .dark .exp-lang-divider {
+      border-top-color: rgba(148, 163, 184, 0.24);
+    }
+    .exp-lang-badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.625rem;
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 0.2rem 0.38rem;
+      border-radius: 0.375rem;
+      margin-right: 0.38rem;
+      vertical-align: 1px;
+    }
+    .exp-lang-badge-hi {
+      background: rgba(249, 115, 22, 0.14);
+      color: #c2410c;
+    }
+    .dark .exp-lang-badge-hi {
+      background: rgba(251, 146, 60, 0.2);
+      color: #fdba74;
+    }
+    .exp-lang-badge-en {
+      background: rgba(37, 99, 235, 0.13);
+      color: #1d4ed8;
+    }
+    .dark .exp-lang-badge-en {
+      background: rgba(96, 165, 250, 0.2);
+      color: #93c5fd;
+    }
+    .exp-hl-ref {
+      font-weight: 800;
+      color: #1d4ed8;
+      background: rgba(59, 130, 246, 0.1);
+      padding: 0.02rem 0.26rem;
+      border-radius: 0.3rem;
+    }
+    .dark .exp-hl-ref {
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.2);
+    }
+    .exp-hl-year {
+      font-weight: 800;
+      color: #b45309;
+      background: rgba(245, 158, 11, 0.13);
+      padding: 0.02rem 0.26rem;
+      border-radius: 0.3rem;
+    }
+    .dark .exp-hl-year {
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.2);
+    }
+    .exp-hl-term {
+      font-weight: 800;
+      color: #047857;
+      background: rgba(16, 185, 129, 0.11);
+      padding: 0.02rem 0.26rem;
+      border-radius: 0.3rem;
+    }
+    .dark .exp-hl-term {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.18);
+    }
+    .exp-hl-warn {
+      font-weight: 800;
+      color: #be123c;
+      background: rgba(244, 63, 94, 0.11);
+      padding: 0.02rem 0.28rem;
+      border-radius: 0.3rem;
+    }
+    .dark .exp-hl-warn {
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.22);
+    }
+    .exp-hl-acro {
+      font-weight: 800;
+      color: #6d28d9;
+      background: rgba(139, 92, 246, 0.11);
+      padding: 0.02rem 0.24rem;
+      border-radius: 0.3rem;
+    }
+    .dark .exp-hl-acro {
+      color: #c4b5fd;
+      background: rgba(139, 92, 246, 0.22);
+    }
     .quiz-slide-next {
       animation: quizSlideNext 0.21s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
@@ -2528,6 +2648,47 @@ function renderBi(hiText, enText, clsHi = '', clsEn = '') {
   if (state.lang === 'hi') return `<span class="${clsHi}">${escapeHtml(hiText)}</span>`;
   if (state.lang === 'en') return `<span class="${clsEn}">${escapeHtml(enText)}</span>`;
   return `<span class="block ${clsHi}">${escapeHtml(hiText)}</span><span class="block text-slate-600 dark:text-slate-400 text-[0.92em] mt-0.5 ${clsEn}">${escapeHtml(enText)}</span>`;
+}
+
+const EXP_RICH_REGEX = new RegExp([
+  // 1. Warning / trap / exam-alert callouts
+  `(?<warn>(?:कथन\\s*\\d+\\s*(?:गलत|असत्य)\\s*है|कारण\\s*\\(R\\)\\s*(?:गलत|असत्य)\\s*है|Statements?\\s*\\d+\\s+(?:is|are)\\s+(?:false|incorrect|wrong)|Reason\\s*\\(R\\)\\s+is\\s+(?:false|incorrect|wrong)|(?:महत्वपूर्ण|परीक्षा|परीक्षोपयोगी|उच्च-उपयोगी)\\s+तथ्य\\s*:|ध्यान\\s+रहे|निलंबित\\s+नहीं|धन\\s+विधेयक\\s+नहीं\\s+माना\\s+जाता|cannot\\s+be\\s+suspended|not\\s+deemed\\s+a\\s+Money\\s+Bill))`,
+  // 2. Articles, Sections, Parts, Schedules, Amendments
+  `(?<ref>(?:अनुच्छेद\\s*\\d+(?:\\(\\d+\\))?(?:\\s*(?:[-–,]|व|और)\\s*\\d+(?:\\(\\d+\\))?)*|Articles?\\s*\\d+(?:\\(\\d+\\))?(?:[-–]\\(\\d+\\))?(?:\\s*(?:,|and|&amp;)\\s*\\d+(?:\\(\\d+\\))?)*|धारा(?:एं|एँ)?\\s*\\d+|Sections?\\s*\\d+|भाग[-–\\s]*(?:IX|VIII|VII|VI|IV|III|II|V|X|\\d+)|Part\\s+(?:IX|VIII|VII|VI|IV|III|II|V|X|\\d+)|(?:पहली|दूसरी|तीसरी|चौथी|पाँचवीं|छठी|सातवीं|आठवीं|नौवीं|दसवीं|ग्यारहवीं|बारहवीं|\\d+वीं)\\s*अनुसूची|(?:First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth|\\d+(?:st|nd|rd|th))\\s+Schedule|\\d+(?:वाँ|वां|वें)\\s*संविधान\\s*संशोधन|\\d+(?:st|nd|rd|th)\\s+(?:Constitutional\\s+)?Amendment))`,
+  // 3. Quoted key terms, book titles, slogans & concepts (single/double/curly)
+  `(?<term>(?<![A-Za-z0-9_\\u0900-\\u097F])(?:'[^'\\n]{2,48}'|‘[^’\\n]{2,48}’|&quot;(?:(?!&quot;)[^\\n]){2,48}&quot;|“[^”\\n]{2,48}”))`,
+  // 4. Dates, years, currency, percentages & units
+  `(?<year>(?:₹\\s?\\d[\\d,.]*(?:\\s*(?:लाख|करोड़|हज़ार|हजार|lakh|crore))?|\\d{1,2}\\s+(?:जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|सितम्बर|अक्टूबर|नवंबर|दिसंबर|January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{4}|\\d+(?:\\.\\d+)?\\s*(?:%|°C|°|GW|MW|kW|km|cm|मीटर|सेमी²|सेमी|किमी|kg|Hz|eV)(?![A-Za-z])|\\b(?:1[0-9]{3}|20[0-9]{2})(?:\\s*(?:ईसा\\s*पूर्व|ई\\.|BCE|CE|AD))?\\b|\\b\\d{1,4}\\s*(?:ईसा\\s*पूर्व|BCE)\\b))`,
+  // 5. Key acronyms, institutions & formulas
+  `(?<acro>(?<![&A-Za-z0-9_])(?:PM-JAY|IPv[46]|UDP\\/TCP|BPSSC|BPSC|UPSC|NCERT|SCERT|UNESCO|UNFCCC|BIMSTEC|ASEAN|BRICS|NATO|ISRO|DRDO|NASA|WHO|WTO|ILO|IMF|RBI|SEBI|NITI|NHAI|NTPC|HAL|IISc|IIT|NHA|MEA|DNS|HTTPS?|FTP|TCP|UDP|GDP|GNP|GST|CPI|WPI|SLR|CRR|HCF|LCM|DNA|RNA|ATP|RBC|WBC|AIDS|HIV|CFC|CO₂|CO2|SO₂|SO2|NO₂|NO2|O₂|O2|O₃|O3|NaCl|HCl|BNSS|BNS|BSA|IPC|CrPC|CEPA|FTA|COP\\d+|CAA|NRC|EWS|PIL|CAG|CEC|EVM|MLA|DPSP|RTI|RTE|MGNREGA|PIB|RAM|ROM|CPU|GPU|URL|LAN|WAN|MAN|SSL|TLS|SQL|pH)\\b)`
+].join('|'), 'g');
+
+function formatRichExplanation(rawText) {
+  if (!rawText) return '';
+  const escaped = escapeHtml(rawText);
+  return escaped.replace(EXP_RICH_REGEX, (...args) => {
+    const match = args[0];
+    const groups = args[args.length - 1] || {};
+    if (groups.warn) return `<strong class="exp-hl-warn">${match}</strong>`;
+    if (groups.ref) return `<strong class="exp-hl-ref">${match}</strong>`;
+    if (groups.term) return `<strong class="exp-hl-term">${match}</strong>`;
+    if (groups.year) return `<strong class="exp-hl-year">${match}</strong>`;
+    if (groups.acro) return `<strong class="exp-hl-acro">${match}</strong>`;
+    return match;
+  });
+}
+
+function renderRichBiExplanation(hiText, enText) {
+  if (state.lang === 'hi') {
+    return `<div class="exp-lang-block">${formatRichExplanation(hiText)}</div>`;
+  }
+  if (state.lang === 'en') {
+    return `<div class="exp-lang-block">${formatRichExplanation(enText)}</div>`;
+  }
+  return `
+    <div class="exp-lang-block"><span class="exp-lang-badge exp-lang-badge-hi">HI</span>${formatRichExplanation(hiText)}</div>
+    <div class="exp-lang-block exp-lang-divider"><span class="exp-lang-badge exp-lang-badge-en">EN</span>${formatRichExplanation(enText)}</div>
+  `;
 }
 
 // ============================================================
@@ -7038,9 +7199,9 @@ function renderSavedQuestionList(list, kind) {
       </div>
       <details class="text-xs bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5">
         <summary class="cursor-pointer font-semibold text-brand-600 dark:text-brand-400">Explanation &amp; NCERT Ref</summary>
-        <div class="mt-2 space-y-1 text-slate-700 dark:text-slate-300 leading-relaxed">
-          ${renderBi(q.hi.explanation, q.en.explanation)}
-          <p class="text-[11px] text-slate-500 mt-1">Ref: ${escapeHtml(q.ncert_ref || 'BPSSC Blueprint')}</p>
+        <div class="mt-2 space-y-1 leading-relaxed">
+          ${renderRichBiExplanation(q.hi.explanation, q.en.explanation)}
+          <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-2">Ref: ${escapeHtml(q.ncert_ref || 'BPSSC Blueprint')}</p>
         </div>
       </details>
     </div>
@@ -7803,23 +7964,114 @@ function buildQuizExplanationInnerHtml(q, chosen) {
     <div class="exp-collapse-pad">
       <div class="rounded-2xl p-4 border ${
         isRight
-          ? 'bg-emerald-50/85 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800'
-          : 'bg-rose-50/85 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800'
-      } space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+          ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-700/80'
+          : 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-200 dark:border-rose-700/80'
+      } space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b ${
+          isRight
+            ? 'border-emerald-200/70 dark:border-emerald-800/60'
+            : 'border-rose-200/70 dark:border-rose-800/60'
+        }">
           <span class="text-xs font-extrabold ${isRight ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">
             ${isRight ? '✓ सही उत्तर! (+2.0 marks)' : '✗ गलत उत्तर — Exam Mode impact: -0.20 marks'}
           </span>
-          <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/85 dark:bg-slate-900/85 text-slate-700 dark:text-slate-300">
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white/90 dark:bg-slate-900/90 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-700/50">
             ${escapeHtml(q.ncert_ref || 'BPSSC Blueprint')}
           </span>
         </div>
-        <div class="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
-          ${renderBi(q.hi.explanation, q.en.explanation)}
+        <div>
+          ${renderRichBiExplanation(q.hi.explanation, q.en.explanation)}
         </div>
       </div>
     </div>
   `;
+}
+
+let expSlotAnim = null;
+let expInnerAnim = null;
+function animateQuizExplanation(expSlot, expInner, show, html = '') {
+  if (!expSlot || !expInner) return;
+  if (expSlotAnim) { expSlotAnim.cancel(); expSlotAnim = null; }
+  if (expInnerAnim) { expInnerAnim.cancel(); expInnerAnim = null; }
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (show) {
+    expInner.innerHTML = html;
+    if (reduceMotion || typeof expSlot.animate !== 'function') {
+      expSlot.style.height = 'auto';
+      expSlot.style.overflow = 'visible';
+      expInner.style.opacity = '1';
+      expInner.style.transform = 'none';
+      expSlot.classList.add('open');
+      return;
+    }
+    // Pre-measure exact pixel height once while hidden so animation never step-jitters
+    expSlot.classList.remove('open');
+    expSlot.style.overflow = 'hidden';
+    expSlot.style.height = 'auto';
+    expInner.style.opacity = '0';
+    const targetH = Math.ceil(expInner.getBoundingClientRect().height);
+    expSlot.style.height = '0px';
+
+    expSlotAnim = expSlot.animate(
+      [{ height: '0px' }, { height: `${targetH}px` }],
+      { duration: 290, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+    );
+    expInnerAnim = expInner.animate(
+      [
+        { opacity: 0, transform: 'translate3d(0, -10px, 0) scale(0.992)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
+      ],
+      { duration: 270, delay: 20, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+    );
+    expSlotAnim.onfinish = () => {
+      expSlot.classList.add('open');
+      expSlot.style.height = 'auto';
+      expSlot.style.overflow = 'visible';
+      if (expSlotAnim) { expSlotAnim.cancel(); expSlotAnim = null; }
+    };
+    expInnerAnim.onfinish = () => {
+      expInner.style.opacity = '1';
+      expInner.style.transform = 'translate3d(0, 0, 0)';
+      if (expInnerAnim) { expInnerAnim.cancel(); expInnerAnim = null; }
+    };
+  } else {
+    if (!expSlot.classList.contains('open') && expSlot.style.height !== 'auto') {
+      expInner.innerHTML = '';
+      expSlot.style.height = '0px';
+      return;
+    }
+    if (reduceMotion || typeof expSlot.animate !== 'function') {
+      expSlot.classList.remove('open');
+      expSlot.style.height = '0px';
+      expSlot.style.overflow = 'hidden';
+      expInner.innerHTML = '';
+      return;
+    }
+    const curH = Math.ceil(expSlot.getBoundingClientRect().height);
+    expSlot.classList.remove('open');
+    expSlot.style.overflow = 'hidden';
+    expSlot.style.height = `${curH}px`;
+    expSlotAnim = expSlot.animate(
+      [{ height: `${curH}px` }, { height: '0px' }],
+      { duration: 210, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
+    );
+    expInnerAnim = expInner.animate(
+      [
+        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+        { opacity: 0, transform: 'translate3d(0, -6px, 0)' }
+      ],
+      { duration: 150, easing: 'ease-out', fill: 'forwards' }
+    );
+    expSlotAnim.onfinish = () => {
+      expSlot.style.height = '0px';
+      expSlot.style.overflow = 'hidden';
+      expInner.innerHTML = '';
+      expInner.style.opacity = '0';
+      if (expSlotAnim) { expSlotAnim.cancel(); expSlotAnim = null; }
+      if (expInnerAnim) { expInnerAnim.cancel(); expInnerAnim = null; }
+    };
+  }
 }
 
 function updateQuizOptionVisuals(q, optIdx, action = 'select') {
@@ -7860,12 +8112,7 @@ function updateQuizOptionVisuals(q, optIdx, action = 'select') {
   const expSlot = document.getElementById('quizExplanationSlot');
   const expInner = document.getElementById('quizExplanationInner');
   if (expSlot && expInner) {
-    if (showSolution) {
-      expInner.innerHTML = buildQuizExplanationInnerHtml(q, chosen);
-      requestAnimationFrame(() => expSlot.classList.add('open'));
-    } else {
-      expSlot.classList.remove('open');
-    }
+    animateQuizExplanation(expSlot, expInner, showSolution, showSolution ? buildQuizExplanationInnerHtml(q, chosen) : '');
   }
 
   const clearBtn = document.getElementById('clearOptBtn');
@@ -7876,6 +8123,8 @@ function updateQuizOptionVisuals(q, optIdx, action = 'select') {
 
 function renderQuizQuestion(direction = 'none') {
   if (!activeQuiz || activeQuiz.finished) return;
+  if (expSlotAnim) { expSlotAnim.cancel(); expSlotAnim = null; }
+  if (expInnerAnim) { expInnerAnim.cancel(); expInnerAnim = null; }
   if (buddyOptReactTimer) {
     clearTimeout(buddyOptReactTimer);
     buddyOptReactTimer = null;
@@ -7949,8 +8198,8 @@ function renderQuizQuestion(direction = 'none') {
       }).join('')}
     </div>
 
-    <!-- Smoothly Collapsible Instant Practice Explanation -->
-    <div id="quizExplanationSlot" class="exp-collapse ${showSolution ? 'open' : ''}">
+    <!-- Zero-Jitter Smooth Explanation Panel -->
+    <div id="quizExplanationSlot" class="quiz-exp-panel ${showSolution ? 'open' : ''}">
       <div id="quizExplanationInner" class="exp-collapse-inner">
         ${showSolution ? buildQuizExplanationInnerHtml(q, chosen) : ''}
       </div>
@@ -8020,11 +8269,12 @@ function renderQuizQuestion(direction = 'none') {
         }
         const mood = isRight ? (activeQuiz.combo >= 3 ? 'fire' : 'happy') : 'sad';
         const customMsg = (isRight && activeQuiz.combo >= 3) ? `${activeQuiz.combo}x Streak! On Fire 🔥🔥` : '';
+        // Wait until explanation expansion finishes (~300ms) so 3D buddy swap never causes frame jitter
         if (buddyOptReactTimer) clearTimeout(buddyOptReactTimer);
         buddyOptReactTimer = setTimeout(() => {
           buddyOptReactTimer = null;
           triggerBuddyReaction(mood, customMsg);
-        }, 45);
+        }, 320);
       } else {
         playSoftSound('click');
         // Defer 3D buddy swap & particle burst so rapid A -> B -> C changes glide at full FPS
@@ -8442,9 +8692,9 @@ function renderQuizSummary(container) {
                 <p class="text-emerald-700 dark:text-emerald-400 font-bold">Correct: ${escapeHtml(state.lang === 'en' ? q.en.options[q.correct_index] : q.hi.options[q.correct_index])}</p>
                 ${ans !== undefined && ans !== q.correct_index ? `<p class="text-rose-600 dark:text-rose-400">Your Answer: ${escapeHtml(state.lang === 'en' ? q.en.options[ans] : q.hi.options[ans])}</p>` : ''}
               </div>
-              <div class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl leading-relaxed">
-                ${renderBi(q.hi.explanation, q.en.explanation)}
-                <p class="text-[11px] text-slate-400 mt-1">NCERT / Source: ${escapeHtml(q.ncert_ref || 'BPSSC Blueprint')}</p>
+              <div class="text-xs bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl leading-relaxed">
+                ${renderRichBiExplanation(q.hi.explanation, q.en.explanation)}
+                <p class="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 mt-2">NCERT / Source: ${escapeHtml(q.ncert_ref || 'BPSSC Blueprint')}</p>
               </div>
             </div>
           `;
