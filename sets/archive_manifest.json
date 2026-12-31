@@ -1,5 +1,20 @@
 [
   {
+    "date": "2027-01-01",
+    "date_label": "01 Jan 2027",
+    "set_no": 56,
+    "folder": "sets/2027-01-01",
+    "mains_file": "sets/2027-01-01/mains_set_100q.json",
+    "section_file": "",
+    "ca_file": "sets/2027-01-01/current_affairs.json",
+    "podcast_file": "sets/2027-01-01/ca_podcast.mp3",
+    "mains_count": 100,
+    "section_count": 0,
+    "section_by_subject": {},
+    "ca_notes_count": 10,
+    "ca_mcq_count": 0
+  },
+  {
     "date": "2026-12-31",
     "date_label": "31 Dec 2026",
     "set_no": 55,
