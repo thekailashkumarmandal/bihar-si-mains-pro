@@ -651,6 +651,14 @@
       content-visibility: auto;
       contain-intrinsic-size: auto 180px;
     }
+    .ca-perf-card {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 340px;
+    }
+    .ca-perf-row {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 110px;
+    }
     #modalCard {
       transform: translate3d(0, 14px, 0) scale(0.95);
       opacity: 0;
@@ -2689,7 +2697,7 @@ function openModal(title, bodyHtml, footerHtml = '', onClose = null) {
   const ov = document.getElementById('modalOverlay');
   ov.setAttribute('aria-hidden', 'false');
   requestAnimationFrame(() => ov.classList.add('modal-open'));
-  if (window.lucide && ov.querySelector('[data-lucide]')) lucide.createIcons();
+  renderLucideIcons(ov);
 }
 
 function closeModal(skipCallback = false) {
@@ -6922,10 +6930,19 @@ function renderApp() {
     renderAnalyticsView(main);
   }
 
-  if (window.lucide && main && main.querySelector('[data-lucide]')) {
+  renderLucideIcons(main);
+  pendingViewDir = '';
+}
+
+function renderLucideIcons(rootEl) {
+  if (!window.lucide) return;
+  const target = rootEl || document;
+  if (!target || !target.querySelector || !target.querySelector('[data-lucide]')) return;
+  try {
+    lucide.createIcons({ root: target });
+  } catch (e) {
     lucide.createIcons();
   }
-  pendingViewDir = '';
 }
 
 // ============================================================
@@ -7750,6 +7767,167 @@ function formatPodcastTime(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+let caFeedRenderSeq = 0;
+
+function buildCaTickerHTML(itemsList) {
+  if (!itemsList || !itemsList.length) return '';
+  const capped = itemsList.slice(0, 6).map(it => {
+    const raw = String(state.lang === 'en' ? (it.en.title || it.hi.title) : (it.hi.title || it.en.title)).trim();
+    return raw.length > 76 ? raw.slice(0, 73).trimEnd() + '…' : raw;
+  });
+  const loopItems = capped.length > 1 ? [...capped, ...capped] : capped;
+  return `
+    <div class="ca-ticker-shell rounded-xl bg-orange-50/80 dark:bg-slate-800/80 border border-orange-200/70 dark:border-slate-700 py-1.5 px-2">
+      <div class="ticker-track text-xs font-semibold text-orange-900 dark:text-orange-200 gap-8">
+        ${loopItems.map(txt => `<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-orange-500">●</span> ${escapeHtml(txt)}</span>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function buildCaOnelinerRowHTML(item, idx) {
+  const badge = getCaCategoryBadge(item.category);
+  const perfCls = idx >= 4 ? 'ca-perf-row ' : '';
+  return `
+    <div class="${perfCls}p-4 flex gap-3">
+      <span class="w-6 h-6 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+      <div class="text-sm leading-relaxed space-y-1.5 flex-1 min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${badge.cls}">${badge.label}</span>
+          <span class="text-[11px] text-slate-400">${escapeHtml(item.date)}</span>
+        </div>
+        <div>${renderBi(item.hi.oneliner || item.hi.title, item.en.oneliner || item.en.title, 'font-medium text-slate-900 dark:text-slate-100')}</div>
+        ${(item.hi.memory_trick || item.en.memory_trick) ? `
+          <div class="text-xs text-indigo-800 dark:text-indigo-200 bg-indigo-50/80 dark:bg-indigo-950/40 px-2.5 py-1.5 rounded-lg">
+            <span class="font-extrabold">💡 Trick:</span> ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
+          </div>
+        ` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function buildCaDetailedCardHTML(item, idx) {
+  const badge = getCaCategoryBadge(item.category);
+  const maxPts = Math.max(item.hi.points.length, item.en.points.length);
+  const mergedPts = [];
+  for (let p = 0; p < maxPts; p++) {
+    mergedPts.push({ hi: item.hi.points[p] || item.en.points[p] || '', en: item.en.points[p] || item.hi.points[p] || '' });
+  }
+  const perfCls = idx >= 2 ? 'ca-perf-card ' : '';
+  return `
+    <article class="${perfCls}ca-note-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
+          <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-md ${badge.cls}">${badge.label}</span>
+        </div>
+        <span class="text-xs text-slate-500 dark:text-slate-400 font-semibold">${escapeHtml(item.date)}</span>
+      </div>
+
+      <h3 class="font-extrabold text-base sm:text-lg leading-snug text-slate-900 dark:text-white">
+        ${renderBi(item.hi.title, item.en.title)}
+      </h3>
+
+      ${(item.hi.oneliner || item.en.oneliner) ? `
+        <div class="text-sm text-slate-800 dark:text-slate-200 leading-relaxed bg-amber-50/70 dark:bg-slate-800/80 border-l-4 border-amber-500 p-3 rounded-r-xl">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-1">Exam Summary / मुख्य तथ्य</div>
+          ${renderBi(item.hi.oneliner, item.en.oneliner)}
+        </div>
+      ` : ''}
+
+      ${mergedPts.length ? `
+        <div class="pt-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Detailed Key Points / विस्तृत बिंदु</div>
+          <ul class="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+            ${mergedPts.map(pt => `
+              <li class="flex gap-2 leading-relaxed">
+                <span class="text-brand-600 dark:text-brand-400 font-bold shrink-0">•</span>
+                <div class="flex-1 min-w-0">${renderBi(pt.hi, pt.en)}</div>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+      ` : ''}
+
+      ${(item.hi.memory_trick || item.en.memory_trick) ? `
+        <div class="text-xs sm:text-sm text-indigo-950 dark:text-indigo-100 leading-relaxed bg-gradient-to-r from-indigo-50/90 to-fuchsia-50/70 dark:from-indigo-950/50 dark:to-fuchsia-950/35 border border-indigo-200/80 dark:border-indigo-800/60 p-3 rounded-xl">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-1">💡 Isko Aise Yaad Rakh Sakte Ho / Memory Hook</div>
+          ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
+        </div>
+      ` : ''}
+    </article>
+  `;
+}
+
+function mountCaFeedChunked(feedHost, itemsList, viewMode, animateSwap = false) {
+  if (!feedHost) return;
+  const seq = ++caFeedRenderSeq;
+  if (animateSwap) feedHost.classList.remove('ca-feed-swap');
+
+  if (!itemsList || itemsList.length === 0) {
+    feedHost.innerHTML = `
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-500">
+        Is category mein koi note nahi mila — "All" select karein.
+      </div>
+    `;
+    if (animateSwap) requestAnimationFrame(() => feedHost.classList.add('ca-feed-swap'));
+    return;
+  }
+
+  const isOneliner = viewMode === 'oneliner';
+  const firstBatchCount = isOneliner ? 6 : 3;
+  const firstSlice = itemsList.slice(0, firstBatchCount);
+  const restSlice = itemsList.slice(firstBatchCount);
+
+  if (isOneliner) {
+    feedHost.innerHTML = `
+      <div id="caFeedList" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
+        ${firstSlice.map((item, idx) => buildCaOnelinerRowHTML(item, idx)).join('')}
+      </div>
+    `;
+  } else {
+    feedHost.innerHTML = `
+      <div id="caFeedList" class="space-y-4">
+        ${firstSlice.map((item, idx) => buildCaDetailedCardHTML(item, idx)).join('')}
+      </div>
+    `;
+  }
+
+  if (animateSwap) {
+    requestAnimationFrame(() => {
+      if (seq === caFeedRenderSeq) feedHost.classList.add('ca-feed-swap');
+    });
+  }
+
+  if (!restSlice.length) return;
+
+  const chunkSize = isOneliner ? 12 : 7;
+  let offset = 0;
+  const appendNextChunk = () => {
+    if (seq !== caFeedRenderSeq || state.tab !== 'ca') return;
+    const listEl = document.getElementById('caFeedList');
+    if (!listEl) return;
+    const chunk = restSlice.slice(offset, offset + chunkSize);
+    if (!chunk.length) return;
+    const baseIdx = firstBatchCount + offset;
+    const chunkHtml = isOneliner
+      ? chunk.map((item, i) => buildCaOnelinerRowHTML(item, baseIdx + i)).join('')
+      : chunk.map((item, i) => buildCaDetailedCardHTML(item, baseIdx + i)).join('');
+    listEl.insertAdjacentHTML('beforeend', chunkHtml);
+    offset += chunkSize;
+    if (offset < restSlice.length) {
+      requestAnimationFrame(appendNextChunk);
+    }
+  };
+
+  // Defer off-screen cards by 2 frames so tab-switch animation stays 60fps
+  requestAnimationFrame(() => {
+    if (seq !== caFeedRenderSeq) return;
+    requestAnimationFrame(appendNextChunk);
+  });
+}
+
 function renderCaView(container) {
   const archiveDays = getCaArchiveList();
   const isAllDates = state.caDate === 'all';
@@ -7784,7 +7962,7 @@ function renderCaView(container) {
 
   container.innerHTML = `
     <div class="space-y-4 ${getViewAnimClass()}">
-      <!-- Signature CA Tab Animation: Live News Radar Globe + Scrolling Ticker -->
+      <!-- Signature CA Tab Animation: Live News Radar Globe + Lightweight Deferred Ticker -->
       <div class="bg-white dark:bg-slate-900 border border-white/70 dark:border-slate-700/60 rounded-3xl p-4 sm:p-5 space-y-3 overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
@@ -7813,15 +7991,7 @@ function renderCaView(container) {
             </div>
           </div>
         </div>
-        <div id="caTickerHost">
-        ${items.length ? `
-          <div class="ca-ticker-shell rounded-xl bg-orange-50/80 dark:bg-slate-800/80 border border-orange-200/70 dark:border-slate-700 py-1.5 px-2">
-            <div class="ticker-track text-xs font-semibold text-orange-900 dark:text-orange-200 gap-8">
-              ${[...items, ...items].map(it => `<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-orange-500">●</span> ${escapeHtml(state.lang === 'en' ? it.en.title : it.hi.title)}</span>`).join('')}
-            </div>
-          </div>
-        ` : ''}
-        </div>
+        <div id="caTickerHost" class="${items.length ? 'min-h-[30px]' : ''}"></div>
       </div>
 
       <!-- Daily Interactive Two-Speaker Study Group Quiz Player (Ananya & Aarav) -->
@@ -7928,93 +8098,23 @@ function renderCaView(container) {
         </div>
       </div>
 
-      <!-- CA Feed -->
-      <div id="caFeedHost">
-      ${items.length === 0 ? `
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-500">
-          Is category mein koi note nahi mila — "All" select karein.
-        </div>
-      ` : state.caView === 'oneliner' ? `
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-          ${items.map((item, idx) => {
-            const badge = getCaCategoryBadge(item.category);
-            return `
-            <div class="p-4 flex gap-3">
-              <span class="w-6 h-6 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
-              <div class="text-sm leading-relaxed space-y-1.5 flex-1 min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${badge.cls}">${badge.label}</span>
-                  <span class="text-[11px] text-slate-400">${escapeHtml(item.date)}</span>
-                </div>
-                <div>${renderBi(item.hi.oneliner || item.hi.title, item.en.oneliner || item.en.title, 'font-medium text-slate-900 dark:text-slate-100')}</div>
-                ${(item.hi.memory_trick || item.en.memory_trick) ? `
-                  <div class="text-xs text-indigo-800 dark:text-indigo-200 bg-indigo-50/80 dark:bg-indigo-950/40 px-2.5 py-1.5 rounded-lg">
-                    <span class="font-extrabold">💡 Trick:</span> ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
-                  </div>
-                ` : ''}
-              </div>
-            </div>
-            `;
-          }).join('')}
-        </div>
-      ` : `
-        <div class="space-y-4">
-          ${items.map((item, idx) => {
-            const badge = getCaCategoryBadge(item.category);
-            const maxPts = Math.max(item.hi.points.length, item.en.points.length);
-            const mergedPts = [];
-            for (let p = 0; p < maxPts; p++) {
-              mergedPts.push({ hi: item.hi.points[p] || item.en.points[p] || '', en: item.en.points[p] || item.hi.points[p] || '' });
-            }
-            return `
-            <article class="${isAllDates && items.length > 15 ? 'perf-card ' : ''}ca-note-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-2">
-                  <span class="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
-                  <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-md ${badge.cls}">${badge.label}</span>
-                </div>
-                <span class="text-xs text-slate-500 dark:text-slate-400 font-semibold">${escapeHtml(item.date)}</span>
-              </div>
-
-              <h3 class="font-extrabold text-base sm:text-lg leading-snug text-slate-900 dark:text-white">
-                ${renderBi(item.hi.title, item.en.title)}
-              </h3>
-
-              ${(item.hi.oneliner || item.en.oneliner) ? `
-                <div class="text-sm text-slate-800 dark:text-slate-200 leading-relaxed bg-amber-50/70 dark:bg-slate-800/80 border-l-4 border-amber-500 p-3 rounded-r-xl">
-                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-1">Exam Summary / मुख्य तथ्य</div>
-                  ${renderBi(item.hi.oneliner, item.en.oneliner)}
-                </div>
-              ` : ''}
-
-              ${mergedPts.length ? `
-                <div class="pt-1">
-                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Detailed Key Points / विस्तृत बिंदु</div>
-                  <ul class="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
-                    ${mergedPts.map(pt => `
-                      <li class="flex gap-2 leading-relaxed">
-                        <span class="text-brand-600 dark:text-brand-400 font-bold shrink-0">•</span>
-                        <div class="flex-1 min-w-0">${renderBi(pt.hi, pt.en)}</div>
-                      </li>
-                    `).join('')}
-                  </ul>
-                </div>
-              ` : ''}
-
-              ${(item.hi.memory_trick || item.en.memory_trick) ? `
-                <div class="text-xs sm:text-sm text-indigo-950 dark:text-indigo-100 leading-relaxed bg-gradient-to-r from-indigo-50/90 to-fuchsia-50/70 dark:from-indigo-950/50 dark:to-fuchsia-950/35 border border-indigo-200/80 dark:border-indigo-800/60 p-3 rounded-xl">
-                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-1">💡 Isko Aise Yaad Rakh Sakte Ho / Memory Hook</div>
-                  ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
-                </div>
-              ` : ''}
-            </article>
-            `;
-          }).join('')}
-        </div>
-      `}
-      </div>
+      <!-- CA Feed (Top 3 cards instant + remaining chunked next-frame) -->
+      <div id="caFeedHost"></div>
     </div>
   `;
+
+  // Mount top cards immediately + defer remaining cards & ticker for silky 60fps switch
+  const initialFeedHost = document.getElementById('caFeedHost');
+  mountCaFeedChunked(initialFeedHost, items, state.caView, false);
+
+  const initialTickerSeq = caFeedRenderSeq;
+  if (items.length) {
+    requestAnimationFrame(() => {
+      if (initialTickerSeq !== caFeedRenderSeq || state.tab !== 'ca') return;
+      const tickerHost = document.getElementById('caTickerHost');
+      if (tickerHost) tickerHost.innerHTML = buildCaTickerHTML(items);
+    });
+  }
 
   // Wire Podcast Audio Player Controls
   const audioEl = document.getElementById('caPodcastAudio');
@@ -8134,13 +8234,7 @@ function renderCaView(container) {
     if (dateChanged || catChanged) {
       const tickerHost = document.getElementById('caTickerHost');
       if (tickerHost) {
-        tickerHost.innerHTML = nextItems.length ? `
-          <div class="ca-ticker-shell rounded-xl bg-orange-50/80 dark:bg-slate-800/80 border border-orange-200/70 dark:border-slate-700 py-1.5 px-2">
-            <div class="ticker-track text-xs font-semibold text-orange-900 dark:text-orange-200 gap-8">
-              ${[...nextItems, ...nextItems].map(it => `<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-orange-500">●</span> ${escapeHtml(state.lang === 'en' ? it.en.title : it.hi.title)}</span>`).join('')}
-            </div>
-          </div>
-        ` : '';
+        tickerHost.innerHTML = buildCaTickerHTML(nextItems);
       }
     }
 
@@ -8201,86 +8295,7 @@ function renderCaView(container) {
     if (oneBtn) oneBtn.className = `px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'bg-white dark:bg-slate-700 shadow-xs' : 'text-slate-500'}`;
 
     const feedHost = document.getElementById('caFeedHost');
-    if (feedHost) {
-      feedHost.classList.remove('ca-feed-swap');
-      feedHost.innerHTML = nextItems.length === 0 ? `
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-500">
-          Is category mein koi note nahi mila — "All" select karein.
-        </div>
-      ` : state.caView === 'oneliner' ? `
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-          ${nextItems.map((item, idx) => {
-            const badge = getCaCategoryBadge(item.category);
-            return `
-            <div class="p-4 flex gap-3">
-              <span class="w-6 h-6 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
-              <div class="text-sm leading-relaxed space-y-1.5 flex-1 min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${badge.cls}">${badge.label}</span>
-                  <span class="text-[11px] text-slate-400">${escapeHtml(item.date)}</span>
-                </div>
-                <div>${renderBi(item.hi.oneliner || item.hi.title, item.en.oneliner || item.en.title, 'font-medium text-slate-900 dark:text-slate-100')}</div>
-                ${(item.hi.memory_trick || item.en.memory_trick) ? `
-                  <div class="text-xs text-indigo-800 dark:text-indigo-200 bg-indigo-50/80 dark:bg-indigo-950/40 px-2.5 py-1.5 rounded-lg">
-                    <span class="font-extrabold">💡 Trick:</span> ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
-                  </div>
-                ` : ''}
-              </div>
-            </div>
-            `;
-          }).join('')}
-        </div>
-      ` : `
-        <div class="space-y-4">
-          ${nextItems.map((item, idx) => {
-            const badge = getCaCategoryBadge(item.category);
-            const maxPts = Math.max(item.hi.points.length, item.en.points.length);
-            const mergedPts = [];
-            for (let p = 0; p < maxPts; p++) {
-              mergedPts.push({ hi: item.hi.points[p] || item.en.points[p] || '', en: item.en.points[p] || item.hi.points[p] || '' });
-            }
-            return `
-            <article class="${nextIsAll && nextItems.length > 15 ? 'perf-card ' : ''}ca-note-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-2">
-                  <span class="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
-                  <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-md ${badge.cls}">${badge.label}</span>
-                </div>
-                <span class="text-xs text-slate-500 dark:text-slate-400 font-semibold">${escapeHtml(item.date)}</span>
-              </div>
-              <h3 class="font-extrabold text-base sm:text-lg leading-snug text-slate-900 dark:text-white">${renderBi(item.hi.title, item.en.title)}</h3>
-              ${(item.hi.oneliner || item.en.oneliner) ? `
-                <div class="text-sm text-slate-800 dark:text-slate-200 leading-relaxed bg-amber-50/70 dark:bg-slate-800/80 border-l-4 border-amber-500 p-3 rounded-r-xl">
-                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-1">Exam Summary / मुख्य तथ्य</div>
-                  ${renderBi(item.hi.oneliner, item.en.oneliner)}
-                </div>
-              ` : ''}
-              ${mergedPts.length ? `
-                <div class="pt-1">
-                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Detailed Key Points / विस्तृत बिंदु</div>
-                  <ul class="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
-                    ${mergedPts.map(pt => `
-                      <li class="flex gap-2 leading-relaxed">
-                        <span class="text-brand-600 dark:text-brand-400 font-bold shrink-0">•</span>
-                        <div class="flex-1 min-w-0">${renderBi(pt.hi, pt.en)}</div>
-                      </li>
-                    `).join('')}
-                  </ul>
-                </div>
-              ` : ''}
-              ${(item.hi.memory_trick || item.en.memory_trick) ? `
-                <div class="text-xs sm:text-sm text-indigo-950 dark:text-indigo-100 leading-relaxed bg-gradient-to-r from-indigo-50/90 to-fuchsia-50/70 dark:from-indigo-950/50 dark:to-fuchsia-950/35 border border-indigo-200/80 dark:border-indigo-800/60 p-3 rounded-xl">
-                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-1">💡 Isko Aise Yaad Rakh Sakte Ho / Memory Hook</div>
-                  ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
-                </div>
-              ` : ''}
-            </article>
-            `;
-          }).join('')}
-        </div>
-      `;
-      requestAnimationFrame(() => feedHost.classList.add('ca-feed-swap'));
-    }
+    mountCaFeedChunked(feedHost, nextItems, state.caView, true);
   };
 
   document.querySelectorAll('.cadate-btn').forEach(btn => {
@@ -10516,5 +10531,9 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
   </script>
+  <!-- Tailwind CDN CA-Tab Utility Pre-Warm (prevents first-switch runtime CSS compile spike) -->
+  <div id="twCaPrewarm" class="hidden" aria-hidden="true">
+    <span class="min-h-[30px] bg-orange-50/80 border-orange-200/70 text-orange-900 dark:text-orange-200 text-orange-500 bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 bg-amber-50/70 border-l-4 border-amber-500 text-amber-700 dark:text-amber-400 rounded-r-xl from-rose-500 via-fuchsia-600 to-indigo-600 from-rose-600 hover:from-rose-700 hover:to-indigo-700 from-indigo-50/95 via-white/95 to-rose-50/90 dark:via-indigo-950/50 from-indigo-50/90 to-fuchsia-50/70 dark:from-indigo-950/50 dark:to-fuchsia-950/35 border-indigo-200/80 dark:border-indigo-800/60 text-indigo-950 dark:text-indigo-100 text-indigo-800 dark:text-indigo-200 accent-indigo-600 bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 dark:bg-rose-900/50 dark:text-rose-200 bg-rose-50/90 dark:bg-rose-950/35 border-rose-200/70 dark:border-rose-800/40 bg-sky-50/90 dark:bg-sky-950/35 border-sky-200/70 dark:border-sky-800/40 text-sky-700 dark:text-sky-300 bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 divide-y divide-slate-100 dark:divide-slate-800 max-h-72 gap-8"></span>
+  </div>
 </body>
 </html>
