@@ -81,7 +81,6 @@
       inset: 0;
       z-index: -1;
       pointer-events: none;
-      transform: translateZ(0);
       background: var(--t-bg-grad);
       transition: background 0.45s ease, opacity 0.35s ease;
     }
@@ -441,21 +440,11 @@
     .quiz-exp-panel .exp-collapse-inner {
       opacity: 1;
       transform: translate3d(0, 0, 0);
-      transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .quiz-exp-panel.is-fading .exp-collapse-inner {
       opacity: 0;
-      transform: translate3d(0, 10px, 0);
-    }
-    .quiz-exp-panel.is-opening {
-      display: block;
-      overflow: hidden;
-      contain: layout paint style;
-      transition: height 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .quiz-exp-panel.is-opening .exp-collapse-inner {
-      will-change: opacity, transform;
-      transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.05s, transform 0.30s cubic-bezier(0.22, 1, 0.36, 1) 0.03s;
+      transform: translate3d(0, 6px, 0);
     }
     .quiz-exp-panel.is-closing {
       display: block;
@@ -473,16 +462,19 @@
     /* Equal-contrast colorful bold explanation highlights (HI + EN, Light & Dark) */
     .exp-lang-block {
       color: #0f172a;
-      font-size: 14.5px;
-      line-height: 1.65;
+      font-size: 14.5px !important;
+      line-height: 1.65 !important;
       font-weight: 500;
-      -webkit-text-size-adjust: 100%;
-      text-size-adjust: 100%;
+      -webkit-text-size-adjust: 100% !important;
+      text-size-adjust: 100% !important;
     }
     @media (min-width: 640px) {
       .exp-lang-block {
-        font-size: 15px;
+        font-size: 15px !important;
       }
+    }
+    .exp-lang-block span[class^="exp-hl-"] {
+      font-size: inherit !important;
     }
     .dark .exp-lang-block {
       color: #f1f5f9;
@@ -5730,12 +5722,12 @@ function getRealisticSkyConfig(tod, isDark) {
       horizonGlow: isDark ? 'rgba(99, 102, 241, 0.16)' : 'rgba(129, 140, 248, 0.18)',
       upperTint: isDark ? 'rgba(49, 46, 129, 0.22)' : 'rgba(99, 102, 241, 0.14)',
       celPos: [0.85, 0.17],
-      celHalo: 'rgba(199, 210, 254, 0.36)',
-      starAlpha: isDark ? 0.95 : 0.70,
-      planeBody: isDark ? 'rgba(226, 232, 240, 0.88)' : 'rgba(51, 65, 85, 0.82)',
-      contrail: isDark ? '203, 213, 225' : '241, 245, 249',
-      birdColor: 'rgba(51, 65, 85, 0.38)',
-      nightLike: true
+      celHalo: nightLike ? 'rgba(199, 210, 254, 0.36)' : 'rgba(254, 240, 138, 0.42)',
+      starAlpha: nightLike ? 0.95 : 0,
+      planeBody: nightLike ? 'rgba(226, 232, 240, 0.88)' : 'rgba(51, 65, 85, 0.82)',
+      contrail: nightLike ? '203, 213, 225' : '255, 255, 255',
+      birdColor: 'rgba(51, 65, 85, 0.42)',
+      nightLike
     },
     night: {
       horizonGlow: isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(186, 230, 253, 0.22)',
@@ -5768,7 +5760,7 @@ function renderAmbientAuroraBackdrop() {
 
   let canvas = document.getElementById('ambientCanvas');
   if (!canvas) {
-    host.innerHTML = `<canvas id="ambientCanvas" class="w-full h-full block"></canvas>`;
+    host.innerHTML = `<canvas id="ambientCanvas" class="absolute inset-0 w-full h-full block"></canvas>`;
     canvas = document.getElementById('ambientCanvas');
 
     const starColors = ['#ffffff', '#e0f2fe', '#fef3c7', '#e0e7ff', '#fce7f3'];
@@ -5829,6 +5821,8 @@ function renderAmbientAuroraBackdrop() {
 
       ambientState = {
         cfg,
+        lastW: w,
+        lastH: h,
         stars,
         birds,
         planes: [spawnPlane(w, h, true)],
@@ -5839,21 +5833,37 @@ function renderAmbientAuroraBackdrop() {
     let cachedSkyGrad = null;
     let cachedSkyKey = '';
     const resize = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const w = Math.max(1, Math.round(host.clientWidth || window.innerWidth));
+      const h = Math.max(1, Math.round(host.clientHeight || window.innerHeight));
       const dpr = 1;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      canvas.style.width = w + 'px';
-      canvas.style.height = h + 'px';
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       cachedSkyKey = '';
-      if (!ambientState) initEntities(w, h);
+      if (!ambientState) {
+        initEntities(w, h);
+      } else if (ambientState.lastW && ambientState.lastH && (ambientState.lastW !== w || ambientState.lastH !== h)) {
+        const sx = w / ambientState.lastW;
+        const sy = h / ambientState.lastH;
+        ambientState.stars.forEach(s => { s.x *= sx; s.y *= sy; });
+        ambientState.birds.forEach(b => { b.x *= sx; b.y *= sy; });
+        ambientState.lastW = w;
+        ambientState.lastH = h;
+      }
     };
 
     resize();
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('orientationchange', () => setTimeout(resize, 120), { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', resize, { passive: true });
+    }
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(resize).observe(host);
+    }
 
     const drawRealisticMoon = (ctx, x, y, r, haloCol) => {
       // Soft atmospheric moonlight halo
@@ -6016,8 +6026,8 @@ function renderAmbientAuroraBackdrop() {
       const stepScale = lastAmbientFrame ? Math.min(3, (now - lastAmbientFrame) / 16.667) : 1;
       lastAmbientFrame = now;
       const ctx = canvas.getContext('2d');
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const w = canvas.width || window.innerWidth;
+      const h = canvas.height || window.innerHeight;
       const st = ambientState;
       const c = st.cfg;
       t += 0.016 * stepScale;
@@ -9064,7 +9074,7 @@ function cancelQuizExpAnim() {
     expTransitionEndFn = null;
   }
   if (expSlot) {
-    expSlot.classList.remove('is-opening', 'is-closing', 'is-fading');
+    expSlot.classList.remove('is-closing', 'is-fading');
     expSlot.style.height = '';
     expSlot.style.overflow = '';
   }
@@ -9076,7 +9086,7 @@ function cancelQuizExpAnim() {
 }
 function animateQuizExplanation(expSlot, expInner, show, html = '') {
   if (!expSlot || !expInner) return;
-  const wasVisible = expSlot.classList.contains('open') || expSlot.classList.contains('is-closing') || expSlot.classList.contains('is-opening');
+  const wasVisible = expSlot.classList.contains('open') || expSlot.classList.contains('is-closing');
   const startH = wasVisible ? Math.max(0, Math.round(expSlot.getBoundingClientRect().height)) : 0;
   cancelQuizExpAnim();
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -9085,48 +9095,18 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
     expInner.style.visibility = '';
     expInner.innerHTML = html;
     if (reduceMotion) {
-      expSlot.classList.remove('is-fading', 'is-opening', 'is-closing');
+      expSlot.classList.remove('is-fading', 'is-closing');
       expSlot.classList.add('open');
       return;
     }
-    // Measure exact settled box height in clean .open state (before .is-opening/.is-fading transform)
-    // All synchronous before paint, so zero flash and zero end-of-open jump/dip!
-    expSlot.classList.add('open');
-    const targetH = Math.ceil(expSlot.getBoundingClientRect().height);
-    if (targetH <= 0) {
-      expSlot.classList.remove('is-fading', 'is-opening', 'is-closing');
-      return;
-    }
-    expSlot.classList.add('is-opening', 'is-fading');
-    expInner.style.minHeight = `${targetH}px`;
-    expSlot.style.height = `${startH}px`;
-
-    const finishOpen = () => {
-      if (expAnimTimer) { clearTimeout(expAnimTimer); expAnimTimer = null; }
-      if (expTransitionEndFn) {
-        expSlot.removeEventListener('transitionend', expTransitionEndFn);
-        expTransitionEndFn = null;
-      }
-      expSlot.classList.remove('is-opening', 'is-fading');
-      expSlot.style.height = '';
-      expInner.style.minHeight = '';
-    };
-    expTransitionEndFn = (e) => {
-      if (e.target === expSlot && e.propertyName === 'height') {
-        finishOpen();
-      }
-    };
-    expSlot.addEventListener('transitionend', expTransitionEndFn);
-
+    // AGENTS.md invariant: pure GPU opacity + 6px rise reveal at exact final height
+    // (NO height transition / contain / will-change on open -> zero text-size shift on iPadOS WebKit!)
+    expSlot.classList.add('open', 'is-fading');
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        if (expSlot.classList.contains('is-opening') && !expSlot.classList.contains('is-closing')) {
-          expSlot.style.height = `${targetH}px`;
-          expSlot.classList.remove('is-fading');
-        }
-      });
+      if (expSlot.classList.contains('open') && !expSlot.classList.contains('is-closing')) {
+        expSlot.classList.remove('is-fading');
+      }
     });
-    expAnimTimer = setTimeout(finishOpen, Math.abs(targetH - startH) <= 1 ? 380 : 460);
   } else {
     if (!expSlot.classList.contains('open')) {
       expInner.innerHTML = '';
