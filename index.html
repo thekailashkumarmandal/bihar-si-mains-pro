@@ -441,11 +441,21 @@
     .quiz-exp-panel .exp-collapse-inner {
       opacity: 1;
       transform: translate3d(0, 0, 0);
-      transition: opacity 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .quiz-exp-panel.is-fading .exp-collapse-inner {
       opacity: 0;
-      transform: translate3d(0, 6px, 0);
+      transform: translate3d(0, 10px, 0);
+    }
+    .quiz-exp-panel.is-opening {
+      display: block;
+      overflow: hidden;
+      contain: layout paint style;
+      transition: height 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .quiz-exp-panel.is-opening .exp-collapse-inner {
+      will-change: opacity, transform;
+      transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.05s, transform 0.30s cubic-bezier(0.22, 1, 0.36, 1) 0.03s;
     }
     .quiz-exp-panel.is-closing {
       display: block;
@@ -9014,7 +9024,7 @@ function cancelQuizExpAnim() {
     expTransitionEndFn = null;
   }
   if (expSlot) {
-    expSlot.classList.remove('is-closing', 'is-fading');
+    expSlot.classList.remove('is-opening', 'is-closing', 'is-fading');
     expSlot.style.height = '';
     expSlot.style.overflow = '';
   }
@@ -9026,6 +9036,8 @@ function cancelQuizExpAnim() {
 }
 function animateQuizExplanation(expSlot, expInner, show, html = '') {
   if (!expSlot || !expInner) return;
+  const wasVisible = expSlot.classList.contains('open') || expSlot.classList.contains('is-closing') || expSlot.classList.contains('is-opening');
+  const startH = wasVisible ? Math.max(0, Math.round(expSlot.getBoundingClientRect().height)) : 0;
   cancelQuizExpAnim();
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -9033,17 +9045,48 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
     expInner.style.visibility = '';
     expInner.innerHTML = html;
     if (reduceMotion) {
-      expSlot.classList.remove('is-fading', 'is-closing');
+      expSlot.classList.remove('is-fading', 'is-opening', 'is-closing');
       expSlot.classList.add('open');
       return;
     }
-    // Pure GPU opacity + 6px rise reveal at exact final height — zero reflow, zero text-size shift
-    expSlot.classList.add('open', 'is-fading');
-    requestAnimationFrame(() => {
-      if (expSlot.classList.contains('open') && !expSlot.classList.contains('is-closing')) {
-        expSlot.classList.remove('is-fading');
+    // Measure exact settled box height in clean .open state (before .is-opening/.is-fading transform)
+    // All synchronous before paint, so zero flash and zero end-of-open jump/dip!
+    expSlot.classList.add('open');
+    const targetH = Math.ceil(expSlot.getBoundingClientRect().height);
+    if (targetH <= 0) {
+      expSlot.classList.remove('is-fading', 'is-opening', 'is-closing');
+      return;
+    }
+    expSlot.classList.add('is-opening', 'is-fading');
+    expInner.style.minHeight = `${targetH}px`;
+    expSlot.style.height = `${startH}px`;
+
+    const finishOpen = () => {
+      if (expAnimTimer) { clearTimeout(expAnimTimer); expAnimTimer = null; }
+      if (expTransitionEndFn) {
+        expSlot.removeEventListener('transitionend', expTransitionEndFn);
+        expTransitionEndFn = null;
       }
+      expSlot.classList.remove('is-opening', 'is-fading');
+      expSlot.style.height = '';
+      expInner.style.minHeight = '';
+    };
+    expTransitionEndFn = (e) => {
+      if (e.target === expSlot && e.propertyName === 'height') {
+        finishOpen();
+      }
+    };
+    expSlot.addEventListener('transitionend', expTransitionEndFn);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (expSlot.classList.contains('is-opening') && !expSlot.classList.contains('is-closing')) {
+          expSlot.style.height = `${targetH}px`;
+          expSlot.classList.remove('is-fading');
+        }
+      });
     });
+    expAnimTimer = setTimeout(finishOpen, Math.abs(targetH - startH) <= 1 ? 380 : 460);
   } else {
     if (!expSlot.classList.contains('open')) {
       expInner.innerHTML = '';
@@ -9061,7 +9104,7 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
     // 1) Fade text out fast (100ms GPU opacity + -8px) with minHeight locked (zero text re-wrap)
     // 2) At 110ms mark inner visibility:hidden (skips painting 30+ colored pills with ZERO DOM mutation mid-glide!)
     // 3) Smoothly glide height from exact scrollHeight to 0px (300ms ease-out), clean up on transitionend (or 420ms safety)
-    const curH = Math.ceil(expSlot.scrollHeight || expSlot.getBoundingClientRect().height);
+    const curH = startH > 0 ? Math.ceil(startH) : Math.ceil(expSlot.scrollHeight || expSlot.getBoundingClientRect().height);
     if (curH <= 0) {
       expSlot.classList.remove('open', 'is-fading', 'is-closing');
       expInner.style.visibility = '';
