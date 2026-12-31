@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
 Bihar SI Mains Pro v2 — Complete Automated Daily Generator
-1. Daily 5:00 PM Auto Mains Set (100 Bilingual Qs — BPSSC 2026 Blueprint)
+1. Daily 4:00 AM Auto Mains Set (100 Bilingual Qs — BPSSC 2026 Blueprint)
 2. Weekly Section-wise NCERT + PYQ Bank — PERMANENTLY DISABLED (existing bank preserved)
 3. Daily Current Affairs Pack (10 Bilingual PIB + Bihar + National + Intl Notes with Memory Tricks; CA MCQs disabled)
 3B. Daily Auto-Generated Two-Speaker Interactive Hinglish Audio Quiz (Ananya & Aarav — Gemini 3.8 TTS)
-4. Exact 25/25/25/25 A/B/C/D option balancing + 503 retry + 4:55 PM Telegram Alert
+4. Exact 25/25/25/25 A/B/C/D option balancing + 503 retry + 3:55 AM Telegram Alert
 """
 
 import asyncio
@@ -57,7 +57,7 @@ TTS_VOICE_MALE = "Achird"   # Friendly, easy-going peer
 TTS_SAMPLE_RATE = 24000
 TTS_MP3_BITRATE = "80k"
 
-# 1) Daily 5 PM Mains Set Batches — EXACT BPSSC Post 1799 (27.05.2026 Mains) 10x10 = 100 Qs Blueprint
+# 1) Daily 4 AM Mains Set Batches — EXACT BPSSC Post 1799 (27.05.2026 Mains) 10x10 = 100 Qs Blueprint
 # Subject totals: Polity 16, Science 15, Reasoning 15, History 14, Geography 14, Maths 12, CA 8, Bihar 4, Economy 2 = 100 Qs
 DAILY_BATCHES = [
     {
@@ -953,7 +953,7 @@ def send_telegram(
         else "• Daily PIB & Current Affairs: *10 Bilingual Notes (with Memory Tricks)*\n"
     )
     msg = (
-        f"🚨 *Bihar SI Mains Pro — 4:55 PM Update!*\n\n"
+        f"🚨 *Bihar SI Mains Pro — 4:00 AM Update!*\n\n"
         f"📘 *Daily Mains Set #{set_no}* ({date_label}) live hone wala hai:\n"
         f"• Full Mains Set: *{daily_n} Bilingual Qs* (Balanced A/B/C/D)\n"
         f"{ca_line}"
@@ -987,7 +987,7 @@ def main() -> None:
     client = genai.Client(api_key=api_key)
 
     # ------------------------------------------------------------
-    # PART 1: Daily 5:00 PM Full 100-Question Mains Set
+    # PART 1: Daily 4:00 AM Full 100-Question Mains Set
     # ------------------------------------------------------------
     daily_qs: List[Dict[str, Any]] = []
     for batch in DAILY_BATCHES:

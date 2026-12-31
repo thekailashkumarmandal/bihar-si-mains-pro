@@ -2554,7 +2554,7 @@ function getAllQuestions() {
 }
 
 function getSectionQuizQuestions() {
-  // Strictly separate from Daily 5 PM 100-Q Mains Set (hostedLatestSet is NEVER mixed here)
+  // Strictly separate from Daily 4 AM 100-Q Mains Set (hostedLatestSet is NEVER mixed here)
   if (state.ncertDate && state.ncertDate !== 'all' && datedSectionCache[state.ncertDate]) {
     const dQs = datedSectionCache[state.ncertDate].questions || [];
     return dQs;
@@ -6128,7 +6128,7 @@ function renderMountainHeroCard() {
   const isWarmLit = tod === 'sunset' || tod === 'dusk' || tod === 'night' || tod === 'dawn';
 
   const dailyChecklist = [
-    { id: 'mains_set', label: 'Daily 5 PM Mains Set', xp: 40 },
+    { id: 'mains_set', label: 'Daily 4 AM Mains Set', xp: 40 },
     { id: 'section_quiz', label: 'Section-wise PYQ/NCERT', xp: 25 },
     { id: 'ca_notes', label: 'Daily CA Notes + 10Q', xp: 25 }
   ];
@@ -6360,7 +6360,7 @@ function getISTCountdown() {
   const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
   const ist = new Date(utcMs + (5.5 * 3600000));
   const target = new Date(ist);
-  target.setHours(17, 0, 0, 0);
+  target.setHours(4, 0, 0, 0);
   const isLiveToday = ist.getTime() >= target.getTime();
   if (isLiveToday) {
     target.setDate(target.getDate() + 1);
@@ -6499,7 +6499,7 @@ function renderApp() {
 }
 
 // ============================================================
-// 6. VIEW 1: HOME (5:00 PM DAILY SET)
+// 6. VIEW 1: HOME (4:00 AM DAILY SET)
 // ============================================================
 
 function renderHomeView(container) {
@@ -6516,7 +6516,7 @@ function renderHomeView(container) {
       <!-- Live Animated Mountain Climber + Time-of-Day + Streak/XP Card -->
       ${renderMountainHeroCard()}
 
-      <!-- 4:55 PM Reminder Banner -->
+      <!-- 3:55 AM Reminder Banner -->
       <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
@@ -6524,16 +6524,16 @@ function renderHomeView(container) {
           </div>
           <div class="text-xs sm:text-sm">
             <p class="font-semibold text-amber-950 dark:text-amber-200">
-              ${state.lang === 'en' ? 'Daily 4:55 PM Reminder Alert' : 'डेली 4:55 PM रिमाइंडर अलर्ट'}
+              ${state.lang === 'en' ? 'Daily 3:55 AM Reminder Alert' : 'डेली 3:55 AM रिमाइंडर अलर्ट'}
             </p>
             <p class="text-amber-800/80 dark:text-amber-300/80 text-xs">
-              ${state.reminderEnabled ? 'Active — 5:00 PM सेट से 5 मिनट पहले अलर्ट' : 'Paused — नीचे से ऑन करें'}
+              ${state.reminderEnabled ? 'Active — 4:00 AM सेट से 5 मिनट पहले अलर्ट' : 'Paused — नीचे से ऑन करें'}
             </p>
           </div>
         </div>
         <div class="flex items-center gap-2">
           <button id="testAlertBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white transition-colors">
-            Test 4:55 PM Alert
+            Test 3:55 AM Alert
           </button>
           <button id="toggleReminderBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40">
             ${state.reminderEnabled ? 'ON' : 'OFF'}
@@ -6595,7 +6595,7 @@ function renderHomeView(container) {
       </div>
       ` : ''}
 
-      <!-- Hero Daily 5:00 PM Auto Set Card -->
+      <!-- Hero Daily 4:00 AM Auto Set Card -->
       <section class="bg-gradient-to-br from-brand-800 via-brand-700 to-indigo-800 text-white rounded-3xl p-4 sm:p-6 shadow-lg relative overflow-hidden">
         <div class="flex flex-wrap items-start justify-between gap-4 relative z-10">
           <div class="space-y-1.5 max-w-xl">
@@ -6604,7 +6604,7 @@ function renderHomeView(container) {
               <span>BPSSC 2026 Mains Trend • Sample Set 3 Pattern</span>
             </div>
             <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">
-              ${state.lang === 'en' ? 'Daily 5:00 PM Auto Mains Set #42' : 'दैनिक 5:00 PM ऑटो मेन्स सेट #42'}
+              ${state.lang === 'en' ? 'Daily 4:00 AM Auto Mains Set #42' : 'दैनिक 4:00 AM ऑटो मेन्स सेट #42'}
             </h2>
             <p class="text-blue-100 text-xs sm:text-sm leading-relaxed">
               Full 100 Questions • 200 Marks • 2 Hours • -0.2 Negative • Balanced A/B/C/D Shuffle • Total Bank: ${allQ.length} Verified BPSSC/BPSC Qs
@@ -6612,7 +6612,7 @@ function renderHomeView(container) {
           </div>
           <div class="bg-slate-950/40 rounded-2xl px-4 py-3 text-center border border-white/15 w-full sm:w-auto shrink-0">
             <p class="text-[11px] uppercase tracking-wider text-blue-200 font-semibold">
-              ${cd.isLiveToday ? 'Next 5:00 PM Set In' : 'Unlocks at 5:00 PM IST'}
+              ${cd.isLiveToday ? 'Next 4:00 AM Set In' : 'Unlocks at 4:00 AM IST'}
             </p>
             <p id="liveCountdownText" class="text-2xl font-extrabold font-mono tracking-tight mt-0.5">${cd.text}</p>
             <p class="text-[11px] text-emerald-300 font-medium mt-0.5">Today's Set Unlocked ✓</p>
@@ -6632,7 +6632,7 @@ function renderHomeView(container) {
           <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
             <button id="startDailySetBtn" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs sm:text-sm shadow-md transition-colors flex items-center justify-center gap-1.5">
               <i data-lucide="play-circle" class="w-4 h-4"></i>
-              <span>Daily 5 PM Auto Set (100 Qs)</span>
+              <span>Daily 4 AM Auto Set (100 Qs)</span>
             </button>
             <button id="startPyq27MayBtn" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm shadow-md transition-colors flex items-center justify-center gap-1.5">
               <i data-lucide="award" class="w-4 h-4"></i>
@@ -6900,11 +6900,11 @@ function renderHomeView(container) {
   document.getElementById('toggleReminderBtn').addEventListener('click', () => {
     state.reminderEnabled = !state.reminderEnabled;
     saveState();
-    showToast(state.reminderEnabled ? '4:55 PM Daily Reminder ON kar diya gaya!' : 'Daily Reminder OFF kar diya gaya.', 'info');
+    showToast(state.reminderEnabled ? '3:55 AM Daily Reminder ON kar diya gaya!' : 'Daily Reminder OFF kar diya gaya.', 'info');
     renderApp();
   });
   document.getElementById('testAlertBtn').addEventListener('click', () => {
-    showToast('4:55 PM Alert: Bihar SI Mains Daily Set #42 5 minute mein live hoga!', 'warn');
+    showToast('3:55 AM Alert: Bihar SI Mains Daily Set #42 5 minute mein live hoga!', 'warn');
   });
   document.getElementById('goNcertBtn').addEventListener('click', () => { state.tab = 'ncert'; renderApp(); });
   document.getElementById('goCaBtn').addEventListener('click', () => { state.tab = 'ca'; renderApp(); });
@@ -6955,7 +6955,7 @@ function renderNcertView(container) {
             ✨ NCERT Mastery Studio
           </span>
           <h2 class="text-lg sm:text-xl font-extrabold">Section-wise Quiz (Bihar SI PYQ + NCERT Expected)</h2>
-          <p class="text-xs text-slate-600 dark:text-slate-400">Daily 5 PM Mains Set se bilkul alag • Har subject ke naye NCERT + Bihar SI PYQ questions roz auto-add hote hain.</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400">Daily 4 AM Mains Set se bilkul alag • Har subject ke naye NCERT + Bihar SI PYQ questions roz auto-add hote hain.</p>
           <div class="pt-1">
             <span class="inline-block text-[11px] font-bold px-2.5 py-1 rounded-full ${dailySyncedCount > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">
               ${dailySyncedCount > 0 ? `Auto-Synced: +${dailySyncedCount} Fresh Qs (${escapeHtml(hostedSectionBank.updated_at || 'Live')})` : 'Built-in Bank • Daily Auto-Sync Ready'}
@@ -9623,7 +9623,7 @@ function exportBackupJson() {
 
 
 // Auto-sync 3 separate daily feeds from GitHub Pages:
-// 1) ./sets/latest.json (Daily 5 PM 100-Q Mains Set)
+// 1) ./sets/latest.json (Daily 4 AM 100-Q Mains Set)
 // 2) ./sets/section_bank.json (Separate Daily Bihar SI PYQ + NCERT Expected Bank)
 // 3) ./sets/ca_archive.json (Daily 10-Q CA + Date-wise Saved Notes Archive)
 async function syncHostedDailySet() {
