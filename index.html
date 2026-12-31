@@ -74,15 +74,23 @@
       color: inherit;
       transition: color 0.2s ease;
     }
-    /* Fixed GPU-composited backdrop (replaces expensive background-attachment: fixed scroll repaints) */
+    /* Fixed GPU-composited backdrop + smooth opacity crossfade layer (CSS cannot tween linear-gradient directly) */
     body::before {
       content: '';
       position: fixed;
       inset: 0;
-      z-index: -1;
+      z-index: -2;
       pointer-events: none;
       background: var(--t-bg-grad);
-      transition: background 0.45s ease, opacity 0.35s ease;
+    }
+    #bgCrossfadeLayer {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0;
+      will-change: opacity;
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
     }
     /* Serif Headings */
     h1, h2, h3, .font-serif-heading {
@@ -1047,7 +1055,7 @@
           </div>
           <div class="min-w-0">
             <h1 class="text-[11px] sm:text-sm font-bold leading-tight truncate">Bihar SI Mains Pro</h1>
-            <p class="text-[9.5px] sm:text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.9</p>
+            <p class="text-[9.5px] sm:text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.10</p>
           </div>
         </div>
 
@@ -3011,15 +3019,41 @@ function getBuddyHomePos() {
   return { x: Math.max(54, w - padX), y: Math.max(90, h - padY) };
 }
 
+// Reusable zero-GC scratch vectors for 60/120fps screenToWorld
+let _s2wVec = null;
+let _s2wPos = null;
+const _s2wOut = { x: 0, y: 0 };
+const _cachedHomeWp = { x: 0, y: 0, w: 0, h: 0 };
+
 function screenToWorld(sx, sy, zPlane = 0) {
-  if (!glCamera) return { x: 0, y: 0 };
+  if (!glCamera) { _s2wOut.x = 0; _s2wOut.y = 0; return _s2wOut; }
+  if (!_s2wVec) {
+    _s2wVec = new THREE.Vector3();
+    _s2wPos = new THREE.Vector3();
+  }
   const ndcX = (sx / Math.max(window.innerWidth, 1)) * 2 - 1;
   const ndcY = -(sy / Math.max(window.innerHeight, 1)) * 2 + 1;
-  const v = new THREE.Vector3(ndcX, ndcY, 0.5).unproject(glCamera);
-  const dir = v.sub(glCamera.position).normalize();
-  const dist = (zPlane - glCamera.position.z) / dir.z;
-  const pos = glCamera.position.clone().add(dir.multiplyScalar(dist));
-  return { x: pos.x, y: pos.y };
+  _s2wVec.set(ndcX, ndcY, 0.5).unproject(glCamera);
+  _s2wVec.sub(glCamera.position).normalize();
+  const dist = (zPlane - glCamera.position.z) / _s2wVec.z;
+  _s2wPos.copy(glCamera.position).addScaledVector(_s2wVec, dist);
+  _s2wOut.x = _s2wPos.x;
+  _s2wOut.y = _s2wPos.y;
+  return _s2wOut;
+}
+
+function getCachedHomeWorldPos() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (_cachedHomeWp.w !== w || _cachedHomeWp.h !== h) {
+    const home = getBuddyHomePos();
+    const wp = screenToWorld(home.x, home.y, 0);
+    _cachedHomeWp.x = wp.x;
+    _cachedHomeWp.y = wp.y;
+    _cachedHomeWp.w = w;
+    _cachedHomeWp.h = h;
+  }
+  return _cachedHomeWp;
 }
 
 // Shared plush fur micro-grain bump singleton (never disposed during character swaps)
@@ -3954,6 +3988,7 @@ function initWebGLSidekick() {
 
   const syncBuddyViewport = () => {
     if (!glRenderer || !glCamera) return;
+    _cachedHomeWp.w = 0;
     const w = Math.max(window.innerWidth, 1);
     const h = Math.max(window.innerHeight, 1);
     glRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -4015,7 +4050,25 @@ function preloadSidekickCache() {
   const ids = SIDEKICK_ROSTER.map(s => s.id).filter(id => id !== activeSidekickId);
   ids.forEach((id, idx) => {
     setTimeout(() => {
-      if (glScene && !buddyRigCache[id]) ensureRigCached(id);
+      if (!glScene) return;
+      if (!buddyRigCache[id]) ensureRigCached(id);
+      // Pre-compile WebGL shaders & upload textures once all rigs are cached so 1st double-tap swap has 0ms hitch
+      if (idx === ids.length - 1 && glRenderer && glCamera) {
+        const doCompile = () => {
+          if (!glRenderer || !glScene || !glCamera || buddyPhys.mode === 'morph_swap') return;
+          const prevVis = [];
+          Object.values(buddyRigCache).forEach((r) => {
+            if (r && r.root) {
+              prevVis.push([r.root, r.root.visible]);
+              r.root.visible = true;
+            }
+          });
+          try { glRenderer.compile(glScene, glCamera); } catch (e) {}
+          prevVis.forEach(([node, v]) => { node.visible = v; });
+        };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(doCompile, { timeout: 1200 });
+        else setTimeout(doCompile, 180);
+      }
     }, 260 + idx * 240);
   });
 }
@@ -4093,15 +4146,14 @@ function spawnBuddyParticles(cx, cy, style = 'leaf', count = 14, isTrail = false
 }
 
 function drawElementalParticle(ctx, pt) {
+  const baseAlpha = Math.max(0, pt.life) * (pt.isAmbient ? 0.88 : 1);
+  if (baseAlpha <= 0.01) return;
   ctx.save();
-  ctx.globalAlpha = Math.max(0, pt.life) * (pt.isAmbient ? 0.88 : 1);
+  ctx.globalAlpha = baseAlpha;
   ctx.translate(pt.x, pt.y);
   ctx.rotate(pt.rot);
+  // Zero-shadowBlur soft halo rendering (10x faster than CPU Gaussian shadowBlur on mobile/iPad)
   if (pt.style === 'electric') {
-    ctx.shadowColor = '#facc15';
-    ctx.shadowBlur = 9;
-    ctx.strokeStyle = pt.color;
-    ctx.lineWidth = pt.isAmbient ? 2.1 : 2.6;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -4109,12 +4161,18 @@ function drawElementalParticle(ctx, pt) {
     ctx.lineTo(pt.r * 0.15, -pt.r * 0.1);
     ctx.lineTo(-pt.r * 0.35, pt.r * 0.15);
     ctx.lineTo(pt.r * 0.9, pt.r * 1.15);
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.32)';
+    ctx.lineWidth = (pt.isAmbient ? 2.1 : 2.6) + 4.5;
+    ctx.stroke();
+    ctx.strokeStyle = pt.color;
+    ctx.lineWidth = pt.isAmbient ? 2.1 : 2.6;
     ctx.stroke();
   } else if (pt.style === 'fire') {
-    // Layered vibrant teardrop ember (orange halo + bright yellow core)
     const s = pt.r;
-    ctx.shadowColor = '#ff5a00';
-    ctx.shadowBlur = 10;
+    ctx.fillStyle = 'rgba(255, 90, 0, 0.25)';
+    ctx.beginPath();
+    ctx.arc(0, -s * 0.15, s * 1.55, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = pt.color;
     ctx.beginPath();
     ctx.moveTo(0, -s * 1.45);
@@ -4122,17 +4180,18 @@ function drawElementalParticle(ctx, pt) {
     ctx.quadraticCurveTo(-s * 1.1, -s * 0.15, 0, -s * 1.45);
     ctx.closePath();
     ctx.fill();
-    ctx.shadowBlur = 0;
     ctx.fillStyle = '#fff59d';
     ctx.beginPath();
     ctx.ellipse(0, s * 0.18, s * 0.38, s * 0.56, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (pt.style === 'star') {
-    // Crisp 4-point diamond live-wallpaper sparkle
     const s = pt.r * 1.35;
-    ctx.shadowColor = pt.color;
-    ctx.shadowBlur = 8;
     ctx.fillStyle = pt.color;
+    ctx.globalAlpha = baseAlpha * 0.24;
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = baseAlpha;
     ctx.beginPath();
     ctx.moveTo(0, -s);
     ctx.quadraticCurveTo(0, 0, s, 0);
@@ -4141,23 +4200,25 @@ function drawElementalParticle(ctx, pt) {
     ctx.quadraticCurveTo(0, 0, 0, -s);
     ctx.closePath();
     ctx.fill();
-    ctx.shadowBlur = 0;
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(0, 0, pt.r * 0.28, 0, Math.PI * 2);
     ctx.fill();
   } else if (pt.style === 'heart') {
     const s = pt.r * 0.88;
-    ctx.shadowColor = pt.color;
-    ctx.shadowBlur = 10;
+    // Soft ruby outer glow without shadowBlur
     ctx.fillStyle = pt.color;
+    ctx.globalAlpha = baseAlpha * 0.22;
+    ctx.beginPath();
+    ctx.arc(0, -s * 0.22, s * 1.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = baseAlpha;
     ctx.beginPath();
     ctx.moveTo(0, s * 0.68);
     ctx.bezierCurveTo(-s * 1.45, -s * 0.35, -s * 0.78, -s * 1.62, 0, -s * 0.46);
     ctx.bezierCurveTo(s * 0.78, -s * 1.62, s * 1.45, -s * 0.35, 0, s * 0.68);
     ctx.closePath();
     ctx.fill();
-    ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.beginPath();
     ctx.ellipse(-s * 0.42, -s * 0.55, s * 0.22, s * 0.13, -0.5, 0, Math.PI * 2);
@@ -4171,8 +4232,6 @@ function drawElementalParticle(ctx, pt) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
     ctx.beginPath(); ctx.ellipse(-br * 0.34, -br * 0.34, br * 0.28, br * 0.16, -0.6, 0, Math.PI * 2); ctx.fill();
   } else if (pt.style === 'leaf') {
-    ctx.shadowColor = 'rgba(34, 197, 94, 0.5)';
-    ctx.shadowBlur = 6;
     ctx.fillStyle = pt.color;
     ctx.beginPath();
     ctx.moveTo(-pt.r * 1.35, 0);
@@ -4180,7 +4239,6 @@ function drawElementalParticle(ctx, pt) {
     ctx.quadraticCurveTo(0, pt.r * 0.92, -pt.r * 1.35, 0);
     ctx.closePath();
     ctx.fill();
-    ctx.shadowBlur = 0;
     ctx.strokeStyle = 'rgba(22, 101, 52, 0.55)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -4246,55 +4304,70 @@ function startBuddyLoop() {
   initWebGLSidekick();
 
   const trailCanvas = document.getElementById('buddyTrailCanvas');
+  const trailCtx = trailCanvas ? trailCanvas.getContext('2d') : null;
+  const wrap = document.getElementById('studyBuddyWrap');
+  const speech = document.getElementById('buddySpeech');
   const resizeTrail = () => {
-    if (!trailCanvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!trailCanvas || !trailCtx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     trailCanvas.width = Math.floor(window.innerWidth * dpr);
     trailCanvas.height = Math.floor(window.innerHeight * dpr);
     trailCanvas.style.width = window.innerWidth + 'px';
     trailCanvas.style.height = window.innerHeight + 'px';
-    trailCanvas.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    trailCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   resizeTrail();
-  window.addEventListener('resize', resizeTrail);
+  window.addEventListener('resize', resizeTrail, { passive: true });
   window.addEventListener('pointermove', (e) => {
     buddyPointerNorm.x = (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
     buddyPointerNorm.y = (e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1;
   }, { passive: true });
 
   let lastAmbientAt = 0;
+  let lastTickNow = 0;
   let trailWasDirty = false;
   let glWasCleared = false;
+  let lastWrapHidden = null;
+  const setWrapHidden = (hidden) => {
+    if (!wrap || lastWrapHidden === hidden) return;
+    lastWrapHidden = hidden;
+    wrap.classList.toggle('buddy-hidden', hidden);
+  };
   const tick = (now) => {
-    const wrap = document.getElementById('studyBuddyWrap');
-    const speech = document.getElementById('buddySpeech');
+    if (document.hidden) {
+      lastTickNow = 0;
+      buddyRafId = requestAnimationFrame(tick);
+      return;
+    }
+    const stepScale = lastTickNow ? Math.min(2.5, Math.max(0.25, (now - lastTickNow) / 16.667)) : 1;
+    lastTickNow = now;
 
-    if (trailCanvas) {
+    if (trailCanvas && trailCtx) {
       if (buddyParticles.length > 0 || trailWasDirty) {
-        const ctx = trailCanvas.getContext('2d');
-        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        trailCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
         if (buddyParticles.length > 0) {
+          const dampHeart = Math.pow(0.992, stepScale);
           for (let i = buddyParticles.length - 1; i >= 0; i--) {
             const pt = buddyParticles[i];
             if (pt.style === 'heart') {
-              pt.swayPhase = (pt.swayPhase || 0) + 0.045;
-              pt.x += pt.vx + Math.sin(pt.swayPhase) * 0.32;
-              pt.y += pt.vy;
-              pt.vy *= 0.992;
+              pt.swayPhase = (pt.swayPhase || 0) + 0.045 * stepScale;
+              pt.x += (pt.vx + Math.sin(pt.swayPhase) * 0.32) * stepScale;
+              pt.y += pt.vy * stepScale;
+              pt.vy *= dampHeart;
               pt.rot = Math.sin(pt.swayPhase) * 0.18;
             } else if (pt.isAmbient) {
-              pt.swayPhase = (pt.swayPhase || 0) + 0.04;
-              pt.x += pt.vx + Math.sin(pt.swayPhase) * 0.28;
-              pt.y += pt.vy;
-              pt.rot += pt.style === 'star' ? 0.025 : 0.035;
+              pt.swayPhase = (pt.swayPhase || 0) + 0.04 * stepScale;
+              pt.x += (pt.vx + Math.sin(pt.swayPhase) * 0.28) * stepScale;
+              pt.y += pt.vy * stepScale;
+              pt.rot += (pt.style === 'star' ? 0.025 : 0.035) * stepScale;
             } else {
-              pt.x += pt.vx; pt.y += pt.vy;
-              pt.vy += pt.style === 'bubble' ? -0.025 : 0.032;
-              pt.rot += 0.05;
+              pt.x += pt.vx * stepScale; pt.y += pt.vy * stepScale;
+              pt.vy += (pt.style === 'bubble' ? -0.025 : 0.032) * stepScale;
+              pt.rot += 0.05 * stepScale;
             }
-            pt.life -= pt.decay;
+            pt.life -= pt.decay * stepScale;
             if (pt.life <= 0) { buddyParticles.splice(i, 1); continue; }
-            drawElementalParticle(ctx, pt);
+            drawElementalParticle(trailCtx, pt);
           }
           trailWasDirty = true;
         } else {
@@ -4358,10 +4431,10 @@ function startBuddyLoop() {
 
       if (buddyPhys.mode === 'hidden') {
         glRig.root.visible = false;
-        if (wrap) wrap.classList.add('buddy-hidden');
+        setWrapHidden(true);
       } else {
         glRig.root.visible = true;
-        if (wrap) wrap.classList.remove('buddy-hidden');
+        setWrapHidden(false);
 
         glRig.bodyGroup.rotation.set(0, 0, 0);
         glRig.leftArm.rotation.set(0, 0, 0);
@@ -4386,7 +4459,7 @@ function startBuddyLoop() {
         }
 
         if (buddyPhys.mode === 'home') {
-          const wp = screenToWorld(home.x, home.y, 0);
+          const wp = getCachedHomeWorldPos();
           const breathe = Math.sin(t * 1.1) * 0.035;
           glRig.root.position.set(wp.x, wp.y, 0);
           glRig.root.scale.setScalar(baseScale);
@@ -4400,16 +4473,17 @@ function startBuddyLoop() {
             spawnBuddyParticles(home.x, home.y + 4, ambStyle, 1, false, true);
           }
 
-          // 360° Touch/Drag Inertia & Graceful Return to Front
+          // 360° Touch/Drag Inertia & Graceful Return to Front (frame-rate normalized)
           if (!buddyPhys.dragging) {
-            buddyPhys.dragRotY += buddyPhys.dragVelY;
-            buddyPhys.dragRotX += buddyPhys.dragVelX;
-            buddyPhys.dragVelY *= 0.91;
-            buddyPhys.dragVelX *= 0.91;
+            const velDamp = Math.pow(0.91, stepScale);
+            buddyPhys.dragRotY += buddyPhys.dragVelY * stepScale;
+            buddyPhys.dragRotX += buddyPhys.dragVelX * stepScale;
+            buddyPhys.dragVelY *= velDamp;
+            buddyPhys.dragVelX *= velDamp;
             if (now - buddyPhys.lastDragTime > 1700) {
               const normY = ((buddyPhys.dragRotY + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-              buddyPhys.dragRotY = normY * 0.92;
-              buddyPhys.dragRotX *= 0.90;
+              buddyPhys.dragRotY = normY * Math.pow(0.92, stepScale);
+              buddyPhys.dragRotX *= Math.pow(0.90, stepScale);
             }
           }
           buddyPhys.dragRotX = Math.max(-0.55, Math.min(0.55, buddyPhys.dragRotX));
@@ -4612,6 +4686,7 @@ function startBuddyLoop() {
             glRig.bodyGroup.scale.set(1, 1, 1);
             glRig.bodyGroup.rotation.y = 0;
             buddyPhys.mode = 'quiz_hold';
+            buddyPhys.celebrateEmitStep = 0;
             buddyPhys.phaseStart = now;
           }
         } else if (buddyPhys.mode === 'quiz_hold') {
@@ -4675,8 +4750,10 @@ function startBuddyLoop() {
             glRig.rightArm.rotation.z = 1.9 + Math.sin(u * Math.PI * 12) * 0.45;
             glRig.eyelids.forEach(l => { l.rotation.x = -0.22; });
             glRig.shadow.scale.setScalar(Math.max(0.48, 1 - jump * 0.48));
-            if (Math.floor(u * 30) % 10 === 0 && u < 0.85) {
-              spawnBuddyParticles(home.x, home.y - 68, meta.style, 2, false);
+            const celStep = Math.floor(u * 3);
+            if (celStep > (buddyPhys.celebrateEmitStep || 0) && u < 0.85) {
+              buddyPhys.celebrateEmitStep = celStep;
+              spawnBuddyParticles(home.x, home.y - 68, meta.style, 5, false);
             }
           } else {
             // Happy Answer Dance: rhythmic side-to-side groove + alternating arm dance + cheerful hops!
@@ -4714,7 +4791,7 @@ function startBuddyLoop() {
             buddyPhys.exitStartScale = 1;
             buddyPhys.exitStartOffsetY = 0;
             glRig.root.visible = false;
-            if (wrap) wrap.classList.add('buddy-hidden');
+            setWrapHidden(true);
           }
         }
       }
@@ -5232,10 +5309,26 @@ function applyActiveColorTheme(tod, isDark) {
   if (activeThemePalette && lastThemeCssKey === cssKey) {
     return activeThemePalette;
   }
+  const prevBgGrad = activeThemePalette ? activeThemePalette.bgGrad : null;
   const pal = computeThemePalette(themeId, tod, isDark);
   activeThemePalette = pal;
   lastThemeCssKey = cssKey;
   const rs = document.documentElement.style;
+  if (prevBgGrad && prevBgGrad !== pal.bgGrad) {
+    let xf = document.getElementById('bgCrossfadeLayer');
+    if (!xf) {
+      xf = document.createElement('div');
+      xf.id = 'bgCrossfadeLayer';
+      xf.setAttribute('aria-hidden', 'true');
+      document.body.prepend(xf);
+    }
+    xf.style.transition = 'none';
+    xf.style.background = prevBgGrad;
+    xf.style.opacity = '1';
+    void xf.offsetWidth;
+    xf.style.transition = 'opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1)';
+    requestAnimationFrame(() => { xf.style.opacity = '0'; });
+  }
   for (const k of ['50','100','200','300','400','500','600','700','800','900']) {
     rs.setProperty(`--t-brand-${k}`, rgbTrip(pal.shades[k]));
   }
@@ -5353,7 +5446,7 @@ function openThemeStudioModal() {
     }
     if (dirtyBgHome && !activeQuiz && state.tab === 'home') {
       dirtyBgHome = false;
-      renderApp();
+      transitionHeroMountainInPlace(getActiveTimeOfDay());
     }
   });
 
@@ -5420,8 +5513,8 @@ function openThemeStudioModal() {
     btn.addEventListener('click', () => {
       playSoftSound('click');
       state.sceneMode = btn.dataset.modalScene;
-      dirtyBgHome = true;
       applyThemeAndLangUI();
+      transitionHeroMountainInPlace(getActiveTimeOfDay());
       syncModalInPlace();
       deferSave();
     });
@@ -5820,8 +5913,17 @@ function renderAmbientAuroraBackdrop() {
         scale: 0.72 + (i % 3) * 0.14
       }));
 
+      const withBlend = (cObj) => ({
+        ...cObj,
+        nightBlend: cObj.nightLike ? 1 : 0,
+        darkBlend: cObj.isDark ? 1 : 0
+      });
       ambientState = {
-        cfg,
+        cfg: withBlend(cfg),
+        fromCfg: withBlend(cfg),
+        targetCfg: withBlend(cfg),
+        transStart: 0,
+        transDur: 700,
         lastW: w,
         lastH: h,
         stars,
@@ -5829,6 +5931,24 @@ function renderAmbientAuroraBackdrop() {
         planes: [spawnPlane(w, h, true)],
         meteor: { active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, cooldown: 95 }
       };
+    };
+
+    const parseRgbaVal = (str) => {
+      const m = String(str || '').match(/[\d.]+/g);
+      if (!m || m.length < 3) return [0, 0, 0, 0];
+      return [+m[0], +m[1], +m[2], m.length >= 4 ? +m[3] : 1];
+    };
+    const lerpRgbaStr = (a, b, u) => {
+      const pa = parseRgbaVal(a), pb = parseRgbaVal(b);
+      const r = Math.round(pa[0] + (pb[0] - pa[0]) * u);
+      const g = Math.round(pa[1] + (pb[1] - pa[1]) * u);
+      const bl = Math.round(pa[2] + (pb[2] - pa[2]) * u);
+      const al = (pa[3] + (pb[3] - pa[3]) * u).toFixed(3);
+      return `rgba(${r}, ${g}, ${bl}, ${al})`;
+    };
+    const lerpRgbTrip = (a, b, u) => {
+      const pa = parseRgbaVal(a), pb = parseRgbaVal(b);
+      return `${Math.round(pa[0] + (pb[0] - pa[0]) * u)}, ${Math.round(pa[1] + (pb[1] - pa[1]) * u)}, ${Math.round(pa[2] + (pb[2] - pa[2]) * u)}`;
     };
 
     let cachedSkyGrad = null;
@@ -6043,7 +6163,37 @@ function renderAmbientAuroraBackdrop() {
       const w = canvas.width || window.innerWidth;
       const h = canvas.height || window.innerHeight;
       const st = ambientState;
+      // Smooth 700ms cubic-eased interpolation between sky scenes (zero snap!)
+      if (st.transStart > 0) {
+        const rawU = Math.min(1, (now - st.transStart) / st.transDur);
+        const u = rawU < 0.5 ? 4 * rawU * rawU * rawU : 1 - Math.pow(-2 * rawU + 2, 3) / 2;
+        const f = st.fromCfg;
+        const g = st.targetCfg;
+        st.cfg = {
+          horizonGlow: lerpRgbaStr(f.horizonGlow, g.horizonGlow, u),
+          upperTint: lerpRgbaStr(f.upperTint, g.upperTint, u),
+          celPos: [
+            f.celPos[0] + (g.celPos[0] - f.celPos[0]) * u,
+            f.celPos[1] + (g.celPos[1] - f.celPos[1]) * u
+          ],
+          celHalo: lerpRgbaStr(f.celHalo, g.celHalo, u),
+          starAlpha: f.starAlpha + (g.starAlpha - f.starAlpha) * u,
+          planeBody: lerpRgbaStr(f.planeBody, g.planeBody, u),
+          contrail: lerpRgbTrip(f.contrail, g.contrail, u),
+          birdColor: lerpRgbaStr(f.birdColor, g.birdColor, u),
+          nightLike: g.nightLike,
+          isDark: g.isDark,
+          nightBlend: f.nightBlend + (g.nightBlend - f.nightBlend) * u,
+          darkBlend: f.darkBlend + (g.darkBlend - f.darkBlend) * u
+        };
+        if (rawU >= 1) {
+          st.cfg = { ...g };
+          st.transStart = 0;
+        }
+      }
       const c = st.cfg;
+      const nightBlend = typeof c.nightBlend === 'number' ? c.nightBlend : (c.nightLike ? 1 : 0);
+      const dayBlend = 1 - nightBlend;
       t += 0.016 * stepScale;
       ctx.clearRect(0, 0, w, h);
 
@@ -6059,8 +6209,8 @@ function renderAmbientAuroraBackdrop() {
       ctx.fillStyle = cachedSkyGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // 2. Glowing Twinkling Starfield (dusk/night sky only — readable on both dark & light UI)
-      if (c.nightLike && c.starAlpha > 0.01) {
+      // 2. Glowing Twinkling Starfield (fades in/out smoothly with starAlpha)
+      if (c.starAlpha > 0.01) {
         for (let si = 0; si < st.stars.length; si++) {
           const s = st.stars[si];
           const tw = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
@@ -6080,18 +6230,25 @@ function renderAmbientAuroraBackdrop() {
         ctx.globalAlpha = 1;
       }
 
-      // 3. Realistic Textured Moon (Dusk/Night) OR Warm Glowing Sun (Dawn/Day/Sunset)
+      // 3. Smooth Sun <-> Moon Cross-Fade & Arc Glide
       const cx = w * c.celPos[0];
       const cy = Math.max(92, h * c.celPos[1]);
-      if (c.nightLike) {
-        drawRealisticMoon(ctx, cx, cy, 22, c.celHalo, c.isDark);
-      } else {
-        drawRealisticSun(ctx, cx, cy, 24, c.celHalo);
+      if (dayBlend > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = dayBlend;
+        drawRealisticSun(ctx, cx, cy + nightBlend * 18, 24, c.celHalo);
+        ctx.restore();
+      }
+      if (nightBlend > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = nightBlend;
+        drawRealisticMoon(ctx, cx, cy + dayBlend * 18, 22, c.celHalo, c.isDark);
+        ctx.restore();
       }
 
-      // 4. High-Speed Shooting Star / Meteor (dusk/night sky only)
+      // 4. High-Speed Shooting Star / Meteor (fades smoothly with nightBlend)
       const mt = st.meteor;
-      if (!c.nightLike) {
+      if (nightBlend < 0.25) {
         mt.active = false;
       } else if (!mt.active) {
         mt.cooldown--;
@@ -6113,7 +6270,7 @@ function renderAmbientAuroraBackdrop() {
         } else {
           const tg = ctx.createLinearGradient(mt.x, mt.y, mt.x - mt.vx * 10, mt.y - mt.vy * 10);
           const mRgb = c.isDark ? '255,255,255' : '67,56,202';
-          tg.addColorStop(0, `rgba(${mRgb},${(mt.life * (c.isDark ? 0.96 : 0.72)).toFixed(2)})`);
+          tg.addColorStop(0, `rgba(${mRgb},${(mt.life * nightBlend * (c.isDark ? 0.96 : 0.72)).toFixed(2)})`);
           tg.addColorStop(1, `rgba(${mRgb},0)`);
           ctx.strokeStyle = tg;
           ctx.lineWidth = 1.8;
@@ -6143,15 +6300,17 @@ function renderAmbientAuroraBackdrop() {
           pl.trail[k].y += 0.04;
           if (pl.trail[k].age >= 1) pl.trail.splice(k, 1);
         }
-        drawAeroplane(ctx, pl, c.planeBody, c.contrail, c.nightLike);
+        drawAeroplane(ctx, pl, c.planeBody, c.contrail, nightBlend > 0.5);
         if ((pl.dir === 1 && pl.x > w + 160) || (pl.dir === -1 && pl.x < -160)) {
           pl.cooldown = 180 + Math.floor(Math.random() * 180);
           pl.trail = [];
         }
       }
 
-      // 6. Distant Soaring Birds (daytime scenes only — birds rest at dusk/night)
-      if (!c.nightLike && st.birds && st.birds.length) {
+      // 6. Distant Soaring Birds (fade smoothly with dayBlend)
+      if (dayBlend > 0.02 && st.birds && st.birds.length) {
+        ctx.save();
+        ctx.globalAlpha = dayBlend;
         ctx.strokeStyle = c.birdColor;
         ctx.lineWidth = 1.4;
         ctx.lineCap = 'round';
@@ -6164,6 +6323,7 @@ function renderAmbientAuroraBackdrop() {
           }
           drawSoaringBird(ctx, b);
         }
+        ctx.restore();
       }
 
       if (!prefersReduced) ambientRafId = requestAnimationFrame(loop);
@@ -6171,8 +6331,15 @@ function renderAmbientAuroraBackdrop() {
     if (ambientRafId) cancelAnimationFrame(ambientRafId);
     ambientRafId = requestAnimationFrame(loop);
   } else if (ambientState) {
-    ambientState.cfg = cfg;
-    if (!cfg.nightLike && ambientState.meteor) ambientState.meteor.active = false;
+    const nextTarget = {
+      ...cfg,
+      nightBlend: cfg.nightLike ? 1 : 0,
+      darkBlend: cfg.isDark ? 1 : 0
+    };
+    ambientState.fromCfg = { ...ambientState.cfg };
+    ambientState.targetCfg = nextTarget;
+    ambientState.transStart = performance.now();
+    ambientState.transDur = 700;
   }
 }
 function applySceneTheme() {
@@ -6228,6 +6395,148 @@ function touchDailyStreakAndXP(bonusXp = 0) {
   saveState();
 }
 
+function getHeroMountainPalette(heroTod) {
+  const palettes = {
+    dawn:   { sky1: '#fb923c', sky2: '#f9a8d4', sky3: '#c7d2fe', m1: '#4c1d95', m2: '#5b21b6', m3: '#312e81', snow: '#fff1f2', orb: '#fde047', orbX: 165, orbY: 96, orbR: 18, stars: 0, meteors: 0, crescent: 0, warmLit: true, label: 'Dawn • प्रातः' },
+    day:    { sky1: '#38bdf8', sky2: '#7dd3fc', sky3: '#e0f2fe', m1: '#334155', m2: '#475569', m3: '#1e293b', snow: '#ffffff', orb: '#fef08a', orbX: 675, orbY: 54, orbR: 18, stars: 0, meteors: 0, crescent: 0, warmLit: false, label: 'Day • दिन' },
+    sunset: { sky1: '#ea580c', sky2: '#f43f5e', sky3: '#a855f7', m1: '#3b0764', m2: '#581c87', m3: '#1e1b4b', snow: '#ffedd5', orb: '#fdba74', orbX: 185, orbY: 112, orbR: 18, stars: 0, meteors: 0, crescent: 0, warmLit: true, label: 'Sunset • सूर्यास्त' },
+    dusk:   { sky1: '#1e1b4b', sky2: '#4338ca', sky3: '#7c3aed', m1: '#1e293b', m2: '#312e81', m3: '#0f172a', snow: '#e0e7ff', orb: '#e2e8f0', orbX: 640, orbY: 58, orbR: 14, stars: 0.75, meteors: 0.65, crescent: 0, warmLit: true, label: 'Dusk • संध्या' },
+    night:  { sky1: '#020617', sky2: '#0f172a', sky3: '#1e293b', m1: '#0f172a', m2: '#1e293b', m3: '#020617', snow: '#cbd5e1', orb: '#f8fafc', orbX: 660, orbY: 50, orbR: 14, stars: 1, meteors: 0.95, crescent: 1, warmLit: true, label: 'Night • रात्रि' }
+  };
+  const basePal = palettes[heroTod] || palettes.day;
+  const activeThId = (state && state.colorTheme) ? state.colorTheme : 'ocean';
+  const tp = activeThemePalette || computeThemePalette(activeThId, heroTod, !!state.dark);
+  return (activeThId === 'ocean')
+    ? basePal
+    : { ...basePal, sky1: tp.sky1, sky2: tp.sky2, sky3: tp.sky3, m1: tp.m1, m2: tp.m2, m3: tp.m3 };
+}
+
+let heroMorphRafId = null;
+let heroMorphCurState = null;
+
+function _hexToRgbArr(hex) {
+  const h = String(hex || '#000000').replace('#', '').trim();
+  const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h.padEnd(6, '0');
+  return [parseInt(full.slice(0, 2), 16) || 0, parseInt(full.slice(2, 4), 16) || 0, parseInt(full.slice(4, 6), 16) || 0];
+}
+function _lerpHexColor(a, b, u) {
+  const pa = _hexToRgbArr(a), pb = _hexToRgbArr(b);
+  const r = Math.round(pa[0] + (pb[0] - pa[0]) * u);
+  const g = Math.round(pa[1] + (pb[1] - pa[1]) * u);
+  const bl = Math.round(pa[2] + (pb[2] - pa[2]) * u);
+  return '#' + [r, g, bl].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+}
+
+function transitionHeroMountainInPlace(nextTod) {
+  // Update Home scene switcher pill highlight in-place (zero DOM rebuild!)
+  document.querySelectorAll('.scene-btn').forEach(btn => {
+    const active = (state.sceneMode || 'auto') === btn.dataset.scene;
+    btn.className = `scene-btn px-2 py-1 rounded-lg text-[11px] font-bold border transition-colors shrink-0 ${
+      active
+        ? 'bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
+        : 'bg-white/60 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+    }`;
+  });
+
+  const s1 = document.getElementById('heroSkyStop1');
+  if (!s1) return; // Not currently on Home view
+
+  const target = getHeroMountainPalette(nextTod);
+  const targetWin = target.warmLit ? '#fde047' : '#bae6fd';
+  const cur = heroMorphCurState ? { ...heroMorphCurState } : {
+    ...target,
+    win: targetWin
+  };
+
+  const s2 = document.getElementById('heroSkyStop2');
+  const s3 = document.getElementById('heroSkyStop3');
+  const o1 = document.getElementById('heroOrbStop1');
+  const o2 = document.getElementById('heroOrbStop2');
+  const o3 = document.getElementById('heroOrbStop3');
+  const orbGlow = document.getElementById('heroOrbGlow');
+  const orbDisc = document.getElementById('heroOrbDisc');
+  const orbCresc = document.getElementById('heroOrbCrescent');
+  const starsG = document.getElementById('heroStarsGroup');
+  const meteorsG = document.getElementById('heroMeteorsGroup');
+  const mBack1 = document.getElementById('heroMtnBack1');
+  const mBack2 = document.getElementById('heroMtnBack2');
+  const mMain = document.getElementById('heroMtnMain');
+  const mSnow = document.getElementById('heroMtnSnow');
+  const mFore = document.getElementById('heroMtnFore');
+  const cabWin = document.getElementById('heroCabinWindow');
+  const lblEl = document.getElementById('heroTodLabel');
+  const skyCan = document.getElementById('heroSkyCanvas');
+
+  if (lblEl) lblEl.textContent = target.label;
+
+  // Smoothly cross-fade daytime hero birds canvas
+  const isNightNext = isNightSkyActive(nextTod);
+  if (skyCan) {
+    if (!isNightNext) {
+      startHeroSkyBirds(nextTod);
+      skyCan.style.opacity = '1';
+    } else {
+      skyCan.style.opacity = '0';
+      setTimeout(() => {
+        if (isNightSkyActive(getActiveTimeOfDay())) stopHeroSkyBirds();
+      }, 620);
+    }
+  }
+
+  if (heroMorphRafId) cancelAnimationFrame(heroMorphRafId);
+  const startTs = performance.now();
+  const dur = 650;
+
+  const step = (now) => {
+    const rawU = Math.min(1, (now - startTs) / dur);
+    const u = rawU < 0.5 ? 4 * rawU * rawU * rawU : 1 - Math.pow(-2 * rawU + 2, 3) / 2;
+
+    const sky1 = _lerpHexColor(cur.sky1, target.sky1, u);
+    const sky2 = _lerpHexColor(cur.sky2, target.sky2, u);
+    const sky3 = _lerpHexColor(cur.sky3, target.sky3, u);
+    const m1 = _lerpHexColor(cur.m1, target.m1, u);
+    const m2 = _lerpHexColor(cur.m2, target.m2, u);
+    const m3 = _lerpHexColor(cur.m3, target.m3, u);
+    const snow = _lerpHexColor(cur.snow, target.snow, u);
+    const orb = _lerpHexColor(cur.orb, target.orb, u);
+    const win = _lerpHexColor(cur.win, targetWin, u);
+    const ox = cur.orbX + (target.orbX - cur.orbX) * u;
+    const oy = cur.orbY + (target.orbY - cur.orbY) * u - Math.sin(u * Math.PI) * 14;
+    const orad = cur.orbR + (target.orbR - cur.orbR) * u;
+    const starsOp = cur.stars + (target.stars - cur.stars) * u;
+    const metOp = cur.meteors + (target.meteors - cur.meteors) * u;
+    const crOp = cur.crescent + (target.crescent - cur.crescent) * u;
+
+    s1.setAttribute('stop-color', sky1);
+    if (s2) s2.setAttribute('stop-color', sky2);
+    if (s3) s3.setAttribute('stop-color', sky3);
+    if (o1) o1.setAttribute('stop-color', orb);
+    if (o2) o2.setAttribute('stop-color', orb);
+    if (o3) o3.setAttribute('stop-color', orb);
+    if (orbGlow) { orbGlow.setAttribute('cx', ox.toFixed(1)); orbGlow.setAttribute('cy', oy.toFixed(1)); }
+    if (orbDisc) { orbDisc.setAttribute('cx', ox.toFixed(1)); orbDisc.setAttribute('cy', oy.toFixed(1)); orbDisc.setAttribute('r', orad.toFixed(1)); orbDisc.setAttribute('fill', orb); }
+    if (orbCresc) { orbCresc.setAttribute('cx', (ox + 5).toFixed(1)); orbCresc.setAttribute('cy', (oy - 3).toFixed(1)); orbCresc.setAttribute('fill', sky1); orbCresc.setAttribute('opacity', crOp.toFixed(3)); }
+    if (starsG) starsG.setAttribute('opacity', starsOp.toFixed(3));
+    if (meteorsG) meteorsG.setAttribute('opacity', metOp.toFixed(3));
+    if (mBack1) mBack1.setAttribute('fill', m2);
+    if (mBack2) mBack2.setAttribute('fill', m2);
+    if (mMain) mMain.setAttribute('fill', m1);
+    if (mSnow) mSnow.setAttribute('fill', snow);
+    if (mFore) mFore.setAttribute('fill', m3);
+    if (cabWin) cabWin.setAttribute('fill', win);
+
+    heroMorphCurState = { sky1, sky2, sky3, m1, m2, m3, snow, orb, orbX: ox, orbY: oy, orbR: orad, stars: starsOp, meteors: metOp, crescent: crOp, win };
+
+    if (rawU < 1) {
+      heroMorphRafId = requestAnimationFrame(step);
+    } else {
+      heroMorphCurState = { ...target, win: targetWin };
+      heroMorphRafId = null;
+    }
+  };
+  heroMorphRafId = requestAnimationFrame(step);
+}
+
 function renderMountainHeroCard() {
   const tod = getActiveTimeOfDay();
   const heroNight = isNightSkyActive(tod);
@@ -6248,20 +6557,8 @@ function renderMountainHeroCard() {
   const cx = Math.round(pts[seg][0] + (pts[seg + 1][0] - pts[seg][0]) * frac);
   const cy = Math.round(pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * frac);
 
-  const palettes = {
-    dawn:   { sky1: '#fb923c', sky2: '#f9a8d4', sky3: '#c7d2fe', m1: '#4c1d95', m2: '#5b21b6', m3: '#312e81', snow: '#fff1f2', orb: '#fde047', orbX: 165, orbY: 96, stars: 0, label: 'Dawn • प्रातः' },
-    day:    { sky1: '#38bdf8', sky2: '#7dd3fc', sky3: '#e0f2fe', m1: '#334155', m2: '#475569', m3: '#1e293b', snow: '#ffffff', orb: '#fef08a', orbX: 675, orbY: 54, stars: 0, label: 'Day • दिन' },
-    sunset: { sky1: '#ea580c', sky2: '#f43f5e', sky3: '#a855f7', m1: '#3b0764', m2: '#581c87', m3: '#1e1b4b', snow: '#ffedd5', orb: '#fdba74', orbX: 185, orbY: 112, stars: 0, label: 'Sunset • सूर्यास्त' },
-    dusk:   { sky1: '#1e1b4b', sky2: '#4338ca', sky3: '#7c3aed', m1: '#1e293b', m2: '#312e81', m3: '#0f172a', snow: '#e0e7ff', orb: '#e2e8f0', orbX: 640, orbY: 58, stars: 0.75, label: 'Dusk • संध्या' },
-    night:  { sky1: '#020617', sky2: '#0f172a', sky3: '#1e293b', m1: '#0f172a', m2: '#1e293b', m3: '#020617', snow: '#cbd5e1', orb: '#f8fafc', orbX: 660, orbY: 50, stars: 1, label: 'Night • रात्रि' }
-  };
-  const basePal = palettes[heroTod] || palettes.day;
-  const activeThId = (state && state.colorTheme) ? state.colorTheme : 'ocean';
-  const tp = activeThemePalette || computeThemePalette(activeThId, heroTod, !!state.dark);
-  const pal = (activeThId === 'ocean')
-    ? basePal
-    : { ...basePal, sky1: tp.sky1, sky2: tp.sky2, sky3: tp.sky3, m1: tp.m1, m2: tp.m2, m3: tp.m3 };
-  const isWarmLit = heroTod === 'sunset' || heroTod === 'dusk' || heroTod === 'night' || heroTod === 'dawn';
+  const pal = getHeroMountainPalette(heroTod);
+  const isWarmLit = pal.warmLit;
 
   const dailyChecklist = [
     { id: 'mains_set', label: 'Daily 4 AM Mains Set', xp: 40 },
@@ -6309,14 +6606,14 @@ function renderMountainHeroCard() {
         <svg viewBox="0 0 800 235" preserveAspectRatio="xMidYMid slice" class="w-full h-full block">
           <defs>
             <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="${pal.sky1}" />
-              <stop offset="55%" stop-color="${pal.sky2}" />
-              <stop offset="100%" stop-color="${pal.sky3}" />
+              <stop id="heroSkyStop1" offset="0%" stop-color="${pal.sky1}" />
+              <stop id="heroSkyStop2" offset="55%" stop-color="${pal.sky2}" />
+              <stop id="heroSkyStop3" offset="100%" stop-color="${pal.sky3}" />
             </linearGradient>
             <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="${pal.orb}" stop-opacity="0.95" />
-              <stop offset="60%" stop-color="${pal.orb}" stop-opacity="0.3" />
-              <stop offset="100%" stop-color="${pal.orb}" stop-opacity="0" />
+              <stop id="heroOrbStop1" offset="0%" stop-color="${pal.orb}" stop-opacity="0.95" />
+              <stop id="heroOrbStop2" offset="60%" stop-color="${pal.orb}" stop-opacity="0.3" />
+              <stop id="heroOrbStop3" offset="100%" stop-color="${pal.orb}" stop-opacity="0" />
             </radialGradient>
             <linearGradient id="heroMeteorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
@@ -6333,54 +6630,48 @@ function renderMountainHeroCard() {
           <!-- Sky -->
           <rect width="800" height="235" fill="url(#skyGrad)" />
 
-          <!-- Twinkling Stars (Dusk/Night/Dawn) -->
-          ${pal.stars > 0 ? `
-            <g fill="#ffffff" opacity="${pal.stars}">
-              <circle cx="80" cy="34" r="1.4" class="star-twinkle" />
-              <circle cx="195" cy="24" r="1.8" class="star-twinkle" style="animation-delay:0.6s" />
-              <circle cx="310" cy="42" r="1.2" class="star-twinkle" style="animation-delay:1.2s" />
-              <circle cx="430" cy="22" r="1.7" class="star-twinkle" style="animation-delay:0.3s" />
-              <circle cx="520" cy="38" r="1.3" class="star-twinkle" style="animation-delay:1.8s" />
-              <circle cx="725" cy="28" r="1.6" class="star-twinkle" style="animation-delay:0.9s" />
-              <circle cx="260" cy="64" r="1.1" class="star-twinkle" style="animation-delay:1.5s" />
-              <circle cx="585" cy="20" r="1.4" class="star-twinkle" style="animation-delay:2.1s" />
-            </g>
-          ` : ''}
+          <!-- Twinkling Stars (always mounted for smooth opacity fade) -->
+          <g id="heroStarsGroup" fill="#ffffff" opacity="${pal.stars}">
+            <circle cx="80" cy="34" r="1.4" class="star-twinkle" />
+            <circle cx="195" cy="24" r="1.8" class="star-twinkle" style="animation-delay:0.6s" />
+            <circle cx="310" cy="42" r="1.2" class="star-twinkle" style="animation-delay:1.2s" />
+            <circle cx="430" cy="22" r="1.7" class="star-twinkle" style="animation-delay:0.3s" />
+            <circle cx="520" cy="38" r="1.3" class="star-twinkle" style="animation-delay:1.8s" />
+            <circle cx="725" cy="28" r="1.6" class="star-twinkle" style="animation-delay:0.9s" />
+            <circle cx="260" cy="64" r="1.1" class="star-twinkle" style="animation-delay:1.5s" />
+            <circle cx="585" cy="20" r="1.4" class="star-twinkle" style="animation-delay:2.1s" />
+          </g>
 
-          <!-- Shooting Stars & Glowing Meteor (Night / Dusk) -->
-          ${heroTod === 'night' || heroTod === 'dusk' ? `
-            <g opacity="${heroTod === 'night' ? 0.95 : 0.65}">
-              <g class="hero-meteor-1">
-                <line x1="95" y1="22" x2="148" y2="43" stroke="url(#heroMeteorGrad)" stroke-width="1.8" stroke-linecap="round" />
-                <circle cx="148" cy="43" r="4.2" fill="url(#heroMeteorHead)" />
-              </g>
-              <g class="hero-meteor-2">
-                <line x1="360" y1="16" x2="404" y2="33" stroke="url(#heroMeteorGrad)" stroke-width="1.4" stroke-linecap="round" />
-                <circle cx="404" cy="33" r="3" fill="url(#heroMeteorHead)" />
-              </g>
-              ${heroTod === 'night' ? `
-              <g class="hero-meteor-3">
-                <line x1="210" y1="10" x2="278" y2="36" stroke="url(#heroMeteorGrad)" stroke-width="2.4" stroke-linecap="round" />
-                <circle cx="278" cy="36" r="6" fill="url(#heroMeteorHead)" />
-              </g>
-              ` : ''}
+          <!-- Shooting Stars & Glowing Meteor (always mounted for smooth opacity fade) -->
+          <g id="heroMeteorsGroup" opacity="${pal.meteors}">
+            <g class="hero-meteor-1">
+              <line x1="95" y1="22" x2="148" y2="43" stroke="url(#heroMeteorGrad)" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="148" cy="43" r="4.2" fill="url(#heroMeteorHead)" />
             </g>
-          ` : ''}
+            <g class="hero-meteor-2">
+              <line x1="360" y1="16" x2="404" y2="33" stroke="url(#heroMeteorGrad)" stroke-width="1.4" stroke-linecap="round" />
+              <circle cx="404" cy="33" r="3" fill="url(#heroMeteorHead)" />
+            </g>
+            <g class="hero-meteor-3">
+              <line x1="210" y1="10" x2="278" y2="36" stroke="url(#heroMeteorGrad)" stroke-width="2.4" stroke-linecap="round" />
+              <circle cx="278" cy="36" r="6" fill="url(#heroMeteorHead)" />
+            </g>
+          </g>
 
           <!-- Sun / Moon -->
-          <circle cx="${pal.orbX}" cy="${pal.orbY}" r="38" fill="url(#orbGlow)" />
-          <circle cx="${pal.orbX}" cy="${pal.orbY}" r="${heroTod === 'night' || heroTod === 'dusk' ? 14 : 18}" fill="${pal.orb}" />
-          ${heroTod === 'night' ? `<circle cx="${pal.orbX + 5}" cy="${pal.orbY - 3}" r="12" fill="${pal.sky1}" />` : ''}
+          <circle id="heroOrbGlow" cx="${pal.orbX}" cy="${pal.orbY}" r="38" fill="url(#orbGlow)" />
+          <circle id="heroOrbDisc" cx="${pal.orbX}" cy="${pal.orbY}" r="${pal.orbR}" fill="${pal.orb}" />
+          <circle id="heroOrbCrescent" cx="${pal.orbX + 5}" cy="${pal.orbY - 3}" r="12" fill="${pal.sky1}" opacity="${pal.crescent}" />
 
           <!-- Distant Mountains -->
-          <polygon points="-20,235 160,112 340,235" fill="${pal.m2}" opacity="0.65" />
-          <polygon points="240,235 450,86 670,235" fill="${pal.m2}" opacity="0.72" />
+          <polygon id="heroMtnBack1" points="-20,235 160,112 340,235" fill="${pal.m2}" opacity="0.65" />
+          <polygon id="heroMtnBack2" points="240,235 450,86 670,235" fill="${pal.m2}" opacity="0.72" />
           <!-- Main Summit Mountain -->
-          <polygon points="360,235 650,42 840,235" fill="${pal.m1}" />
+          <polygon id="heroMtnMain" points="360,235 650,42 840,235" fill="${pal.m1}" />
           <!-- Snow Cap -->
-          <polygon points="650,42 602,88 628,80 650,94 674,80 700,90" fill="${pal.snow}" opacity="0.95" />
+          <polygon id="heroMtnSnow" points="650,42 602,88 628,80 650,94 674,80 700,90" fill="${pal.snow}" opacity="0.95" />
           <!-- Foreground Ridge -->
-          <path d="M0,235 L0,192 Q150,165 320,185 T650,162 L800,180 L800,235 Z" fill="${pal.m3}" />
+          <path id="heroMtnFore" d="M0,235 L0,192 Q150,165 320,185 T650,162 L800,180 L800,235 Z" fill="${pal.m3}" />
 
           <!-- Winding Climbing Trail -->
           <path d="M135,186 Q210,174 285,158 T420,122 T545,86 T650,48" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-dasharray="5 5" opacity="0.88" />
@@ -6405,7 +6696,7 @@ function renderMountainHeroCard() {
             <polygon points="1,12 24,-4 47,12" fill="#451a03" />
             <!-- Door & Warm Glowing Window -->
             <rect x="13" y="18" width="8" height="12" rx="1" fill="#451a03" />
-            <rect x="26" y="16" width="9" height="8" rx="1" fill="${isWarmLit ? '#fde047' : '#bae6fd'}" />
+            <rect id="heroCabinWindow" x="26" y="16" width="9" height="8" rx="1" fill="${isWarmLit ? '#fde047' : '#bae6fd'}" />
           </g>
 
           <!-- Swaying Pine Trees -->
@@ -6454,12 +6745,12 @@ function renderMountainHeroCard() {
             <line x1="4" y1="-14" x2="10" y2="1" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round" />
           </g>
         </svg>
-        ${!heroNight ? `<canvas id="heroSkyCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>` : ''}
+        <canvas id="heroSkyCanvas" class="absolute inset-0 w-full h-full pointer-events-none" style="opacity: ${heroNight ? 0 : 1}; transition: opacity 0.6s ease;"></canvas>
 
         <!-- Scene Overlay Badge -->
         <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
           <span class="px-2.5 py-1 rounded-full bg-slate-950/65 text-white text-[11px] font-semibold">
-            🏔️ ${pal.label} • Summit Progress: ${climbPct}%
+            🏔️ <span id="heroTodLabel">${pal.label}</span> • Summit Progress: ${climbPct}%
           </span>
           <span class="px-2.5 py-1 rounded-full bg-slate-950/65 text-amber-200 text-[11px] font-semibold hidden sm:inline">
             Tap Climber for Boost ✨
@@ -6875,6 +7166,8 @@ function renderHomeView(container) {
   }, 1000);
 
   const _todNow = getActiveTimeOfDay();
+  const _initHeroPal = getHeroMountainPalette(_todNow);
+  heroMorphCurState = { ..._initHeroPal, win: _initHeroPal.warmLit ? '#fde047' : '#bae6fd' };
   startHeroSkyBirds(_todNow);
 
   document.querySelectorAll('.scene-btn').forEach(btn => {
@@ -6883,7 +7176,7 @@ function renderHomeView(container) {
       state.sceneMode = btn.dataset.scene;
       saveState();
       applySceneTheme();
-      renderApp();
+      transitionHeroMountainInPlace(getActiveTimeOfDay());
     });
   });
   const climberEl = document.getElementById('climberAvatar');
