@@ -1,9 +1,22 @@
 {
-  "ready": false,
-  "voice": "Ananya (Gemini 3.8 TTS — Leda)",
+  "ready": true,
+  "voice": "gemini-3.8-flash-lite-tts (Leda), gemini-3.8-flash-tts (Leda)",
+  "total": 9,
   "clips": {
-    "happy": [],
-    "fire": [],
-    "sad": []
+    "happy": [
+      "./sets/buddy_voices/happy_1.mp3",
+      "./sets/buddy_voices/happy_2.mp3",
+      "./sets/buddy_voices/happy_3.mp3",
+      "./sets/buddy_voices/happy_4.mp3"
+    ],
+    "fire": [
+      "./sets/buddy_voices/fire_1.mp3",
+      "./sets/buddy_voices/fire_2.mp3"
+    ],
+    "sad": [
+      "./sets/buddy_voices/sad_1.mp3",
+      "./sets/buddy_voices/sad_2.mp3",
+      "./sets/buddy_voices/sad_3.mp3"
+    ]
   }
 }
