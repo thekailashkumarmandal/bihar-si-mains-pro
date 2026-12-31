@@ -35,6 +35,12 @@
       }
     };
   </script>
+  <script>
+    try {
+      var _s = JSON.parse(localStorage.getItem('bihar_si_mains_pro_v1') || 'null');
+      if (_s && _s.dark) document.documentElement.classList.add('dark');
+    } catch (e) {}
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -893,8 +899,8 @@
       border: 1px solid rgba(255, 255, 255, 0.96);
       box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.22);
       opacity: 0;
-      transform: translateY(10px) scale(0.86);
-      transition: opacity 0.24s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform: translateY(12px) scale(0.90);
+      transition: opacity 0.34s ease, transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .dark #buddySpeech {
       background: rgba(15, 23, 42, 0.92);
@@ -4575,23 +4581,34 @@ function startBuddyLoop() {
             buddyPhys.mood = 'idle';
           }
         } else if (buddyPhys.mode === 'quiz_pop') {
-          const dur = 0.34;
-          const u = Math.min(1, dt / dur);
-          // Smooth spring with subtle overshoot (~1.05x max) so handoff to quiz_hold never snaps smaller
-          const e = Math.min(1.06, easeOutBack(u));
+          if (buddyPhys.popNeedAnchor) {
+            buddyPhys.popNeedAnchor = false;
+            buddyPhys.phaseStart = now;
+          }
+          const popDt = Math.max(0, (now - buddyPhys.phaseStart) / 1000);
+          const dur = 0.54;
+          const u = Math.min(1, popDt / dur);
+          // Silky cubic-out rise mirroring quiz_exit's 85px glide + gentle damped spring (~1.035x max)
+          const posEase = 1 - Math.pow(1 - u, 3);
+          const um1 = u - 1;
+          const softBack = 1 + 1.95 * um1 * um1 * um1 + 0.95 * um1 * um1;
+          const scaleNorm = Math.max(0.04, Math.min(1.04, softBack));
           const settle = Math.sin(u * Math.PI);
-          const stretchY = 1 + settle * 0.05;
-          const stretchX = 1 - settle * 0.03;
-          const wp = screenToWorld(home.x, home.y + (1 - Math.min(1, e)) * 56, 0);
+          const stretchY = 1 + settle * 0.04;
+          const stretchX = 1 - settle * 0.025;
+          const wp = screenToWorld(home.x, home.y + (1 - posEase) * 85, 0);
           glRig.root.position.set(wp.x, wp.y, 0);
-          glRig.root.scale.setScalar(baseScale * Math.max(0.08, e));
+          glRig.root.scale.setScalar(baseScale * scaleNorm);
           glRig.bodyGroup.position.set(0, 0, 0);
           glRig.bodyGroup.scale.set(stretchX, stretchY, stretchX);
-          glRig.bodyGroup.rotation.y = (1 - Math.pow(u, 0.72)) * -Math.PI * 0.32;
-          glRig.shadow.scale.setScalar(Math.max(0.28, Math.min(1.04, e)));
+          glRig.bodyGroup.rotation.y = (1 - posEase) * -Math.PI * 0.48;
+          glRig.shadow.scale.setScalar(Math.max(0.04, Math.min(1.03, scaleNorm)));
           if (u >= 1) {
+            const homeWp = screenToWorld(home.x, home.y, 0);
+            glRig.root.position.set(homeWp.x, homeWp.y, 0);
             glRig.root.scale.setScalar(baseScale);
             glRig.bodyGroup.scale.set(1, 1, 1);
+            glRig.bodyGroup.rotation.y = 0;
             buddyPhys.mode = 'quiz_hold';
             buddyPhys.phaseStart = now;
           }
@@ -4793,7 +4810,7 @@ function triggerBuddyReaction(mood = 'idle', customMsg = '', overrideCharId = nu
   }
   if (buddyPhys.charId !== charId) {
     buddyPhys.charId = charId;
-    swap3DCharacter(charId);
+    if (!activateCachedRig(charId)) swap3DCharacter(charId);
   }
   const meta = getSidekickMeta(charId);
   const home = getBuddyHomePos();
@@ -4812,17 +4829,31 @@ function triggerBuddyReaction(mood = 'idle', customMsg = '', overrideCharId = nu
   }
 
   if (onHomeOnly) {
+    buddyPhys.popNeedAnchor = false;
     buddyPhys.mode = 'react_home';
     buddySpeechTimer = setTimeout(() => speech.classList.remove('show'), 2300);
   } else {
+    // Pre-place buddy at bottom start pose so Frame 0 never flashes at full scale/old pose
+    if (glRig && glRig.root) {
+      const startWp = screenToWorld(home.x, home.y + 85, 0);
+      glRig.root.position.set(startWp.x, startWp.y, 0);
+      glRig.root.scale.setScalar(getBuddyBaseScale() * 0.04);
+      glRig.bodyGroup.position.set(0, 0, 0);
+      glRig.bodyGroup.scale.set(1, 1, 1);
+      glRig.bodyGroup.rotation.y = -Math.PI * 0.48;
+      glRig.shadow.scale.setScalar(0.04);
+      glRig.root.visible = true;
+    }
+    buddyPhys.popNeedAnchor = true;
     buddyPhys.mode = 'quiz_pop';
-    setTimeout(prewarmNextQuizBuddyRig, 420);
+    setTimeout(prewarmNextQuizBuddyRig, 600);
   }
 }
 
 function dismissQuizBuddySmoothly() {
   if (buddyOptReactTimer) { clearTimeout(buddyOptReactTimer); buddyOptReactTimer = null; }
   if (buddySpeechTimer) { clearTimeout(buddySpeechTimer); buddySpeechTimer = null; }
+  buddyPhys.popNeedAnchor = false;
   stopBuddyVoice();
   const speech = document.getElementById('buddySpeech');
   if (speech) speech.classList.remove('show');
@@ -6493,7 +6524,9 @@ function applyThemeAndLangUI() {
 // 5. MAIN RENDER ROUTER
 // ============================================================
 
+let isInitialBootRender = true;
 function getViewAnimClass() {
+  if (isInitialBootRender) return '';
   if (!activeQuiz && pendingViewDir) {
     return pendingViewDir === 'next' ? 'view-slide-next' : 'view-slide-prev';
   }
@@ -6639,7 +6672,7 @@ function renderHomeView(container) {
               ${state.lang === 'en' ? 'Daily 4:00 AM Auto Mains Set #42' : 'दैनिक 4:00 AM ऑटो मेन्स सेट #42'}
             </h2>
             <p class="text-blue-100 text-xs sm:text-sm leading-relaxed">
-              Full 100 Questions • 200 Marks • 2 Hours • -0.2 Negative • Balanced A/B/C/D Shuffle • Total Bank: ${allQ.length} Verified BPSSC/BPSC Qs
+              Full 100 Questions • 200 Marks • 2 Hours • -0.2 Negative • Balanced A/B/C/D Shuffle • Total Bank: <span id="homeTotalBankCount">${allQ.length}</span> Verified BPSSC/BPSC Qs
             </p>
           </div>
           <div class="bg-slate-950/40 rounded-2xl px-4 py-3 text-center border border-white/15 w-full sm:w-auto shrink-0">
@@ -9847,8 +9880,10 @@ function exportBackupJson() {
 // 1) ./sets/latest.json (Daily 4 AM 100-Q Mains Set)
 // 2) ./sets/section_bank.json (Separate Daily Bihar SI PYQ + NCERT Expected Bank)
 // 3) ./sets/ca_archive.json (Daily 10-Q CA + Date-wise Saved Notes Archive)
-async function syncHostedDailySet() {
-  // Load offline caches first so app works immediately without internet
+let _hostedCachesLoaded = false;
+function loadHostedCachesSync() {
+  if (_hostedCachesLoaded) return;
+  _hostedCachesLoaded = true;
   try {
     const cLatest = localStorage.getItem('bihar_si_hosted_latest');
     if (cLatest) hostedLatestSet = JSON.parse(cLatest);
@@ -9865,10 +9900,37 @@ async function syncHostedDailySet() {
     const cMan = localStorage.getItem('bihar_si_archive_manifest');
     if (cMan) hostedArchiveManifest = JSON.parse(cMan);
   } catch (e) {}
+}
 
+function getLatestSig(d) {
+  return d && Array.isArray(d.questions) ? `${d.date}|${d.set_no}|${d.questions.length}|${d.date_label || ''}` : '';
+}
+function getSecSig(d) {
+  return d && Array.isArray(d.questions) ? `${d.updated_at || ''}|${d.questions.length}` : '';
+}
+function getCaSig(arr) {
+  if (!Array.isArray(arr) || !arr.length) return '';
+  const f = arr[0] || {};
+  return `${arr.length}|${f.date || ''}|${(f.notes || []).length}|${f.podcast_audio || ''}`;
+}
+function getManSig(arr) {
+  if (!Array.isArray(arr) || !arr.length) return '';
+  const f = arr[0] || {};
+  return `${arr.length}|${f.date || ''}|${f.set_no || ''}`;
+}
+
+async function syncHostedDailySet() {
+  loadHostedCachesSync();
   if (location.protocol === 'file:') return;
   const ts = Date.now();
   let updated = false;
+  let updatedHome = false;
+  let updatedOther = false;
+
+  const prevLatestSig = getLatestSig(hostedLatestSet);
+  const prevSecSig = getSecSig(hostedSectionBank);
+  const prevCaSig = getCaSig(hostedCaArchive);
+  const prevManSig = getManSig(hostedArchiveManifest);
 
   const fetchJson = async (url) => {
     const resp = await fetch(url + '?t=' + ts);
@@ -9885,39 +9947,65 @@ async function syncHostedDailySet() {
 
   if (latestRes.status === 'fulfilled' && latestRes.value && Array.isArray(latestRes.value.questions) && latestRes.value.questions.length >= 20) {
     const data = latestRes.value;
+    const nextSig = getLatestSig(data);
     hostedLatestSet = data;
-    state.archiveHistory[data.date] = {
-      dateLabel: data.date_label + ' (Live ' + data.questions.length + ' Qs)',
-      setNo: data.set_no,
-      status: 'live',
-      bestScore: (state.archiveHistory[data.date] && state.archiveHistory[data.date].bestScore) ?? null,
-      attempted: (state.archiveHistory[data.date] && state.archiveHistory[data.date].attempted) || 0,
-      correct: (state.archiveHistory[data.date] && state.archiveHistory[data.date].correct) || 0
-    };
-    try { localStorage.setItem('bihar_si_hosted_latest', JSON.stringify(data)); } catch (e) {}
-    saveState();
-    updated = true;
+    if (nextSig !== prevLatestSig || !state.archiveHistory[data.date]) {
+      state.archiveHistory[data.date] = {
+        dateLabel: data.date_label + ' (Live ' + data.questions.length + ' Qs)',
+        setNo: data.set_no,
+        status: 'live',
+        bestScore: (state.archiveHistory[data.date] && state.archiveHistory[data.date].bestScore) ?? null,
+        attempted: (state.archiveHistory[data.date] && state.archiveHistory[data.date].attempted) || 0,
+        correct: (state.archiveHistory[data.date] && state.archiveHistory[data.date].correct) || 0
+      };
+      try { localStorage.setItem('bihar_si_hosted_latest', JSON.stringify(data)); } catch (e) {}
+      saveState();
+      updated = true;
+      updatedHome = true;
+      updatedOther = true;
+    }
   }
 
   if (secRes.status === 'fulfilled' && secRes.value && Array.isArray(secRes.value.questions) && secRes.value.questions.length > 0) {
-    hostedSectionBank = secRes.value;
-    try { localStorage.setItem('bihar_si_section_bank', JSON.stringify(secRes.value)); } catch (e) {}
-    updated = true;
+    if (getSecSig(secRes.value) !== prevSecSig) {
+      hostedSectionBank = secRes.value;
+      try { localStorage.setItem('bihar_si_section_bank', JSON.stringify(secRes.value)); } catch (e) {}
+      updated = true;
+      updatedHome = true;
+      updatedOther = true;
+    }
   }
 
   if (caRes.status === 'fulfilled' && Array.isArray(caRes.value) && caRes.value.length > 0) {
-    hostedCaArchive = caRes.value;
-    try { localStorage.setItem('bihar_si_ca_archive', JSON.stringify(caRes.value)); } catch (e) {}
-    updated = true;
+    if (getCaSig(caRes.value) !== prevCaSig) {
+      hostedCaArchive = caRes.value;
+      try { localStorage.setItem('bihar_si_ca_archive', JSON.stringify(caRes.value)); } catch (e) {}
+      updated = true;
+      updatedHome = true;
+      updatedOther = true;
+    }
   }
 
   if (manRes.status === 'fulfilled' && Array.isArray(manRes.value) && manRes.value.length > 0) {
-    hostedArchiveManifest = manRes.value;
-    try { localStorage.setItem('bihar_si_archive_manifest', JSON.stringify(manRes.value)); } catch (e) {}
-    updated = true;
+    if (getManSig(manRes.value) !== prevManSig) {
+      hostedArchiveManifest = manRes.value;
+      try { localStorage.setItem('bihar_si_archive_manifest', JSON.stringify(manRes.value)); } catch (e) {}
+      updated = true;
+      updatedOther = true;
+    }
   }
 
-  if (updated && !activeQuiz) renderApp();
+  if (updated && !activeQuiz) {
+    if (state.tab === 'home') {
+      // Never nuke/blink Home on background sync — patch only the bank counter in-place!
+      if (updatedHome) {
+        const cntEl = document.getElementById('homeTotalBankCount');
+        if (cntEl) cntEl.textContent = String(getAllQuestions().length);
+      }
+    } else if (updatedOther) {
+      renderApp();
+    }
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -10033,8 +10121,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }, { passive: true });
 
   if (window.lucide) lucide.createIcons();
+  loadHostedCachesSync();
   initStudyBuddy();
   renderApp();
+  isInitialBootRender = false;
   syncHostedDailySet();
 });
 </script>
