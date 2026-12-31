@@ -1,0 +1,39 @@
+name: Generate Ananya Buddy Voice Clips
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies & ffmpeg
+        run: |
+          pip install --upgrade pip
+          pip install --upgrade "google-genai>=2.25.0" "edge-tts>=7.0.0"
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Generate Ananya (Leda) buddy voice clips
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python -u scripts/generate_buddy_voices.py
+
+      - name: Commit and push buddy voice clips
+        run: |
+          git config user.name "Bihar SI Mains Pro Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add sets/buddy_voices/
+          git diff --staged --quiet || git commit -m "feat(buddy): add Ananya (Leda) voice reaction clips"
+          git push

@@ -419,12 +419,18 @@
     .exp-collapse-pad {
       padding-top: 1rem;
     }
-    /* Zero-reflow open (locked 15px text) + buttery snap-free two-stage close on Clear Option */
+    /* Zero-reflow open (locked 15px text) + snap-free zero-margin two-stage close on Clear Option */
+    #quizExplanationSlot {
+      margin-top: 0 !important;
+    }
     .quiz-exp-panel {
       display: none;
     }
     .quiz-exp-panel.open {
       display: block;
+    }
+    .quiz-exp-panel .exp-collapse-pad {
+      padding-top: 1.125rem;
     }
     .quiz-exp-panel .exp-collapse-inner {
       opacity: 1;
@@ -440,12 +446,13 @@
       overflow: hidden;
       pointer-events: none;
       contain: layout paint style;
-      transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: height 0.30s cubic-bezier(0.25, 1, 0.5, 1);
     }
     .quiz-exp-panel.is-closing .exp-collapse-inner {
       opacity: 0;
       transform: translate3d(0, -8px, 0);
-      transition: opacity 0.11s cubic-bezier(0.4, 0, 1, 1), transform 0.11s cubic-bezier(0.4, 0, 1, 1);
+      will-change: opacity, transform;
+      transition: opacity 0.10s ease-out, transform 0.10s ease-out;
     }
     /* Equal-contrast colorful bold explanation highlights (HI + EN, Light & Dark) */
     .exp-lang-block {
@@ -2812,8 +2819,28 @@ function playSoftSound(type = 'click') {
   } catch (e) {}
 }
 
-// Cute Character Emotion Voice Reactions (iPadOS Safari/WebKit friendly, offline SpeechSynthesis)
+// Ananya (Gemini 3.8 TTS — "Leda") Voice Reactions for Study Buddy
+// Uses real pre-generated Ananya MP3 clips when sets/buddy_voices/manifest.json has ready=true,
+// with warm natural Ananya-style Hindi female SpeechSynthesis fallback when offline/not yet generated.
 let cachedBuddyVoices = [];
+let buddyVoiceManifest = null;
+let buddyVoiceAudio = null;
+let lastBuddyClipPlayed = '';
+
+function loadBuddyVoiceManifest() {
+  try {
+    fetch('./sets/buddy_voices/manifest.json', { cache: 'no-cache' })
+      .then(r => (r && r.ok) ? r.json() : null)
+      .then(data => {
+        if (data && data.ready && data.clips) buddyVoiceManifest = data;
+      })
+      .catch(() => {});
+  } catch (e) {}
+}
+if (typeof window !== 'undefined') {
+  loadBuddyVoiceManifest();
+}
+
 function refreshBuddyVoices() {
   try {
     if (!('speechSynthesis' in window)) return;
@@ -2825,42 +2852,41 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   try { window.speechSynthesis.onvoiceschanged = refreshBuddyVoices; } catch (e) {}
 }
 
-const BUDDY_VOICE_PROFILES = {
-  sprout: { pitch: 1.28, rate: 1.08 },
-  spark:  { pitch: 1.38, rate: 1.13 },
-  fluffy: { pitch: 1.32, rate: 1.04 },
-  blaze:  { pitch: 1.18, rate: 1.12 },
-  aqua:   { pitch: 1.34, rate: 1.08 }
-};
-
 function stopBuddyVoice() {
+  try {
+    if (buddyVoiceAudio) {
+      buddyVoiceAudio.pause();
+      buddyVoiceAudio.currentTime = 0;
+    }
+  } catch (e) {}
   try {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   } catch (e) {}
 }
 
-function speakBuddyCuteReaction(mood, charId = 'sprout', combo = 0) {
-  if (state.soundMuted) return;
+function speakBuddyFallbackAnanya(mood, combo = 0) {
   try {
     if (!('speechSynthesis' in window)) return;
     const synth = window.speechSynthesis;
     if (!cachedBuddyVoices.length) refreshBuddyVoices();
-    const hiVoice = cachedBuddyVoices.find(v => /^hi(-|_|$)/i.test(v.lang))
+    const hiFemale = cachedBuddyVoices.find(v => /^hi(-|_|$)/i.test(v.lang) && /lekha|female|swara|kalpana|heera|neerja/i.test(v.name || ''))
+      || cachedBuddyVoices.find(v => /^hi(-|_|$)/i.test(v.lang))
       || cachedBuddyVoices.find(v => /lekha|hindi/i.test(v.name || ''));
-    const enInVoice = cachedBuddyVoices.find(v => /^en(-|_)in/i.test(v.lang))
+    const enInFemale = cachedBuddyVoices.find(v => /^en(-|_)in/i.test(v.lang) && /veena|female|neerja|priya|aditi/i.test(v.name || ''))
+      || cachedBuddyVoices.find(v => /^en(-|_)in/i.test(v.lang))
       || cachedBuddyVoices.find(v => /^en/i.test(v.lang));
-    const voice = hiVoice || enInVoice || null;
-    const useHindi = !!hiVoice;
+    const voice = hiFemale || enInFemale || null;
+    const useHindi = !!hiFemale;
 
     const linesHi = {
-      happy: ['शाबाश! बिल्कुल सही!', 'वाह! मस्त जवाब!', 'सही पकड़े हो!', 'टॉपर मूव!', 'गज़ब यार!'],
-      fire:  [`वाह! ${combo >= 3 ? combo + ' लगातार सही!' : 'हैट्रिक!'} कमाल कर दिया!`, 'फुल फॉर्म में हो!', 'अनस्टॉपेबल!'],
-      sad:   ['अरे, कोई बात नहीं!', 'चलो, सीख लिया!', 'अगला पक्का सही होगा!', 'ओह हो, ध्यान से पढ़ो!']
+      happy: ['शाबाश! बिल्कुल सही जवाब!', 'वाह! मस्त जवाब है!', 'अरे वाह, सही पकड़े हो!', 'टॉपर मूव यार!'],
+      fire:  [`वाह! ${combo >= 3 ? combo + ' लगातार सही!' : 'हैट्रिक!'} कमाल कर दिया!`, 'अरे वाह, फुल फॉर्म में हो!'],
+      sad:   ['अरे कोई बात नहीं, अगला पक्का सही होगा!', 'ओह हो, चलो एक नया पॉइंट सीख लिया!', 'कोई नहीं, ध्यान से पढ़ो, याद हो जाएगा!']
     };
     const linesEn = {
-      happy: ['Yay! Shabaash!', 'Awesome! Right answer!', 'Topper move!', 'Super smart!'],
-      fire:  ['Hat-trick! On fire!', 'Unstoppable streak!', 'Woohoo! Amazing!'],
-      sad:   ['Aww, no worries!', 'Good try, next one!', 'You got this!']
+      happy: ['Shabaash! That is right!', 'Awesome answer!', 'Super smart!'],
+      fire:  ['Hat-trick! Amazing streak!', 'You are on fire!'],
+      sad:   ['No worries, next one for sure!', 'Good try, read the note once!']
     };
     const pool = useHindi ? linesHi[mood] : linesEn[mood];
     if (!pool || !pool.length) return;
@@ -2868,14 +2894,47 @@ function speakBuddyCuteReaction(mood, charId = 'sprout', combo = 0) {
 
     synth.cancel();
     const utt = new SpeechSynthesisUtterance(line);
-    const prof = BUDDY_VOICE_PROFILES[charId] || BUDDY_VOICE_PROFILES.sprout;
     utt.lang = voice ? voice.lang : (useHindi ? 'hi-IN' : 'en-IN');
     if (voice) utt.voice = voice;
-    utt.pitch = mood === 'sad' ? Math.max(0.95, prof.pitch - 0.22) : (mood === 'fire' ? Math.min(1.5, prof.pitch + 0.08) : prof.pitch);
-    utt.rate = mood === 'sad' ? Math.max(0.88, prof.rate - 0.14) : prof.rate;
-    utt.volume = 0.85;
+    // Warm, natural Ananya-style female tone (no squeaky cartoon pitch distortion)
+    utt.pitch = mood === 'sad' ? 0.98 : (mood === 'fire' ? 1.12 : 1.07);
+    utt.rate = mood === 'sad' ? 0.96 : 1.02;
+    utt.volume = 0.92;
     synth.speak(utt);
   } catch (e) {}
+}
+
+function speakBuddyCuteReaction(mood, _charId = 'sprout', combo = 0) {
+  if (state.soundMuted) return;
+  stopBuddyVoice();
+
+  // 1) Prefer real Ananya (Gemini 3.8 TTS "Leda") studio voice MP3 clip when available
+  const clips = (buddyVoiceManifest && buddyVoiceManifest.ready && buddyVoiceManifest.clips)
+    ? buddyVoiceManifest.clips[mood]
+    : null;
+  if (Array.isArray(clips) && clips.length) {
+    let pick = clips[Math.floor(Math.random() * clips.length)];
+    if (clips.length > 1 && pick === lastBuddyClipPlayed) {
+      pick = clips[(clips.indexOf(pick) + 1) % clips.length];
+    }
+    lastBuddyClipPlayed = pick;
+    try {
+      if (!buddyVoiceAudio) {
+        buddyVoiceAudio = new Audio();
+        buddyVoiceAudio.preload = 'none';
+      }
+      buddyVoiceAudio.src = pick;
+      buddyVoiceAudio.volume = 0.96;
+      const p = buddyVoiceAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => speakBuddyFallbackAnanya(mood, combo));
+      }
+      return;
+    } catch (e) {}
+  }
+
+  // 2) Graceful Ananya-style natural Hindi female voice fallback
+  speakBuddyFallbackAnanya(mood, combo);
 }
 
 
@@ -2925,6 +2984,10 @@ const buddyPhys = {
 
 function getSidekickMeta(id) {
   return SIDEKICK_ROSTER.find(s => s.id === id) || SIDEKICK_ROSTER[0];
+}
+
+function getBuddyBaseScale() {
+  return window.innerWidth < 640 ? 0.46 : 0.84;
 }
 
 function getBuddyHomePos() {
@@ -4206,7 +4269,7 @@ function startBuddyLoop() {
       const dt = (now - buddyPhys.phaseStart) / 1000;
       const t = now * 0.0025;
       const meta = getSidekickMeta(buddyPhys.charId);
-      const baseScale = window.innerWidth < 640 ? 0.46 : 0.84;
+      const baseScale = getBuddyBaseScale();
 
       // Continuous natural 3D blinking
       const blinkProg = now > buddyPhys.blinkNext ? (now - buddyPhys.blinkNext) / 170 : -1;
@@ -4481,20 +4544,22 @@ function startBuddyLoop() {
             buddyPhys.mood = 'idle';
           }
         } else if (buddyPhys.mode === 'quiz_pop') {
-          const dur = 0.36;
+          const dur = 0.34;
           const u = Math.min(1, dt / dur);
-          const e = easeOutBack(u);
+          // Smooth spring with subtle overshoot (~1.05x max) so handoff to quiz_hold never snaps smaller
+          const e = Math.min(1.06, easeOutBack(u));
           const settle = Math.sin(u * Math.PI);
-          const stretchY = 1 + settle * 0.14;
-          const stretchX = 1 - settle * 0.08;
-          const wp = screenToWorld(home.x, home.y + (1 - e) * 64, 0);
+          const stretchY = 1 + settle * 0.05;
+          const stretchX = 1 - settle * 0.03;
+          const wp = screenToWorld(home.x, home.y + (1 - Math.min(1, e)) * 56, 0);
           glRig.root.position.set(wp.x, wp.y, 0);
-          glRig.root.scale.setScalar(baseScale * Math.max(0.05, e));
+          glRig.root.scale.setScalar(baseScale * Math.max(0.08, e));
           glRig.bodyGroup.position.set(0, 0, 0);
           glRig.bodyGroup.scale.set(stretchX, stretchY, stretchX);
-          glRig.bodyGroup.rotation.y = (1 - Math.pow(u, 0.7)) * -Math.PI * 0.38;
-          glRig.shadow.scale.setScalar(Math.max(0.25, Math.min(1.08, e)));
+          glRig.bodyGroup.rotation.y = (1 - Math.pow(u, 0.72)) * -Math.PI * 0.32;
+          glRig.shadow.scale.setScalar(Math.max(0.28, Math.min(1.04, e)));
           if (u >= 1) {
+            glRig.root.scale.setScalar(baseScale);
             glRig.bodyGroup.scale.set(1, 1, 1);
             buddyPhys.mode = 'quiz_hold';
             buddyPhys.phaseStart = now;
@@ -4506,27 +4571,30 @@ function startBuddyLoop() {
           const wp = screenToWorld(home.x, home.y, 0);
           glRig.root.position.set(wp.x, wp.y, 0);
           glRig.root.scale.setScalar(baseScale);
+          glRig.bodyGroup.scale.set(1, 1, 1);
 
           if (buddyPhys.mood === 'sad') {
-            // Cute empathetic sad oops: drooped head & ears, slow head-shake, paw to forehead, worried brows & frown
+            // Cute empathetic sad oops at FULL 1.0x size (ZERO sudden shrink!), eased in smoothly
+            const sadIn = Math.min(1, dt / 0.22);
+            const sadEase = 1 - Math.pow(1 - sadIn, 3);
             if (buddyPhys.charId === 'spark') glRig.smile.scale.y = -0.82;
             else glRig.smile.rotation.z = 0;
             if (glRig.eyebrows) {
               glRig.eyebrows.forEach((b) => {
-                b.mesh.position.y = b.baseY + 0.015;
-                b.mesh.rotation.z = b.side * 0.34;
+                b.mesh.position.y = b.baseY + 0.015 * sadEase;
+                b.mesh.rotation.z = b.side * 0.34 * sadEase;
               });
             }
-            glRig.headGroup.rotation.x = 0.30;
-            glRig.headGroup.rotation.y = Math.sin(u * Math.PI * 4) * 0.38 * (1 - u * 0.25);
-            glRig.headGroup.rotation.z = Math.sin(u * Math.PI * 2) * 0.08;
-            glRig.leftEar.rotation.x = 0.48;
-            glRig.rightEar.rotation.x = 0.48;
-            glRig.rightArm.rotation.z = 1.95;
-            glRig.leftArm.rotation.z = -0.15;
-            glRig.bodyGroup.position.set(0, -0.06, 0);
-            glRig.bodyGroup.scale.set(1.03, 0.95, 1);
-            glRig.shadow.scale.setScalar(1.04);
+            glRig.headGroup.rotation.x = 0.22 * sadEase;
+            glRig.headGroup.rotation.y = Math.sin(u * Math.PI * 4) * 0.32 * sadEase * (1 - u * 0.25);
+            glRig.headGroup.rotation.z = Math.sin(u * Math.PI * 2) * 0.07 * sadEase;
+            glRig.leftEar.rotation.x = 0.38 * sadEase;
+            glRig.rightEar.rotation.x = 0.38 * sadEase;
+            glRig.rightArm.rotation.z = 1.75 * sadEase;
+            glRig.leftArm.rotation.z = -0.14 * sadEase;
+            glRig.bodyGroup.position.set(0, Math.sin(u * Math.PI * 2) * 0.025 * sadEase, 0);
+            glRig.bodyGroup.scale.set(1, 1, 1);
+            glRig.shadow.scale.setScalar(1.0);
           } else if (buddyPhys.mood === 'think') {
             // Exam Mode Lock-In: curious head tilt + asymmetric brow raise + side eye glance
             if (glRig.eyebrows) {
@@ -4728,10 +4796,10 @@ function dismissQuizBuddySmoothly() {
   const speech = document.getElementById('buddySpeech');
   if (speech) speech.classList.remove('show');
   if (buddyPhys.mode === 'quiz_pop' || buddyPhys.mode === 'quiz_hold') {
-    const baseScale = window.innerWidth < 640 ? 0.85 : 1.15;
+    const baseScale = getBuddyBaseScale();
     let curS = 1;
     if (glRig && glRig.root && baseScale > 0) {
-      curS = Math.max(0.15, Math.min(1.2, glRig.root.scale.x / baseScale));
+      curS = Math.max(0.15, Math.min(1.1, glRig.root.scale.x / baseScale));
     }
     buddyPhys.exitStartScale = curS;
     buddyPhys.exitStartOffsetY = 0;
@@ -8676,6 +8744,7 @@ function buildQuizExplanationInnerHtml(q, chosen) {
 
 let expAnimTimer = null;
 let expSwapTimer = null;
+let expTransitionEndFn = null;
 function cancelQuizExpAnim() {
   if (expAnimTimer) {
     clearTimeout(expAnimTimer);
@@ -8686,6 +8755,10 @@ function cancelQuizExpAnim() {
     expSwapTimer = null;
   }
   const expSlot = document.getElementById('quizExplanationSlot');
+  if (expSlot && expTransitionEndFn) {
+    expSlot.removeEventListener('transitionend', expTransitionEndFn);
+    expTransitionEndFn = null;
+  }
   if (expSlot) {
     expSlot.classList.remove('is-closing', 'is-fading');
     expSlot.style.height = '';
@@ -8694,6 +8767,7 @@ function cancelQuizExpAnim() {
   const expInner = document.getElementById('quizExplanationInner');
   if (expInner) {
     expInner.style.minHeight = '';
+    expInner.style.visibility = '';
   }
 }
 function animateQuizExplanation(expSlot, expInner, show, html = '') {
@@ -8702,6 +8776,7 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   if (show) {
+    expInner.style.visibility = '';
     expInner.innerHTML = html;
     if (reduceMotion) {
       expSlot.classList.remove('is-fading', 'is-closing');
@@ -8718,20 +8793,24 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
   } else {
     if (!expSlot.classList.contains('open')) {
       expInner.innerHTML = '';
+      expInner.style.visibility = '';
       expSlot.classList.remove('is-fading', 'is-closing');
       return;
     }
     if (reduceMotion) {
       expSlot.classList.remove('open', 'is-fading', 'is-closing');
+      expInner.style.visibility = '';
       expInner.innerHTML = '';
       return;
     }
-    // Two-stage snap-free collapse:
-    // 1) Fade text out fast (110ms GPU opacity + -8px) with minHeight locked (zero text re-wrap)
-    // 2) Drop heavy colored pill DOM at 120ms (already invisible!) while empty shell glides smoothly to 0px (280ms)
-    const curH = Math.ceil(expSlot.getBoundingClientRect().height);
+    // Two-stage zero-margin snap-free close:
+    // 1) Fade text out fast (100ms GPU opacity + -8px) with minHeight locked (zero text re-wrap)
+    // 2) At 110ms mark inner visibility:hidden (skips painting 30+ colored pills with ZERO DOM mutation mid-glide!)
+    // 3) Smoothly glide height from exact scrollHeight to 0px (300ms ease-out), clean up on transitionend (or 420ms safety)
+    const curH = Math.ceil(expSlot.scrollHeight || expSlot.getBoundingClientRect().height);
     if (curH <= 0) {
       expSlot.classList.remove('open', 'is-fading', 'is-closing');
+      expInner.style.visibility = '';
       expInner.innerHTML = '';
       return;
     }
@@ -8739,6 +8818,27 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
     expSlot.style.height = `${curH}px`;
     expSlot.classList.remove('is-fading');
     expSlot.classList.add('is-closing');
+
+    const finishClose = () => {
+      if (expAnimTimer) { clearTimeout(expAnimTimer); expAnimTimer = null; }
+      if (expSwapTimer) { clearTimeout(expSwapTimer); expSwapTimer = null; }
+      if (expTransitionEndFn) {
+        expSlot.removeEventListener('transitionend', expTransitionEndFn);
+        expTransitionEndFn = null;
+      }
+      expSlot.classList.remove('open', 'is-fading', 'is-closing');
+      expSlot.style.height = '';
+      expInner.style.minHeight = '';
+      expInner.style.visibility = '';
+      expInner.innerHTML = '';
+    };
+    expTransitionEndFn = (e) => {
+      if (e.target === expSlot && e.propertyName === 'height') {
+        finishClose();
+      }
+    };
+    expSlot.addEventListener('transitionend', expTransitionEndFn);
+
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         if (expSlot.classList.contains('is-closing')) {
@@ -8749,16 +8849,10 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
     expSwapTimer = setTimeout(() => {
       expSwapTimer = null;
       if (expSlot.classList.contains('is-closing')) {
-        expInner.innerHTML = '';
+        expInner.style.visibility = 'hidden';
       }
-    }, 120);
-    expAnimTimer = setTimeout(() => {
-      expAnimTimer = null;
-      expSlot.classList.remove('open', 'is-fading', 'is-closing');
-      expSlot.style.height = '';
-      expInner.style.minHeight = '';
-      expInner.innerHTML = '';
-    }, 320);
+    }, 110);
+    expAnimTimer = setTimeout(finishClose, 420);
   }
 }
 

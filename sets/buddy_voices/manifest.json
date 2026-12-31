@@ -1,0 +1,9 @@
+{
+  "ready": false,
+  "voice": "Ananya (Gemini 3.8 TTS — Leda)",
+  "clips": {
+    "happy": [],
+    "fire": [],
+    "sad": []
+  }
+}
