@@ -419,7 +419,7 @@
     .exp-collapse-pad {
       padding-top: 1rem;
     }
-    /* Zero-reflow GPU-only explanation open & close (locked 15px text, zero height reflow jitter!) */
+    /* Zero-reflow open (locked 15px text) + buttery snap-free two-stage close on Clear Option */
     .quiz-exp-panel {
       display: none;
     }
@@ -437,12 +437,15 @@
     }
     .quiz-exp-panel.is-closing {
       display: block;
+      overflow: hidden;
       pointer-events: none;
+      contain: layout paint style;
+      transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .quiz-exp-panel.is-closing .exp-collapse-inner {
       opacity: 0;
-      transform: translate3d(0, -6px, 0);
-      transition: opacity 0.14s cubic-bezier(0.4, 0, 1, 1), transform 0.14s cubic-bezier(0.4, 0, 1, 1);
+      transform: translate3d(0, -8px, 0);
+      transition: opacity 0.11s cubic-bezier(0.4, 0, 1, 1), transform 0.11s cubic-bezier(0.4, 0, 1, 1);
     }
     /* Equal-contrast colorful bold explanation highlights (HI + EN, Light & Dark) */
     .exp-lang-block {
@@ -2778,12 +2781,24 @@ function playSoftSound(type = 'click') {
     };
 
     if (type === 'click') {
-      tone(540, 0, 0.055, 0.032, 'sine', 380);
+      tone(560, 0, 0.055, 0.03, 'sine', 410);
+    } else if (type === 'think') {
+      tone(520, 0, 0.065, 0.028, 'sine', 690);
     } else if (type === 'correct') {
-      tone(523.25, 0, 0.14, 0.05, 'triangle');
-      tone(659.25, 0.08, 0.18, 0.05, 'triangle');
+      // Cute joyful rising trill chirp (happy sidekick reaction)
+      tone(659.25, 0, 0.085, 0.048, 'sine', 783.99);
+      tone(783.99, 0.065, 0.095, 0.05, 'triangle', 1046.5);
+      tone(1046.5, 0.14, 0.16, 0.052, 'sine', 1318.5);
+    } else if (type === 'fire') {
+      // Excited sparkly streak fanfare chirp
+      tone(587.33, 0, 0.08, 0.048, 'triangle', 739.99);
+      tone(783.99, 0.06, 0.085, 0.05, 'triangle', 987.77);
+      tone(1046.5, 0.125, 0.095, 0.052, 'sine', 1318.5);
+      tone(1318.5, 0.195, 0.22, 0.055, 'sine', 1567.98);
     } else if (type === 'wrong') {
-      tone(220, 0, 0.14, 0.04, 'sine', 170);
+      // Cute gentle empathetic descending "aaw~" sigh (warm, never harsh!)
+      tone(440, 0, 0.12, 0.042, 'sine', 370);
+      tone(349.23, 0.095, 0.18, 0.038, 'sine', 246.94);
     } else if (type === 'climb') {
       tone(587.33, 0, 0.12, 0.045, 'triangle');
       tone(783.99, 0.09, 0.16, 0.05, 'triangle');
@@ -2794,6 +2809,72 @@ function playSoftSound(type = 'click') {
       tone(783.99, 0.18, 0.18, 0.055, 'triangle');
       tone(1046.5, 0.27, 0.36, 0.06, 'sine');
     }
+  } catch (e) {}
+}
+
+// Cute Character Emotion Voice Reactions (iPadOS Safari/WebKit friendly, offline SpeechSynthesis)
+let cachedBuddyVoices = [];
+function refreshBuddyVoices() {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    cachedBuddyVoices = window.speechSynthesis.getVoices() || [];
+  } catch (e) {}
+}
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  refreshBuddyVoices();
+  try { window.speechSynthesis.onvoiceschanged = refreshBuddyVoices; } catch (e) {}
+}
+
+const BUDDY_VOICE_PROFILES = {
+  sprout: { pitch: 1.28, rate: 1.08 },
+  spark:  { pitch: 1.38, rate: 1.13 },
+  fluffy: { pitch: 1.32, rate: 1.04 },
+  blaze:  { pitch: 1.18, rate: 1.12 },
+  aqua:   { pitch: 1.34, rate: 1.08 }
+};
+
+function stopBuddyVoice() {
+  try {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  } catch (e) {}
+}
+
+function speakBuddyCuteReaction(mood, charId = 'sprout', combo = 0) {
+  if (state.soundMuted) return;
+  try {
+    if (!('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    if (!cachedBuddyVoices.length) refreshBuddyVoices();
+    const hiVoice = cachedBuddyVoices.find(v => /^hi(-|_|$)/i.test(v.lang))
+      || cachedBuddyVoices.find(v => /lekha|hindi/i.test(v.name || ''));
+    const enInVoice = cachedBuddyVoices.find(v => /^en(-|_)in/i.test(v.lang))
+      || cachedBuddyVoices.find(v => /^en/i.test(v.lang));
+    const voice = hiVoice || enInVoice || null;
+    const useHindi = !!hiVoice;
+
+    const linesHi = {
+      happy: ['शाबाश! बिल्कुल सही!', 'वाह! मस्त जवाब!', 'सही पकड़े हो!', 'टॉपर मूव!', 'गज़ब यार!'],
+      fire:  [`वाह! ${combo >= 3 ? combo + ' लगातार सही!' : 'हैट्रिक!'} कमाल कर दिया!`, 'फुल फॉर्म में हो!', 'अनस्टॉपेबल!'],
+      sad:   ['अरे, कोई बात नहीं!', 'चलो, सीख लिया!', 'अगला पक्का सही होगा!', 'ओह हो, ध्यान से पढ़ो!']
+    };
+    const linesEn = {
+      happy: ['Yay! Shabaash!', 'Awesome! Right answer!', 'Topper move!', 'Super smart!'],
+      fire:  ['Hat-trick! On fire!', 'Unstoppable streak!', 'Woohoo! Amazing!'],
+      sad:   ['Aww, no worries!', 'Good try, next one!', 'You got this!']
+    };
+    const pool = useHindi ? linesHi[mood] : linesEn[mood];
+    if (!pool || !pool.length) return;
+    const line = pool[Math.floor(Math.random() * pool.length)];
+
+    synth.cancel();
+    const utt = new SpeechSynthesisUtterance(line);
+    const prof = BUDDY_VOICE_PROFILES[charId] || BUDDY_VOICE_PROFILES.sprout;
+    utt.lang = voice ? voice.lang : (useHindi ? 'hi-IN' : 'en-IN');
+    if (voice) utt.voice = voice;
+    utt.pitch = mood === 'sad' ? Math.max(0.95, prof.pitch - 0.22) : (mood === 'fire' ? Math.min(1.5, prof.pitch + 0.08) : prof.pitch);
+    utt.rate = mood === 'sad' ? Math.max(0.88, prof.rate - 0.14) : prof.rate;
+    utt.volume = 0.85;
+    synth.speak(utt);
   } catch (e) {}
 }
 
@@ -4400,16 +4481,21 @@ function startBuddyLoop() {
             buddyPhys.mood = 'idle';
           }
         } else if (buddyPhys.mode === 'quiz_pop') {
-          const dur = 0.48;
+          const dur = 0.36;
           const u = Math.min(1, dt / dur);
           const e = easeOutBack(u);
-          const wp = screenToWorld(home.x, home.y + (1 - e) * 90, 0);
+          const settle = Math.sin(u * Math.PI);
+          const stretchY = 1 + settle * 0.14;
+          const stretchX = 1 - settle * 0.08;
+          const wp = screenToWorld(home.x, home.y + (1 - e) * 64, 0);
           glRig.root.position.set(wp.x, wp.y, 0);
-          glRig.root.scale.setScalar(baseScale * Math.max(0.01, e));
+          glRig.root.scale.setScalar(baseScale * Math.max(0.05, e));
           glRig.bodyGroup.position.set(0, 0, 0);
-          glRig.bodyGroup.rotation.y = (1 - u) * -Math.PI * 0.8;
-          glRig.shadow.scale.setScalar(Math.max(0.2, e));
+          glRig.bodyGroup.scale.set(stretchX, stretchY, stretchX);
+          glRig.bodyGroup.rotation.y = (1 - Math.pow(u, 0.7)) * -Math.PI * 0.38;
+          glRig.shadow.scale.setScalar(Math.max(0.25, Math.min(1.08, e)));
           if (u >= 1) {
+            glRig.bodyGroup.scale.set(1, 1, 1);
             buddyPhys.mode = 'quiz_hold';
             buddyPhys.phaseStart = now;
           }
@@ -4493,17 +4579,22 @@ function startBuddyLoop() {
             buddyPhys.phaseStart = now;
           }
         } else if (buddyPhys.mode === 'quiz_exit') {
-          // Smooth In-Place Pop-Down Exit right in the same corner!
-          const exitDur = 0.38;
+          // Smooth In-Place Pop-Down Exit right from current scale/position (zero 1-frame pop!)
+          const exitDur = 0.34;
           const u = Math.min(1, dt / exitDur);
           const ease = u * u;
-          const wp = screenToWorld(home.x, home.y + ease * 85, 0);
+          const s0 = buddyPhys.exitStartScale !== undefined ? buddyPhys.exitStartScale : 1;
+          const y0 = buddyPhys.exitStartOffsetY !== undefined ? buddyPhys.exitStartOffsetY : 0;
+          const wp = screenToWorld(home.x, home.y + y0 + ease * 85, 0);
           glRig.root.position.set(wp.x, wp.y, 0);
-          glRig.root.scale.setScalar(baseScale * Math.max(0.01, 1 - ease));
-          glRig.bodyGroup.rotation.y = ease * Math.PI * 0.6;
-          glRig.shadow.scale.setScalar(Math.max(0.01, 1 - ease));
+          glRig.root.scale.setScalar(baseScale * Math.max(0.01, s0 * (1 - ease)));
+          glRig.bodyGroup.scale.set(1, 1, 1);
+          glRig.bodyGroup.rotation.y = ease * Math.PI * 0.55;
+          glRig.shadow.scale.setScalar(Math.max(0.01, s0 * (1 - ease)));
           if (u >= 1) {
             buddyPhys.mode = 'hidden';
+            buddyPhys.exitStartScale = 1;
+            buddyPhys.exitStartOffsetY = 0;
             glRig.root.visible = false;
             if (wrap) wrap.classList.add('buddy-hidden');
           }
@@ -4572,7 +4663,15 @@ function syncBuddyVisibilityForPage() {
   }
 }
 
-function triggerBuddyReaction(mood = 'idle', customMsg = '') {
+function prewarmNextQuizBuddyRig() {
+  try {
+    if (!glScene) return;
+    const nextId = SIDEKICK_ROSTER[buddyQuizCycleIdx % SIDEKICK_ROSTER.length].id;
+    ensureRigCached(nextId);
+  } catch (e) {}
+}
+
+function triggerBuddyReaction(mood = 'idle', customMsg = '', overrideCharId = null) {
   const wrap = document.getElementById('studyBuddyWrap');
   const speech = document.getElementById('buddySpeech');
   if (!wrap || !speech) return;
@@ -4588,8 +4687,8 @@ function triggerBuddyReaction(mood = 'idle', customMsg = '') {
   };
 
   const onHomeOnly = (!activeQuiz && state.tab === 'home');
-  let charId = activeSidekickId;
-  if (!onHomeOnly) {
+  let charId = overrideCharId || activeSidekickId;
+  if (!onHomeOnly && !overrideCharId) {
     charId = SIDEKICK_ROSTER[buddyQuizCycleIdx % SIDEKICK_ROSTER.length].id;
     buddyQuizCycleIdx++;
   }
@@ -4618,6 +4717,26 @@ function triggerBuddyReaction(mood = 'idle', customMsg = '') {
     buddySpeechTimer = setTimeout(() => speech.classList.remove('show'), 2300);
   } else {
     buddyPhys.mode = 'quiz_pop';
+    setTimeout(prewarmNextQuizBuddyRig, 420);
+  }
+}
+
+function dismissQuizBuddySmoothly() {
+  if (buddyOptReactTimer) { clearTimeout(buddyOptReactTimer); buddyOptReactTimer = null; }
+  if (buddySpeechTimer) { clearTimeout(buddySpeechTimer); buddySpeechTimer = null; }
+  stopBuddyVoice();
+  const speech = document.getElementById('buddySpeech');
+  if (speech) speech.classList.remove('show');
+  if (buddyPhys.mode === 'quiz_pop' || buddyPhys.mode === 'quiz_hold') {
+    const baseScale = window.innerWidth < 640 ? 0.85 : 1.15;
+    let curS = 1;
+    if (glRig && glRig.root && baseScale > 0) {
+      curS = Math.max(0.15, Math.min(1.2, glRig.root.scale.x / baseScale));
+    }
+    buddyPhys.exitStartScale = curS;
+    buddyPhys.exitStartOffsetY = 0;
+    buddyPhys.mode = 'quiz_exit';
+    buddyPhys.phaseStart = performance.now();
   }
 }
 
@@ -8556,15 +8675,21 @@ function buildQuizExplanationInnerHtml(q, chosen) {
 }
 
 let expAnimTimer = null;
+let expSwapTimer = null;
 function cancelQuizExpAnim() {
   if (expAnimTimer) {
     clearTimeout(expAnimTimer);
     expAnimTimer = null;
   }
+  if (expSwapTimer) {
+    clearTimeout(expSwapTimer);
+    expSwapTimer = null;
+  }
   const expSlot = document.getElementById('quizExplanationSlot');
   if (expSlot) {
     expSlot.classList.remove('is-closing', 'is-fading');
     expSlot.style.height = '';
+    expSlot.style.overflow = '';
   }
   const expInner = document.getElementById('quizExplanationInner');
   if (expInner) {
@@ -8601,14 +8726,39 @@ function animateQuizExplanation(expSlot, expInner, show, html = '') {
       expInner.innerHTML = '';
       return;
     }
-    // Pure GPU opacity + -6px fade-out (ZERO per-frame height reflow / repaint stutter on iPadOS Safari!)
+    // Two-stage snap-free collapse:
+    // 1) Fade text out fast (110ms GPU opacity + -8px) with minHeight locked (zero text re-wrap)
+    // 2) Drop heavy colored pill DOM at 120ms (already invisible!) while empty shell glides smoothly to 0px (280ms)
+    const curH = Math.ceil(expSlot.getBoundingClientRect().height);
+    if (curH <= 0) {
+      expSlot.classList.remove('open', 'is-fading', 'is-closing');
+      expInner.innerHTML = '';
+      return;
+    }
+    expInner.style.minHeight = `${curH}px`;
+    expSlot.style.height = `${curH}px`;
     expSlot.classList.remove('is-fading');
     expSlot.classList.add('is-closing');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (expSlot.classList.contains('is-closing')) {
+          expSlot.style.height = '0px';
+        }
+      });
+    });
+    expSwapTimer = setTimeout(() => {
+      expSwapTimer = null;
+      if (expSlot.classList.contains('is-closing')) {
+        expInner.innerHTML = '';
+      }
+    }, 120);
     expAnimTimer = setTimeout(() => {
       expAnimTimer = null;
       expSlot.classList.remove('open', 'is-fading', 'is-closing');
+      expSlot.style.height = '';
+      expInner.style.minHeight = '';
       expInner.innerHTML = '';
-    }, 150);
+    }, 320);
   }
 }
 
@@ -8809,10 +8959,9 @@ function renderQuizQuestion(direction = 'none') {
       // 1. Frame-0 visual feedback FIRST (zero lag before highlight slides & badge pops!)
       updateQuizOptionVisuals(q, optIdx, 'select');
 
-      // 2. Keep lightweight sound inside user gesture stack (required by iPadOS WebKit AudioContext)
+      // 2. Cute emotion chirp + spoken reaction inside user gesture stack (required by iPadOS WebKit)
       if (activeQuiz.mode === 'practice') {
         const isRight = optIdx === q.correct_index;
-        playSoftSound(isRight ? 'correct' : 'wrong');
         if (isRight) {
           activeQuiz.combo = (activeQuiz.combo || 0) + 1;
         } else {
@@ -8824,20 +8973,24 @@ function renderQuizQuestion(direction = 'none') {
         }
         const mood = isRight ? (activeQuiz.combo >= 3 ? 'fire' : 'happy') : 'sad';
         const customMsg = (isRight && activeQuiz.combo >= 3) ? `${activeQuiz.combo}x Streak! On Fire 🔥🔥` : '';
-        // Wait until explanation expansion finishes (~300ms) so 3D buddy swap never causes frame jitter
-        if (buddyOptReactTimer) clearTimeout(buddyOptReactTimer);
-        buddyOptReactTimer = setTimeout(() => {
-          buddyOptReactTimer = null;
-          triggerBuddyReaction(mood, customMsg);
-        }, 320);
+        const nextCharId = SIDEKICK_ROSTER[buddyQuizCycleIdx % SIDEKICK_ROSTER.length].id;
+        buddyQuizCycleIdx++;
+        playSoftSound(mood === 'fire' ? 'fire' : (isRight ? 'correct' : 'wrong'));
+        speakBuddyCuteReaction(mood, nextCharId, activeQuiz.combo || 0);
+        // Instant next-frame popup (zero 320ms delay!) with pre-warmed 3D rig
+        if (buddyOptReactTimer) { clearTimeout(buddyOptReactTimer); buddyOptReactTimer = null; }
+        requestAnimationFrame(() => {
+          if (!activeQuiz || activeQuiz.answers[q.id] !== optIdx) return;
+          triggerBuddyReaction(mood, customMsg, nextCharId);
+        });
       } else {
-        playSoftSound('click');
-        // Defer 3D buddy swap & particle burst so rapid A -> B -> C changes glide at full FPS
+        playSoftSound('think');
+        // Soft quick Exam lock-in reaction (no distracting speech in exam mode)
         if (buddyOptReactTimer) clearTimeout(buddyOptReactTimer);
         buddyOptReactTimer = setTimeout(() => {
           buddyOptReactTimer = null;
           triggerBuddyReaction('think');
-        }, 90);
+        }, 45);
       }
 
       // 3. Debounced background localStorage write (never blocks paint)
@@ -8926,6 +9079,7 @@ function renderQuizView(container) {
 
   document.getElementById('exitQuizBtn').addEventListener('click', () => {
     flushPendingQuizSave();
+    stopBuddyVoice();
     if (activeQuiz && hasMeaningfulQuizProgress(activeQuiz)) {
       saveActiveQuizSession();
       showToast('Progress save ho gaya — Resume anytime!', 'info');
@@ -8938,6 +9092,7 @@ function renderQuizView(container) {
 
   document.getElementById('prevQBtn').addEventListener('click', () => {
     if (!activeQuiz || activeQuiz.index <= 0) return;
+    stopBuddyVoice();
     activeQuiz.index--;
     activeQuiz.qLang = null;
     renderQuizQuestion('prev');
@@ -8945,11 +9100,13 @@ function renderQuizView(container) {
   });
   document.getElementById('nextQBtn').addEventListener('click', () => {
     if (!activeQuiz || activeQuiz.index >= activeQuiz.questions.length - 1) return;
+    stopBuddyVoice();
     activeQuiz.index++;
     activeQuiz.qLang = null;
     renderQuizQuestion('next');
     scheduleSaveActiveQuizSession(140);
   });
+  setTimeout(prewarmNextQuizBuddyRig, 180);
   document.getElementById('finishQBtn').addEventListener('click', finishQuiz);
   document.getElementById('submitQuizTopBtn').addEventListener('click', finishQuiz);
   document.getElementById('clearOptBtn').addEventListener('click', () => {
@@ -8958,10 +9115,10 @@ function renderQuizView(container) {
     if (activeQuiz.answers[q.id] === undefined) return;
     delete activeQuiz.answers[q.id];
     updateQuizOptionVisuals(q, -1, 'clear');
+    dismissQuizBuddySmoothly();
     playSoftSound('click');
-    if (buddyOptReactTimer) { clearTimeout(buddyOptReactTimer); buddyOptReactTimer = null; }
     if (hasMeaningfulQuizProgress(activeQuiz)) {
-      scheduleSaveActiveQuizSession(300);
+      scheduleSaveActiveQuizSession(360);
     } else {
       if (pendingQuizSaveTimer) { clearTimeout(pendingQuizSaveTimer); pendingQuizSaveTimer = null; }
       clearSavedQuizSession(activeQuiz.sessionId);
@@ -9519,6 +9676,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('soundToggle').addEventListener('click', () => {
     state.soundMuted = !state.soundMuted;
+    if (state.soundMuted) stopBuddyVoice();
     saveState();
     applySceneTheme();
     if (!state.soundMuted) playSoftSound('click');
