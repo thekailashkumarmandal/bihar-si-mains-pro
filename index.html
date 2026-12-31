@@ -4653,18 +4653,28 @@ function startBuddyLoop() {
           const ease = u * u;
           const s0 = buddyPhys.exitStartScale !== undefined ? buddyPhys.exitStartScale : 1;
           const y0 = buddyPhys.exitStartOffsetY !== undefined ? buddyPhys.exitStartOffsetY : 0;
+          const bx0 = buddyPhys.exitStartBodyX || 0;
+          const by0 = buddyPhys.exitStartBodyY || 0;
+          const bz0 = buddyPhys.exitStartBodyZ || 0;
+          const inv = 1 - ease;
           const wp = screenToWorld(home.x, home.y + y0 + ease * 85, 0);
           glRig.root.position.set(wp.x, wp.y, 0);
-          glRig.root.scale.setScalar(baseScale * Math.max(0.01, s0 * (1 - ease)));
+          glRig.root.scale.setScalar(baseScale * Math.max(0.01, s0 * inv));
+          glRig.bodyGroup.position.set(bx0 * inv, by0 * inv, bz0 * inv);
           glRig.bodyGroup.scale.set(1, 1, 1);
           glRig.bodyGroup.rotation.y = ease * Math.PI * 0.55;
-          glRig.shadow.scale.setScalar(Math.max(0.01, s0 * (1 - ease)));
+          glRig.shadow.scale.setScalar(Math.max(0.01, s0 * inv));
           if (u >= 1) {
             buddyPhys.mode = 'hidden';
             buddyPhys.exitStartScale = 1;
             buddyPhys.exitStartOffsetY = 0;
+            buddyPhys.exitStartBodyX = 0;
+            buddyPhys.exitStartBodyY = 0;
+            buddyPhys.exitStartBodyZ = 0;
+            glRig.bodyGroup.position.set(0, 0, 0);
             glRig.root.visible = false;
             if (wrap) wrap.classList.add('buddy-hidden');
+            syncBuddyVisibilityForPage();
           }
         }
       }
@@ -4803,6 +4813,15 @@ function dismissQuizBuddySmoothly() {
     }
     buddyPhys.exitStartScale = curS;
     buddyPhys.exitStartOffsetY = 0;
+    if (glRig && glRig.bodyGroup && glRig.bodyGroup.position) {
+      buddyPhys.exitStartBodyX = glRig.bodyGroup.position.x;
+      buddyPhys.exitStartBodyY = glRig.bodyGroup.position.y;
+      buddyPhys.exitStartBodyZ = glRig.bodyGroup.position.z;
+    } else {
+      buddyPhys.exitStartBodyX = 0;
+      buddyPhys.exitStartBodyY = 0;
+      buddyPhys.exitStartBodyZ = 0;
+    }
     buddyPhys.mode = 'quiz_exit';
     buddyPhys.phaseStart = performance.now();
   }
@@ -9174,6 +9193,7 @@ function renderQuizView(container) {
   document.getElementById('exitQuizBtn').addEventListener('click', () => {
     flushPendingQuizSave();
     stopBuddyVoice();
+    dismissQuizBuddySmoothly();
     if (activeQuiz && hasMeaningfulQuizProgress(activeQuiz)) {
       saveActiveQuizSession();
       showToast('Progress save ho gaya — Resume anytime!', 'info');

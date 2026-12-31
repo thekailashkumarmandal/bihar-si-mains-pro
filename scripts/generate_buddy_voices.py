@@ -72,7 +72,7 @@ def to_mp3(src_audio: Path, dst_mp3: Path) -> None:
             "ffmpeg", "-y", "-i", str(src_audio),
             "-ac", "1", "-ar", str(SAMPLE_RATE),
             "-b:a", MP3_BITRATE,
-            "-af", "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse",
+            "-af", "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,loudnorm=I=-16:TP=-1.5:LRA=11",
             str(dst_mp3),
         ],
         check=True,
