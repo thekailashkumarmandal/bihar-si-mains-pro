@@ -5685,40 +5685,45 @@ function startHeroSkyBirds(tod) {
   heroBirdsRafId = requestAnimationFrame(step);
 }
 
+function isNightSkyActive(tod = getActiveTimeOfDay(), isDark = !!state.dark) {
+  const explicitScene = (state && state.sceneMode && state.sceneMode !== 'auto') ? state.sceneMode : null;
+  return explicitScene ? (!!isDark || explicitScene === 'night' || explicitScene === 'dusk') : !!isDark;
+}
+
 function getRealisticSkyConfig(tod, isDark) {
-  const nightLike = isDark || tod === 'night' || tod === 'dusk';
+  const nightLike = isNightSkyActive(tod, isDark);
   const configs = {
     dawn: {
       horizonGlow: isDark ? 'rgba(251, 146, 60, 0.14)' : 'rgba(251, 146, 60, 0.18)',
       upperTint: isDark ? 'rgba(99, 102, 241, 0.16)' : 'rgba(147, 197, 253, 0.14)',
       celPos: [0.84, 0.2],
-      celHalo: isDark ? 'rgba(224, 231, 255, 0.34)' : 'rgba(199, 210, 254, 0.28)',
-      starAlpha: isDark ? 0.85 : 0.45,
-      planeBody: isDark ? 'rgba(226, 232, 240, 0.88)' : 'rgba(71, 85, 105, 0.82)',
-      contrail: isDark ? '254, 215, 170' : '255, 247, 237',
-      birdColor: isDark ? 'rgba(226, 232, 240, 0.42)' : 'rgba(71, 85, 105, 0.42)',
+      celHalo: nightLike ? 'rgba(224, 231, 255, 0.34)' : 'rgba(253, 186, 116, 0.38)',
+      starAlpha: nightLike ? 0.90 : 0,
+      planeBody: nightLike ? 'rgba(226, 232, 240, 0.88)' : 'rgba(71, 85, 105, 0.82)',
+      contrail: nightLike ? '254, 215, 170' : '255, 247, 237',
+      birdColor: 'rgba(71, 85, 105, 0.44)',
       nightLike
     },
     day: {
       horizonGlow: isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(186, 230, 253, 0.22)',
       upperTint: isDark ? 'rgba(30, 64, 175, 0.18)' : 'rgba(59, 130, 246, 0.12)',
       celPos: [0.85, 0.17],
-      celHalo: isDark ? 'rgba(224, 231, 255, 0.34)' : 'rgba(219, 234, 254, 0.3)',
-      starAlpha: isDark ? 0.82 : 0.42,
-      planeBody: isDark ? 'rgba(226, 232, 240, 0.88)' : 'rgba(51, 65, 85, 0.85)',
-      contrail: isDark ? '226, 232, 240' : '255, 255, 255',
-      birdColor: isDark ? 'rgba(203, 213, 225, 0.42)' : 'rgba(51, 65, 85, 0.42)',
+      celHalo: nightLike ? 'rgba(224, 231, 255, 0.36)' : 'rgba(254, 240, 138, 0.42)',
+      starAlpha: nightLike ? 0.92 : 0,
+      planeBody: nightLike ? 'rgba(226, 232, 240, 0.88)' : 'rgba(51, 65, 85, 0.85)',
+      contrail: nightLike ? '226, 232, 240' : '255, 255, 255',
+      birdColor: 'rgba(51, 65, 85, 0.44)',
       nightLike
     },
     sunset: {
       horizonGlow: isDark ? 'rgba(234, 88, 12, 0.16)' : 'rgba(249, 115, 22, 0.2)',
       upperTint: isDark ? 'rgba(126, 34, 206, 0.18)' : 'rgba(168, 85, 247, 0.14)',
       celPos: [0.83, 0.21],
-      celHalo: isDark ? 'rgba(224, 231, 255, 0.36)' : 'rgba(233, 213, 255, 0.3)',
-      starAlpha: isDark ? 0.88 : 0.48,
-      planeBody: isDark ? 'rgba(254, 215, 170, 0.88)' : 'rgba(67, 20, 7, 0.78)',
-      contrail: isDark ? '254, 215, 170' : '255, 237, 213',
-      birdColor: isDark ? 'rgba(253, 186, 116, 0.44)' : 'rgba(88, 28, 135, 0.42)',
+      celHalo: nightLike ? 'rgba(224, 231, 255, 0.36)' : 'rgba(251, 146, 60, 0.42)',
+      starAlpha: nightLike ? 0.92 : 0,
+      planeBody: nightLike ? 'rgba(254, 215, 170, 0.88)' : 'rgba(67, 20, 7, 0.78)',
+      contrail: nightLike ? '254, 215, 170' : '255, 237, 213',
+      birdColor: 'rgba(88, 28, 135, 0.44)',
       nightLike
     },
     dusk: {
@@ -5726,31 +5731,31 @@ function getRealisticSkyConfig(tod, isDark) {
       upperTint: isDark ? 'rgba(49, 46, 129, 0.22)' : 'rgba(99, 102, 241, 0.14)',
       celPos: [0.85, 0.17],
       celHalo: 'rgba(199, 210, 254, 0.36)',
-      starAlpha: isDark ? 0.95 : 0.62,
+      starAlpha: isDark ? 0.95 : 0.70,
       planeBody: isDark ? 'rgba(226, 232, 240, 0.88)' : 'rgba(51, 65, 85, 0.82)',
       contrail: isDark ? '203, 213, 225' : '241, 245, 249',
-      birdColor: isDark ? 'rgba(199, 210, 254, 0.42)' : 'rgba(51, 65, 85, 0.38)',
+      birdColor: 'rgba(51, 65, 85, 0.38)',
       nightLike: true
     },
     night: {
-      horizonGlow: isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(99, 102, 241, 0.15)',
-      upperTint: isDark ? 'rgba(15, 23, 42, 0.25)' : 'rgba(67, 56, 202, 0.14)',
+      horizonGlow: isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(186, 230, 253, 0.22)',
+      upperTint: isDark ? 'rgba(15, 23, 42, 0.25)' : 'rgba(59, 130, 246, 0.12)',
       celPos: [0.85, 0.16],
-      celHalo: 'rgba(224, 231, 255, 0.38)',
-      starAlpha: isDark ? 1.0 : 0.7,
-      planeBody: isDark ? 'rgba(226, 232, 240, 0.9)' : 'rgba(51, 65, 85, 0.82)',
-      contrail: isDark ? '203, 213, 225' : '241, 245, 249',
-      birdColor: isDark ? 'rgba(203, 213, 225, 0.38)' : 'rgba(71, 85, 105, 0.36)',
-      nightLike: true
+      celHalo: nightLike ? 'rgba(224, 231, 255, 0.38)' : 'rgba(254, 240, 138, 0.42)',
+      starAlpha: nightLike ? 1.0 : 0,
+      planeBody: nightLike ? 'rgba(226, 232, 240, 0.9)' : 'rgba(51, 65, 85, 0.84)',
+      contrail: nightLike ? '203, 213, 225' : '255, 255, 255',
+      birdColor: 'rgba(51, 65, 85, 0.44)',
+      nightLike
     }
   };
-  const base = configs[tod] || configs.night;
+  const base = configs[tod] || (nightLike ? configs.night : configs.day);
   const pal = activeThemePalette || computeThemePalette((state && state.colorTheme) || 'ocean', tod, isDark);
   return {
     ...base,
     horizonGlow: pal.horizonGlow || base.horizonGlow,
     upperTint: pal.upperTint || base.upperTint,
-    celHalo: pal.celHalo || base.celHalo
+    celHalo: nightLike ? (pal.celHalo || base.celHalo) : base.celHalo
   };
 }
 
@@ -5886,12 +5891,34 @@ function renderAmbientAuroraBackdrop() {
       ctx.restore();
     };
 
+    const drawRealisticSun = (ctx, x, y, r, haloCol) => {
+      // Soft atmospheric sunlight glow
+      const outer = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 5.2);
+      outer.addColorStop(0, haloCol || 'rgba(254, 240, 138, 0.45)');
+      outer.addColorStop(0.45, 'rgba(253, 224, 71, 0.16)');
+      outer.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = outer;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 5.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Luminous warm daytime sun disc
+      const disc = ctx.createRadialGradient(x - r * 0.18, y - r * 0.18, r * 0.1, x, y, r);
+      disc.addColorStop(0, '#fffef2');
+      disc.addColorStop(0.55, '#fde047');
+      disc.addColorStop(1, '#fbbf24');
+      ctx.fillStyle = disc;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
     const drawAeroplane = (ctx, pl, bodyCol, contrailRgb, isNightLike) => {
       // 1. Dispersing twin-engine contrail mist
       if (pl.trail.length > 1) {
         for (let i = 0; i < pl.trail.length; i++) {
           const pt = pl.trail[i];
-          const alpha = Math.max(0, (1 - pt.age) * (isNightLike ? 0.24 : 0.36));
+          const alpha = Math.max(0, (1 - pt.age) * (isNightLike ? 0.24 : 0.38));
           if (alpha <= 0.005) continue;
           const spread = (1.6 + pt.age * 9.5) * pl.scale;
           const cg = ctx.createRadialGradient(pt.x, pt.y, 0.2, pt.x, pt.y, spread);
@@ -5956,20 +5983,20 @@ function renderAmbientAuroraBackdrop() {
       ctx.closePath();
       ctx.fill();
 
-      // Realistic blinking wingtip navigation lights + white anti-collision strobe
-      const strobe = Math.sin(pl.strobeT * 4.5) > 0.82;
-      // Red port wingtip light
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.92)';
-      ctx.beginPath(); ctx.arc(-5.8, -13.2, 1.3, 0, Math.PI * 2); ctx.fill();
-      // Green starboard wingtip light
-      ctx.fillStyle = 'rgba(34, 197, 94, 0.92)';
-      ctx.beginPath(); ctx.arc(-5.8, 13.2, 1.3, 0, Math.PI * 2); ctx.fill();
-      if (strobe) {
-        const sg = ctx.createRadialGradient(-1, 0, 0.5, -1, 0, 8);
-        sg.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-        sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = sg;
-        ctx.beginPath(); ctx.arc(-1, 0, 8, 0, Math.PI * 2); ctx.fill();
+      // Realistic wingtip navigation lights + white anti-collision strobe (prominent at night only)
+      if (isNightLike) {
+        const strobe = Math.sin(pl.strobeT * 4.5) > 0.82;
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.92)';
+        ctx.beginPath(); ctx.arc(-5.8, -13.2, 1.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.92)';
+        ctx.beginPath(); ctx.arc(-5.8, 13.2, 1.3, 0, Math.PI * 2); ctx.fill();
+        if (strobe) {
+          const sg = ctx.createRadialGradient(-1, 0, 0.5, -1, 0, 8);
+          sg.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+          sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = sg;
+          ctx.beginPath(); ctx.arc(-1, 0, 8, 0, Math.PI * 2); ctx.fill();
+        }
       }
       ctx.restore();
     };
@@ -6008,8 +6035,8 @@ function renderAmbientAuroraBackdrop() {
       ctx.fillStyle = cachedSkyGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // 2. Glowing Twinkling Starfield (soft halo + bright core, zero gradient overhead)
-      if (c.starAlpha > 0.01) {
+      // 2. Glowing Twinkling Starfield (night/dusk sky only)
+      if (c.nightLike && c.starAlpha > 0.01) {
         for (const s of st.stars) {
           const tw = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
           const a = tw * c.starAlpha;
@@ -6026,14 +6053,20 @@ function renderAmbientAuroraBackdrop() {
         ctx.globalAlpha = 1;
       }
 
-      // 3. Realistic Textured Moon with soft moonlight halo
+      // 3. Realistic Textured Moon (Night) OR Warm Glowing Sun (Day)
       const cx = w * c.celPos[0];
       const cy = Math.max(92, h * c.celPos[1]);
-      drawRealisticMoon(ctx, cx, cy, 22, c.celHalo);
+      if (c.nightLike) {
+        drawRealisticMoon(ctx, cx, cy, 22, c.celHalo);
+      } else {
+        drawRealisticSun(ctx, cx, cy, 24, c.celHalo);
+      }
 
-      // 4. High-Speed Shooting Star / Meteor
+      // 4. High-Speed Shooting Star / Meteor (night/dusk sky only)
       const mt = st.meteor;
-      if (!mt.active) {
+      if (!c.nightLike) {
+        mt.active = false;
+      } else if (!mt.active) {
         mt.cooldown--;
         if (mt.cooldown <= 0) {
           mt.active = true;
@@ -6111,6 +6144,7 @@ function renderAmbientAuroraBackdrop() {
     ambientRafId = requestAnimationFrame(loop);
   } else if (ambientState) {
     ambientState.cfg = cfg;
+    if (!cfg.nightLike && ambientState.meteor) ambientState.meteor.active = false;
   }
 }
 function applySceneTheme() {
@@ -6168,6 +6202,10 @@ function touchDailyStreakAndXP(bonusXp = 0) {
 
 function renderMountainHeroCard() {
   const tod = getActiveTimeOfDay();
+  const heroNight = isNightSkyActive(tod, !!state.dark);
+  const heroTod = (state.sceneMode && state.sceneMode !== 'auto')
+    ? (heroNight && tod !== 'dusk' ? 'night' : tod)
+    : (heroNight ? 'night' : (tod === 'dawn' || tod === 'sunset' ? tod : 'day'));
   const g = state.gamification || { streak: 1, xp: 60, completedTasksByDate: {} };
   const xp = (g.xp || 0) + (state.stats.totalCorrect || 0) * 5;
   const rank = getRankInfo(xp);
@@ -6185,19 +6223,19 @@ function renderMountainHeroCard() {
   const cy = Math.round(pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * frac);
 
   const palettes = {
-    dawn:   { sky1: '#fb923c', sky2: '#f9a8d4', sky3: '#c7d2fe', m1: '#4c1d95', m2: '#5b21b6', m3: '#312e81', snow: '#fff1f2', orb: '#fde047', orbX: 165, orbY: 96, stars: 0.25, label: 'Dawn • प्रातः' },
+    dawn:   { sky1: '#fb923c', sky2: '#f9a8d4', sky3: '#c7d2fe', m1: '#4c1d95', m2: '#5b21b6', m3: '#312e81', snow: '#fff1f2', orb: '#fde047', orbX: 165, orbY: 96, stars: 0, label: 'Dawn • प्रातः' },
     day:    { sky1: '#38bdf8', sky2: '#7dd3fc', sky3: '#e0f2fe', m1: '#334155', m2: '#475569', m3: '#1e293b', snow: '#ffffff', orb: '#fef08a', orbX: 675, orbY: 54, stars: 0, label: 'Day • दिन' },
-    sunset: { sky1: '#ea580c', sky2: '#f43f5e', sky3: '#a855f7', m1: '#3b0764', m2: '#581c87', m3: '#1e1b4b', snow: '#ffedd5', orb: '#fdba74', orbX: 185, orbY: 112, stars: 0.35, label: 'Sunset • सूर्यास्त' },
+    sunset: { sky1: '#ea580c', sky2: '#f43f5e', sky3: '#a855f7', m1: '#3b0764', m2: '#581c87', m3: '#1e1b4b', snow: '#ffedd5', orb: '#fdba74', orbX: 185, orbY: 112, stars: 0, label: 'Sunset • सूर्यास्त' },
     dusk:   { sky1: '#1e1b4b', sky2: '#4338ca', sky3: '#7c3aed', m1: '#1e293b', m2: '#312e81', m3: '#0f172a', snow: '#e0e7ff', orb: '#e2e8f0', orbX: 640, orbY: 58, stars: 0.75, label: 'Dusk • संध्या' },
     night:  { sky1: '#020617', sky2: '#0f172a', sky3: '#1e293b', m1: '#0f172a', m2: '#1e293b', m3: '#020617', snow: '#cbd5e1', orb: '#f8fafc', orbX: 660, orbY: 50, stars: 1, label: 'Night • रात्रि' }
   };
-  const basePal = palettes[tod] || palettes.day;
+  const basePal = palettes[heroTod] || palettes.day;
   const activeThId = (state && state.colorTheme) ? state.colorTheme : 'ocean';
-  const tp = activeThemePalette || computeThemePalette(activeThId, tod, !!state.dark);
+  const tp = activeThemePalette || computeThemePalette(activeThId, heroTod, !!state.dark);
   const pal = (activeThId === 'ocean')
     ? basePal
     : { ...basePal, sky1: tp.sky1, sky2: tp.sky2, sky3: tp.sky3, m1: tp.m1, m2: tp.m2, m3: tp.m3 };
-  const isWarmLit = tod === 'sunset' || tod === 'dusk' || tod === 'night' || tod === 'dawn';
+  const isWarmLit = heroTod === 'sunset' || heroTod === 'dusk' || heroTod === 'night' || heroTod === 'dawn';
 
   const dailyChecklist = [
     { id: 'mains_set', label: 'Daily 4 AM Mains Set', xp: 40 },
@@ -6284,8 +6322,8 @@ function renderMountainHeroCard() {
           ` : ''}
 
           <!-- Shooting Stars & Glowing Meteor (Night / Dusk) -->
-          ${tod === 'night' || tod === 'dusk' ? `
-            <g opacity="${tod === 'night' ? 0.95 : 0.65}">
+          ${heroTod === 'night' || heroTod === 'dusk' ? `
+            <g opacity="${heroTod === 'night' ? 0.95 : 0.65}">
               <g class="hero-meteor-1">
                 <line x1="95" y1="22" x2="148" y2="43" stroke="url(#heroMeteorGrad)" stroke-width="1.8" stroke-linecap="round" />
                 <circle cx="148" cy="43" r="4.2" fill="url(#heroMeteorHead)" />
@@ -6294,7 +6332,7 @@ function renderMountainHeroCard() {
                 <line x1="360" y1="16" x2="404" y2="33" stroke="url(#heroMeteorGrad)" stroke-width="1.4" stroke-linecap="round" />
                 <circle cx="404" cy="33" r="3" fill="url(#heroMeteorHead)" />
               </g>
-              ${tod === 'night' ? `
+              ${heroTod === 'night' ? `
               <g class="hero-meteor-3">
                 <line x1="210" y1="10" x2="278" y2="36" stroke="url(#heroMeteorGrad)" stroke-width="2.4" stroke-linecap="round" />
                 <circle cx="278" cy="36" r="6" fill="url(#heroMeteorHead)" />
@@ -6305,8 +6343,8 @@ function renderMountainHeroCard() {
 
           <!-- Sun / Moon -->
           <circle cx="${pal.orbX}" cy="${pal.orbY}" r="38" fill="url(#orbGlow)" />
-          <circle cx="${pal.orbX}" cy="${pal.orbY}" r="${tod === 'night' || tod === 'dusk' ? 14 : 18}" fill="${pal.orb}" />
-          ${tod === 'night' ? `<circle cx="${pal.orbX + 5}" cy="${pal.orbY - 3}" r="12" fill="${pal.sky1}" />` : ''}
+          <circle cx="${pal.orbX}" cy="${pal.orbY}" r="${heroTod === 'night' || heroTod === 'dusk' ? 14 : 18}" fill="${pal.orb}" />
+          ${heroTod === 'night' ? `<circle cx="${pal.orbX + 5}" cy="${pal.orbY - 3}" r="12" fill="${pal.sky1}" />` : ''}
 
           <!-- Distant Mountains -->
           <polygon points="-20,235 160,112 340,235" fill="${pal.m2}" opacity="0.65" />
@@ -6390,7 +6428,7 @@ function renderMountainHeroCard() {
             <line x1="4" y1="-14" x2="10" y2="1" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round" />
           </g>
         </svg>
-        ${tod !== 'night' && tod !== 'dusk' ? `<canvas id="heroSkyCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>` : ''}
+        ${!heroNight ? `<canvas id="heroSkyCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>` : ''}
 
         <!-- Scene Overlay Badge -->
         <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
@@ -6810,7 +6848,9 @@ function renderHomeView(container) {
     if (el) el.textContent = getISTCountdown().text;
   }, 1000);
 
-  startHeroSkyBirds(getActiveTimeOfDay());
+  const _todNow = getActiveTimeOfDay();
+  const _heroNight = isNightSkyActive(_todNow, !!state.dark);
+  startHeroSkyBirds(_heroNight ? 'night' : (_todNow === 'dawn' || _todNow === 'sunset' ? _todNow : 'day'));
 
   document.querySelectorAll('.scene-btn').forEach(btn => {
     btn.addEventListener('click', () => {
