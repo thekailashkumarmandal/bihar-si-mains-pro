@@ -604,17 +604,17 @@
       overscroll-behavior: contain;
     }
     .view-slide-next {
-      animation: viewSlideNext 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: viewSlideNext 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .view-slide-prev {
-      animation: viewSlidePrev 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: viewSlidePrev 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     @keyframes viewSlideNext {
-      0% { opacity: 0; transform: translate3d(10px, 0, 0); }
+      0% { opacity: 0.08; transform: translate3d(14px, 0, 0); }
       100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     @keyframes viewSlidePrev {
-      0% { opacity: 0; transform: translate3d(-10px, 0, 0); }
+      0% { opacity: 0.08; transform: translate3d(-14px, 0, 0); }
       100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     #modalOverlay {
@@ -821,9 +821,14 @@
     .ca-radar-shell { contain: layout paint style; isolation: isolate; }
     .ca-ticker-shell { contain: layout paint; isolation: isolate; overflow: hidden; }
     .ca-note-card { contain: layout style; }
-    .orbit-spin { transform-origin: 40px 40px; animation: orbitSpin 14s linear 0.24s infinite; }
-    .radar-pulse { transform-origin: 40px 40px; animation: radarPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.24s infinite; }
-    .ticker-track { display: inline-flex; width: max-content; animation: tickerScroll 34s linear 0.24s infinite; will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    @keyframes caFeedSwap {
+      0% { opacity: 0.35; transform: translate3d(0, 6px, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    .ca-feed-swap { animation: caFeedSwap 0.20s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .orbit-spin { transform-origin: 40px 40px; transform: rotate(0deg); animation: orbitSpin 14s linear 0.26s infinite; }
+    .radar-pulse { transform-origin: 40px 40px; animation: radarPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.26s infinite both; }
+    .ticker-track { display: inline-flex; width: max-content; transform: translate3d(0%, 0, 0); animation: tickerScroll 34s linear 0.26s infinite; will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
     .ticker-track:hover { animation-play-state: paused; }
     .shooting-star { animation: shootingStar 7.5s ease-in-out infinite; }
     @keyframes heroMeteor {
@@ -842,8 +847,8 @@
     #buddyWebGLCanvas {
       position: fixed;
       inset: 0;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
       z-index: 48;
       pointer-events: none;
     }
@@ -3890,7 +3895,7 @@ function initWebGLSidekick() {
   if (!canvas) return;
   glRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   glRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  glRenderer.setSize(window.innerWidth, window.innerHeight);
+  glRenderer.setSize(Math.max(window.innerWidth, 1), Math.max(window.innerHeight, 1), false);
   glRenderer.outputEncoding = THREE.LinearEncoding;
   glRenderer.toneMapping = THREE.NoToneMapping;
   glRenderer.toneMappingExposure = 1.0;
@@ -3898,6 +3903,9 @@ function initWebGLSidekick() {
   glScene = new THREE.Scene();
   glCamera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(window.innerHeight, 1), 0.1, 100);
   glCamera.position.set(0, 0.35, 14.5);
+  // Critical: sync matrixWorld BEFORE first screenToWorld().unproject() so Frame 1 never renders at a glitched spot
+  glCamera.updateProjectionMatrix();
+  glCamera.updateMatrixWorld(true);
 
   // Procedural softbox studio PMREM environment for real glass-eye & rim reflections
   if (typeof THREE.PMREMGenerator === 'function') {
@@ -3935,15 +3943,38 @@ function initWebGLSidekick() {
   glScene.add(warmBounce);
 
   glRig = ensureRigCached(activeSidekickId);
-  if (glRig && glRig.root) glRig.root.visible = true;
+
+  const syncBuddyViewport = () => {
+    if (!glRenderer || !glCamera) return;
+    const w = Math.max(window.innerWidth, 1);
+    const h = Math.max(window.innerHeight, 1);
+    glRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    glCamera.aspect = w / h;
+    glCamera.updateProjectionMatrix();
+    glCamera.updateMatrixWorld(true);
+    glRenderer.setSize(w, h, false);
+    if (glRig && glRig.root) {
+      const visible = buddyPhys.mode !== 'hidden';
+      glRig.root.visible = visible;
+      if (visible && (buddyPhys.mode === 'home' || buddyPhys.mode === 'quiz_hold')) {
+        const home = getBuddyHomePos();
+        const wp = screenToWorld(home.x, home.y, 0);
+        glRig.root.position.set(wp.x, wp.y, 0);
+        glRig.root.scale.setScalar(getBuddyBaseScale());
+      }
+      if (visible && glScene) glRenderer.render(glScene, glCamera);
+    }
+  };
+
+  syncBuddyViewport();
   preloadSidekickCache();
 
-  window.addEventListener('resize', () => {
-    if (!glRenderer || !glCamera) return;
-    glCamera.aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-    glCamera.updateProjectionMatrix();
-    glRenderer.setSize(window.innerWidth, window.innerHeight);
-  });
+  window.addEventListener('resize', syncBuddyViewport, { passive: true });
+  window.addEventListener('orientationchange', () => setTimeout(syncBuddyViewport, 120), { passive: true });
+  window.addEventListener('load', syncBuddyViewport, { once: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncBuddyViewport, { passive: true });
+  }
 }
 
 const buddyRigCache = {};
@@ -4924,8 +4955,8 @@ function initStudyBuddy() {
     btn.addEventListener('pointerup', endDrag);
     btn.addEventListener('pointercancel', endDrag);
   }
-  startBuddyLoop();
   syncBuddyVisibilityForPage();
+  startBuddyLoop();
 }
 function launchConfetti(count = 85) {
   const canvas = document.getElementById('confettiCanvas');
@@ -6462,6 +6493,13 @@ function applyThemeAndLangUI() {
 // 5. MAIN RENDER ROUTER
 // ============================================================
 
+function getViewAnimClass() {
+  if (!activeQuiz && pendingViewDir) {
+    return pendingViewDir === 'next' ? 'view-slide-next' : 'view-slide-prev';
+  }
+  return 'fade-in';
+}
+
 function renderApp() {
   stopHeroSkyBirds();
   syncBuddyVisibilityForPage();
@@ -6489,12 +6527,6 @@ function renderApp() {
   if (window.lucide && main && main.querySelector('[data-lucide]')) {
     lucide.createIcons();
   }
-
-  if (!activeQuiz && pendingViewDir && main && main.firstElementChild) {
-    const rootEl = main.firstElementChild;
-    rootEl.classList.remove('fade-in', 'view-slide-next', 'view-slide-prev');
-    rootEl.classList.add(pendingViewDir === 'next' ? 'view-slide-next' : 'view-slide-prev');
-  }
   pendingViewDir = '';
 }
 
@@ -6512,7 +6544,7 @@ function renderHomeView(container) {
   const savedSessions = getAllSavedQuizSessions();
 
   container.innerHTML = `
-    <div class="space-y-4 fade-in">
+    <div class="space-y-4 ${getViewAnimClass()}">
       <!-- Live Animated Mountain Climber + Time-of-Day + Streak/XP Card -->
       ${renderMountainHeroCard()}
 
@@ -6947,7 +6979,7 @@ function renderNcertView(container) {
   });
 
   container.innerHTML = `
-    <div class="space-y-4 fade-in">
+    <div class="space-y-4 ${getViewAnimClass()}">
       <!-- Signature NCERT Tab Animation: Floating Study Universe -->
       <div class="bg-white dark:bg-slate-900 border border-white/70 dark:border-slate-700/60 rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4 overflow-hidden relative">
         <div class="space-y-1 relative z-10">
@@ -7350,7 +7382,7 @@ function renderCaView(container) {
   const podcastTitle = podcastSourceDay.podcast_title || `Daily Study Group Quiz — ${podcastSourceDay.date_label || 'Today'}`;
 
   container.innerHTML = `
-    <div class="space-y-4 fade-in">
+    <div class="space-y-4 ${getViewAnimClass()}">
       <!-- Signature CA Tab Animation: Live News Radar Globe + Scrolling Ticker -->
       <div class="bg-white dark:bg-slate-900 border border-white/70 dark:border-slate-700/60 rounded-3xl p-4 sm:p-5 space-y-3 overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -7375,11 +7407,12 @@ function renderCaView(container) {
                 </span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">10 Bilingual Notes + Memory Tricks</span>
               </div>
-              <h2 class="text-lg font-extrabold truncate">Daily PIB & Current Affairs — ${escapeHtml(headingLabel)}</h2>
+              <h2 id="caHeadingTitle" class="text-lg font-extrabold truncate">Daily PIB & Current Affairs — ${escapeHtml(headingLabel)}</h2>
               <p class="text-xs text-slate-500 dark:text-slate-400">Roz 10 PIB + Bihar + National notes (with yaad rakhne ki trick) aur Interactive Audio Quiz auto-update hota hai.</p>
             </div>
           </div>
         </div>
+        <div id="caTickerHost">
         ${items.length ? `
           <div class="ca-ticker-shell rounded-xl bg-orange-50/80 dark:bg-slate-800/80 border border-orange-200/70 dark:border-slate-700 py-1.5 px-2">
             <div class="ticker-track text-xs font-semibold text-orange-900 dark:text-orange-200 gap-8">
@@ -7387,6 +7420,7 @@ function renderCaView(container) {
             </div>
           </div>
         ` : ''}
+        </div>
       </div>
 
       <!-- Daily Interactive Two-Speaker Study Group Quiz Player (Ananya & Aarav) -->
@@ -7401,7 +7435,7 @@ function renderCaView(container) {
                 <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200">🎙️ Study Group Quiz</span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">Ananya × Aarav • Gemini 3.8</span>
               </div>
-              <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate mt-0.5">${escapeHtml(podcastTitle)}</h3>
+              <h3 id="caPodTitle" class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate mt-0.5">${escapeHtml(podcastTitle)}</h3>
               <p id="caPodcastStatus" class="text-[11px] text-slate-500 dark:text-slate-400">Ananya & Aarav ki dosti-style rapid-fire quiz — 10 PIB & Bihar Special notes + memory shortcuts.</p>
             </div>
           </div>
@@ -7428,7 +7462,7 @@ function renderCaView(container) {
         <!-- Collapsible Interactive Dialogue Script (lazily rendered on first open for silky tab switch) -->
         <div class="pt-1 border-t border-indigo-200/60 dark:border-slate-800">
           <button id="caPodScriptToggle" class="w-full flex items-center justify-between text-xs font-bold text-indigo-700 dark:text-indigo-300 py-1">
-            <span class="flex items-center gap-1.5"><i data-lucide="message-square-text" class="w-3.5 h-3.5"></i> Ananya & Aarav Study Script (${podcastScript.length} Turns)</span>
+            <span class="flex items-center gap-1.5"><i data-lucide="message-square-text" class="w-3.5 h-3.5"></i> Ananya & Aarav Study Script (<span id="caPodScriptCount">${podcastScript.length}</span> Turns)</span>
             <span id="caPodScriptChevron" class="text-[11px] opacity-80 inline-flex items-center gap-1"><span id="caPodScriptChevLbl">Show Script</span><span id="caPodScriptChevIcon" class="ca-chev-icon">▾</span></span>
           </button>
           <div id="caPodScriptBox" class="exp-collapse">
@@ -7494,6 +7528,7 @@ function renderCaView(container) {
       </div>
 
       <!-- CA Feed -->
+      <div id="caFeedHost">
       ${items.length === 0 ? `
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-500">
           Is category mein koi note nahi mila — "All" select karein.
@@ -7576,6 +7611,7 @@ function renderCaView(container) {
           }).join('')}
         </div>
       `}
+      </div>
     </div>
   `;
 
@@ -7644,13 +7680,14 @@ function renderCaView(container) {
     });
   }
 
+  let activePodcastScript = podcastScript;
   document.getElementById('caPodScriptToggle')?.addEventListener('click', () => {
     const box = document.getElementById('caPodScriptBox');
     const list = document.getElementById('caPodScriptList');
     const lbl = document.getElementById('caPodScriptChevLbl');
     const icon = document.getElementById('caPodScriptChevIcon');
     if (list && list.dataset.rendered !== '1') {
-      list.innerHTML = podcastScript.map(turn => {
+      list.innerHTML = activePodcastScript.map(turn => {
         const isFem = String(turn.speaker || '').toLowerCase() === 'female';
         const spkName = turn.name || (isFem ? 'Ananya' : 'Aarav');
         const cleanText = String(turn.text || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -7677,14 +7714,198 @@ function renderCaView(container) {
     }
   });
 
+  const syncCaUIInPlace = (dateChanged, catChanged) => {
+    const nextIsAll = state.caDate === 'all';
+    const nextDay = nextIsAll ? null : (archiveDays.find(d => d.date === state.caDate) || archiveDays[0]);
+    const nextRaw = nextIsAll
+      ? archiveDays.flatMap(d => (d.notes || []).map(n => normalizeCaNote(n, d.date_label)))
+      : ((nextDay && nextDay.notes) || []).map(n => normalizeCaNote(n, nextDay.date_label));
+    const nextItems = nextRaw.filter(Boolean).filter(item =>
+      state.caCategory === 'all' || item.category === state.caCategory
+    );
+    const nextHeading = nextIsAll
+      ? `All Saved Notes (${archiveDays.length} Days)`
+      : (nextDay ? nextDay.date_label : 'Daily Current Affairs');
+
+    const titleEl = document.getElementById('caHeadingTitle');
+    if (titleEl) titleEl.textContent = `Daily PIB & Current Affairs — ${nextHeading}`;
+
+    if (dateChanged || catChanged) {
+      const tickerHost = document.getElementById('caTickerHost');
+      if (tickerHost) {
+        tickerHost.innerHTML = nextItems.length ? `
+          <div class="ca-ticker-shell rounded-xl bg-orange-50/80 dark:bg-slate-800/80 border border-orange-200/70 dark:border-slate-700 py-1.5 px-2">
+            <div class="ticker-track text-xs font-semibold text-orange-900 dark:text-orange-200 gap-8">
+              ${[...nextItems, ...nextItems].map(it => `<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-orange-500">●</span> ${escapeHtml(state.lang === 'en' ? it.en.title : it.hi.title)}</span>`).join('')}
+            </div>
+          </div>
+        ` : '';
+      }
+    }
+
+    if (dateChanged) {
+      const srcDay = nextDay || archiveDays[0] || {};
+      const nextAudio = './' + (srcDay.podcast_audio || srcDay.podcast_latest || 'sets/latest_ca_podcast.mp3');
+      const nextTitle = srcDay.podcast_title || `Daily Study Group Quiz — ${srcDay.date_label || 'Today'}`;
+      activePodcastScript = (Array.isArray(srcDay.podcast_script) && srcDay.podcast_script.length)
+        ? srcDay.podcast_script
+        : DEFAULT_CA_PODCAST_SCRIPT;
+      const podTitleEl = document.getElementById('caPodTitle');
+      if (podTitleEl) podTitleEl.textContent = nextTitle;
+      const podCountEl = document.getElementById('caPodScriptCount');
+      if (podCountEl) podCountEl.textContent = String(activePodcastScript.length);
+      const listEl = document.getElementById('caPodScriptList');
+      if (listEl) {
+        listEl.dataset.rendered = '0';
+        listEl.innerHTML = '';
+        const boxEl = document.getElementById('caPodScriptBox');
+        if (boxEl && boxEl.classList.contains('open')) {
+          boxEl.classList.remove('open');
+          const lbl = document.getElementById('caPodScriptChevLbl');
+          const icon = document.getElementById('caPodScriptChevIcon');
+          if (lbl) lbl.textContent = 'Show Script';
+          if (icon) icon.classList.remove('open');
+        }
+      }
+      if (audioEl && audioEl.getAttribute('src') !== nextAudio) {
+        try { audioEl.pause(); } catch (e) {}
+        audioEl.setAttribute('src', nextAudio);
+        if (playLbl) playLbl.textContent = 'Play Quiz';
+        if (curEl) curEl.textContent = '00:00';
+        if (durEl) durEl.textContent = '00:00';
+        if (seekEl) seekEl.value = '0';
+      }
+    }
+
+    // Update active date/category/view pill states in-place
+    document.querySelectorAll('.cadate-btn').forEach(b => {
+      const act = b.dataset.cadate === state.caDate;
+      b.className = `cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 flex items-center gap-1.5 ${
+        act
+          ? 'bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
+          : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+      }`;
+    });
+    document.querySelectorAll('.cacat-btn').forEach(b => {
+      const act = b.dataset.cacat === state.caCategory;
+      b.className = `cacat-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 ${
+        act
+          ? 'bg-brand-600 text-white border-brand-600'
+          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+      }`;
+    });
+    const detBtn = document.getElementById('caViewDetailed');
+    const oneBtn = document.getElementById('caViewOneliner');
+    if (detBtn) detBtn.className = `px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'bg-white dark:bg-slate-700 shadow-xs' : 'text-slate-500'}`;
+    if (oneBtn) oneBtn.className = `px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'bg-white dark:bg-slate-700 shadow-xs' : 'text-slate-500'}`;
+
+    const feedHost = document.getElementById('caFeedHost');
+    if (feedHost) {
+      feedHost.classList.remove('ca-feed-swap');
+      feedHost.innerHTML = nextItems.length === 0 ? `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-500">
+          Is category mein koi note nahi mila — "All" select karein.
+        </div>
+      ` : state.caView === 'oneliner' ? `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
+          ${nextItems.map((item, idx) => {
+            const badge = getCaCategoryBadge(item.category);
+            return `
+            <div class="p-4 flex gap-3">
+              <span class="w-6 h-6 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+              <div class="text-sm leading-relaxed space-y-1.5 flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${badge.cls}">${badge.label}</span>
+                  <span class="text-[11px] text-slate-400">${escapeHtml(item.date)}</span>
+                </div>
+                <div>${renderBi(item.hi.oneliner || item.hi.title, item.en.oneliner || item.en.title, 'font-medium text-slate-900 dark:text-slate-100')}</div>
+                ${(item.hi.memory_trick || item.en.memory_trick) ? `
+                  <div class="text-xs text-indigo-800 dark:text-indigo-200 bg-indigo-50/80 dark:bg-indigo-950/40 px-2.5 py-1.5 rounded-lg">
+                    <span class="font-extrabold">💡 Trick:</span> ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+            `;
+          }).join('')}
+        </div>
+      ` : `
+        <div class="space-y-4">
+          ${nextItems.map((item, idx) => {
+            const badge = getCaCategoryBadge(item.category);
+            const maxPts = Math.max(item.hi.points.length, item.en.points.length);
+            const mergedPts = [];
+            for (let p = 0; p < maxPts; p++) {
+              mergedPts.push({ hi: item.hi.points[p] || item.en.points[p] || '', en: item.en.points[p] || item.hi.points[p] || '' });
+            }
+            return `
+            <article class="${nextIsAll && nextItems.length > 15 ? 'perf-card ' : ''}ca-note-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
+                  <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-md ${badge.cls}">${badge.label}</span>
+                </div>
+                <span class="text-xs text-slate-500 dark:text-slate-400 font-semibold">${escapeHtml(item.date)}</span>
+              </div>
+              <h3 class="font-extrabold text-base sm:text-lg leading-snug text-slate-900 dark:text-white">${renderBi(item.hi.title, item.en.title)}</h3>
+              ${(item.hi.oneliner || item.en.oneliner) ? `
+                <div class="text-sm text-slate-800 dark:text-slate-200 leading-relaxed bg-amber-50/70 dark:bg-slate-800/80 border-l-4 border-amber-500 p-3 rounded-r-xl">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-1">Exam Summary / मुख्य तथ्य</div>
+                  ${renderBi(item.hi.oneliner, item.en.oneliner)}
+                </div>
+              ` : ''}
+              ${mergedPts.length ? `
+                <div class="pt-1">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Detailed Key Points / विस्तृत बिंदु</div>
+                  <ul class="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                    ${mergedPts.map(pt => `
+                      <li class="flex gap-2 leading-relaxed">
+                        <span class="text-brand-600 dark:text-brand-400 font-bold shrink-0">•</span>
+                        <div class="flex-1 min-w-0">${renderBi(pt.hi, pt.en)}</div>
+                      </li>
+                    `).join('')}
+                  </ul>
+                </div>
+              ` : ''}
+              ${(item.hi.memory_trick || item.en.memory_trick) ? `
+                <div class="text-xs sm:text-sm text-indigo-950 dark:text-indigo-100 leading-relaxed bg-gradient-to-r from-indigo-50/90 to-fuchsia-50/70 dark:from-indigo-950/50 dark:to-fuchsia-950/35 border border-indigo-200/80 dark:border-indigo-800/60 p-3 rounded-xl">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-1">💡 Isko Aise Yaad Rakh Sakte Ho / Memory Hook</div>
+                  ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
+                </div>
+              ` : ''}
+            </article>
+            `;
+          }).join('')}
+        </div>
+      `;
+      requestAnimationFrame(() => feedHost.classList.add('ca-feed-swap'));
+    }
+  };
+
   document.querySelectorAll('.cadate-btn').forEach(btn => {
-    btn.addEventListener('click', () => { state.caDate = btn.dataset.cadate; renderApp(); });
+    btn.addEventListener('click', () => {
+      if (state.caDate === btn.dataset.cadate) return;
+      state.caDate = btn.dataset.cadate;
+      syncCaUIInPlace(true, false);
+    });
   });
   document.querySelectorAll('.cacat-btn').forEach(btn => {
-    btn.addEventListener('click', () => { state.caCategory = btn.dataset.cacat; renderApp(); });
+    btn.addEventListener('click', () => {
+      if (state.caCategory === btn.dataset.cacat) return;
+      state.caCategory = btn.dataset.cacat;
+      syncCaUIInPlace(false, true);
+    });
   });
-  document.getElementById('caViewDetailed').addEventListener('click', () => { state.caView = 'detailed'; renderApp(); });
-  document.getElementById('caViewOneliner').addEventListener('click', () => { state.caView = 'oneliner'; renderApp(); });
+  document.getElementById('caViewDetailed').addEventListener('click', () => {
+    if (state.caView === 'detailed') return;
+    state.caView = 'detailed';
+    syncCaUIInPlace(false, false);
+  });
+  document.getElementById('caViewOneliner').addEventListener('click', () => {
+    if (state.caView === 'oneliner') return;
+    state.caView = 'oneliner';
+    syncCaUIInPlace(false, false);
+  });
   const startCaBtn = document.getElementById('startCaQuizBtn');
   if (startCaBtn) {
     startCaBtn.addEventListener('click', () => {
@@ -7714,7 +7935,7 @@ function renderArchiveView(container) {
   const mistakeQs = state.mistakes.map(id => qMap[id]).filter(Boolean);
 
   container.innerHTML = `
-    <div class="space-y-4 fade-in">
+    <div class="space-y-4 ${getViewAnimClass()}">
       <!-- Signature Archive Tab Animation: Floating Lifetime Vault & Twinkling Stars -->
       <div class="bg-white dark:bg-slate-900 border border-white/70 dark:border-slate-700/60 rounded-3xl p-4 flex items-center justify-between gap-4 overflow-hidden">
         <div class="space-y-1">
@@ -7972,7 +8193,7 @@ function renderAnalyticsView(container) {
   const netScore = (totalCorrect * 2 - totalWrong * 0.2).toFixed(1);
 
   container.innerHTML = `
-    <div class="space-y-4 fade-in">
+    <div class="space-y-4 ${getViewAnimClass()}">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-lg font-extrabold">Performance Analytics &amp; Tools</h2>
