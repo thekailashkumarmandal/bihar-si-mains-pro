@@ -1214,6 +1214,218 @@
       transform: scale(1.12);
     }
 
+
+    /* === BUTTER-SMOOTH 3D SPOTLIGHT DECK (v6.12 — CA & Saved) === */
+    .sd-wrap {
+      position: relative;
+      overflow: hidden;
+      border-radius: 1.75rem;
+      background: linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(248,250,252,0.88) 100%);
+      border: 1px solid rgba(226, 232, 240, 0.85);
+      box-shadow: 0 12px 32px -14px rgba(15, 23, 42, 0.10);
+      padding: 1.15rem 0.75rem 1.25rem;
+      contain: layout style;
+    }
+    .dark .sd-wrap {
+      background: linear-gradient(180deg, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.82) 100%);
+      border-color: rgba(51, 65, 85, 0.75);
+      box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.48);
+    }
+    .sd-aura {
+      position: absolute;
+      left: 50%;
+      top: 42%;
+      width: 340px;
+      height: 240px;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(ellipse at center, var(--t-glow-rgba, rgba(245, 158, 11, 0.22)) 0%, transparent 72%);
+      opacity: 0.45;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .sd-watermark {
+      position: absolute;
+      left: 50%;
+      top: 12px;
+      transform: translate3d(-50%, 0, 0);
+      font-size: clamp(3.1rem, 10.5vw, 6.6rem);
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      z-index: 1;
+      color: #f59e0b;
+      opacity: 0.14;
+      transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.34s ease;
+      will-change: transform, opacity;
+    }
+    .dark .sd-watermark {
+      color: #fbbf24;
+      opacity: 0.11;
+    }
+    .sd-watermark.is-swap {
+      opacity: 0.03;
+      transform: translate3d(-50%, -8px, 0) scale(0.96);
+    }
+    .sd-stage {
+      position: relative;
+      height: 332px;
+      width: 100%;
+      z-index: 2;
+      touch-action: pan-y;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      margin-top: 14px;
+    }
+    .sd-stage.is-dragging { cursor: grabbing; }
+    .sd-card {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 312px;
+      margin-left: -156px;
+      margin-top: -152px;
+      height: 304px;
+      border-radius: 1.45rem;
+      background: #ffffff;
+      border: 1.5px solid rgba(226, 232, 240, 0.95);
+      box-shadow: 0 18px 36px -14px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+      padding: 1rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      transition:
+        transform 0.54s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.42s ease,
+        border-color 0.36s ease;
+    }
+    .dark .sd-card {
+      background: #0f172a;
+      border-color: rgba(71, 85, 105, 0.72);
+      box-shadow: 0 20px 40px -14px rgba(0, 0, 0, 0.58);
+    }
+    .sd-stage.is-dragging .sd-card {
+      transition: none !important;
+    }
+    .sd-card.is-center {
+      border-color: rgba(245, 158, 11, 0.55);
+      box-shadow: 0 24px 48px -16px rgba(15, 23, 42, 0.26), 0 0 0 1px rgba(245, 158, 11, 0.18);
+      cursor: default;
+    }
+    .dark .sd-card.is-center {
+      border-color: rgba(251, 191, 36, 0.52);
+      box-shadow: 0 24px 52px -14px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(251, 191, 36, 0.22);
+    }
+    .sd-card:not(.is-center) { cursor: pointer; }
+    .sd-card-accent {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 5px;
+      background: var(--t-grad-primary, linear-gradient(90deg, #f59e0b, #ea580c));
+      opacity: 0.9;
+    }
+    .sd-controls {
+      position: relative;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      margin-top: 0.35rem;
+    }
+    .sd-nav-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid rgba(203, 213, 225, 0.9);
+      color: #334155;
+      box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.14);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .dark .sd-nav-btn {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: rgba(71, 85, 105, 0.85);
+      color: #e2e8f0;
+    }
+    .sd-nav-btn:hover:not(:disabled) { transform: scale(1.08); border-color: #f59e0b; }
+    .sd-nav-btn:active:not(:disabled) { transform: scale(0.94); }
+    .sd-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .sd-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px;
+    }
+    .sd-dot {
+      height: 7px;
+      width: 7px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.52);
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.28s ease, transform 0.2s ease;
+    }
+    .sd-dot.is-active {
+      width: 24px;
+      background: linear-gradient(90deg, #d97706, #f59e0b);
+    }
+    .dark .sd-dot.is-active {
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+    }
+    @keyframes sdDetailIn {
+      0% { opacity: 0.3; transform: translate3d(0, 8px, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    .sd-detail-panel {
+      position: relative;
+      z-index: 6;
+      max-width: 660px;
+      margin: 0.85rem auto 0;
+      text-align: center;
+      animation: sdDetailIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .sd-clamp-3 {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .sd-clamp-4 {
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    @media (max-width: 639px) {
+      .sd-stage { height: 316px; }
+      .sd-card {
+        width: 274px;
+        margin-left: -137px;
+        height: 292px;
+        margin-top: -146px;
+        padding: 0.9rem 0.95rem;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sd-card, .sd-watermark, .sd-dot, .sd-detail-panel {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+
     /* === MOBILE RESPONSIVE POLISH (v6.8) === */
     html, body {
       overflow-x: hidden;
@@ -1294,7 +1506,7 @@
           </div>
           <div class="min-w-0">
             <h1 class="text-[11px] sm:text-sm font-bold leading-tight truncate">Bihar SI Mains Pro</h1>
-            <p class="text-[9.5px] sm:text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.11</p>
+            <p class="text-[9.5px] sm:text-[10px] text-slate-500 dark:text-slate-400 truncate">BPSSC 2026 &bull; v6.12</p>
           </div>
         </div>
 
@@ -2729,12 +2941,19 @@ const DEFAULT_STATE = {
   caDate: 'latest',
   ncertTimer: true,
   caCategory: 'all',
-  caView: 'detailed', // 'detailed' | 'oneliner'
+  caView: 'spotlight', // 'spotlight' | 'detailed' | 'oneliner'
   archiveSubTab: 'sets', // 'sets' | 'bookmarks' | 'mistakes'
+  archiveViewMode: 'spotlight', // 'spotlight' | 'list'
+  _v612SpotlightInit: false,
   bookmarkSubjectFilter: 'all'
 };
 
 let state = loadState();
+if (!state._v612SpotlightInit) {
+  state.caView = 'spotlight';
+  state.archiveViewMode = 'spotlight';
+  state._v612SpotlightInit = true;
+}
 let activeQuiz = null; // { title, mode, setKey, questions, index, answers, flagged, timerSec, intervalId, finished }
 let analyticsChartInstance = null;
 let countdownInterval = null;
@@ -8064,6 +8283,338 @@ function buildCaDetailedCardHTML(item, idx, animate = false) {
   `;
 }
 
+
+// ============================================================
+// BUTTER-SMOOTH 3D SPOTLIGHT DECK ENGINE (v6.12 — CA & Saved)
+// ============================================================
+let activeSpotlightKeyHandler = null;
+
+function mountSpotlightDeck(hostEl, config) {
+  if (!hostEl) return;
+  const items = Array.isArray(config.items) ? config.items : [];
+  if (!items.length) {
+    hostEl.innerHTML = config.emptyHtml || `
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-500">
+        Koi item available nahi hai.
+      </div>
+    `;
+    return;
+  }
+
+  let activeIdx = Math.max(0, Math.min(items.length - 1, config.initialIndex || 0));
+  const deckId = config.id || ('sd_' + Math.random().toString(36).slice(2, 7));
+
+  hostEl.innerHTML = `
+    <div class="sd-wrap" id="${deckId}">
+      <div class="sd-aura" aria-hidden="true"></div>
+      <div class="sd-watermark" id="${deckId}_wm" aria-hidden="true">${escapeHtml(config.getWatermark(items[activeIdx], activeIdx))}</div>
+
+      <div class="sd-stage" id="${deckId}_stage">
+        ${items.map((item, idx) => `
+          <div class="sd-card" data-sd-idx="${idx}">
+            <div class="sd-card-accent"></div>
+            ${config.renderCard(item, idx)}
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="sd-controls">
+        <button type="button" class="sd-nav-btn" id="${deckId}_prev" aria-label="Previous card">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="sd-dots" id="${deckId}_dots"></div>
+        <button type="button" class="sd-nav-btn" id="${deckId}_next" aria-label="Next card">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        ${items.length > 9 ? `<span id="${deckId}_counter" class="text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums ml-1">${activeIdx + 1}/${items.length}</span>` : ''}
+      </div>
+
+      <div class="sd-detail-panel" id="${deckId}_detail"></div>
+    </div>
+  `;
+
+  const stage = document.getElementById(`${deckId}_stage`);
+  const wmEl = document.getElementById(`${deckId}_wm`);
+  const dotsEl = document.getElementById(`${deckId}_dots`);
+  const prevBtn = document.getElementById(`${deckId}_prev`);
+  const nextBtn = document.getElementById(`${deckId}_next`);
+  const detailEl = document.getElementById(`${deckId}_detail`);
+  const counterEl = document.getElementById(`${deckId}_counter`);
+  const cardEls = Array.from(stage.querySelectorAll('.sd-card'));
+
+  const getStepX = () => {
+    const w = stage.clientWidth || window.innerWidth;
+    if (w < 460) return 155;
+    if (w < 680) return 195;
+    if (w < 980) return 228;
+    return 248;
+  };
+
+  const applyCardTransforms = (centerFloat) => {
+    const step1 = getStepX();
+    const step2 = step1 * 1.76;
+    const step3 = step1 * 2.38;
+
+    cardEls.forEach((el, idx) => {
+      const d = idx - centerFloat;
+      const ad = Math.abs(d);
+      const sign = d < 0 ? -1 : 1;
+
+      let tx = 0, ty = 0, sc = 1, op = 1, zi = 5;
+      if (ad <= 1) {
+        tx = d * step1;
+        ty = ad * 14;
+        sc = 1 - ad * 0.16;
+        op = 1 - ad * 0.12;
+        zi = ad < 0.5 ? 6 : 4;
+      } else if (ad <= 2) {
+        const f = ad - 1;
+        tx = sign * (step1 + f * (step2 - step1));
+        ty = 14 + f * 14;
+        sc = 0.84 - f * 0.16;
+        op = 0.88 - f * 0.34;
+        zi = 3;
+      } else if (ad <= 3) {
+        const f = ad - 2;
+        tx = sign * (step2 + f * (step3 - step2));
+        ty = 28 + f * 12;
+        sc = 0.68 - f * 0.16;
+        op = Math.max(0, 0.54 - f * 0.54);
+        zi = 2;
+      } else {
+        tx = sign * step3;
+        ty = 40;
+        sc = 0.50;
+        op = 0;
+        zi = 1;
+      }
+
+      el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(4)})`;
+      el.style.opacity = op.toFixed(3);
+      el.style.zIndex = String(zi);
+      el.style.pointerEvents = ad <= 2.35 ? 'auto' : 'none';
+      el.classList.toggle('is-center', Math.round(centerFloat) === idx);
+    });
+  };
+
+  const renderDots = () => {
+    const maxDots = 9;
+    let start = 0;
+    let end = items.length;
+    if (items.length > maxDots) {
+      start = Math.max(0, Math.min(items.length - maxDots, activeIdx - Math.floor(maxDots / 2)));
+      end = start + maxDots;
+    }
+    let html = '';
+    for (let i = start; i < end; i++) {
+      html += `<button type="button" class="sd-dot ${i === activeIdx ? 'is-active' : ''}" data-dot-idx="${i}" aria-label="Go to card ${i + 1}"></button>`;
+    }
+    dotsEl.innerHTML = html;
+    dotsEl.querySelectorAll('.sd-dot').forEach(dot => {
+      dot.addEventListener('click', () => goTo(Number(dot.dataset.dotIdx)));
+    });
+  };
+
+  const updateDetailAndWatermark = (animateWm = true) => {
+    const curItem = items[activeIdx];
+    const nextWm = config.getWatermark(curItem, activeIdx);
+    if (wmEl) {
+      if (animateWm && wmEl.textContent !== nextWm) {
+        wmEl.classList.add('is-swap');
+        setTimeout(() => {
+          wmEl.textContent = nextWm;
+          wmEl.classList.remove('is-swap');
+        }, 120);
+      } else {
+        wmEl.textContent = nextWm;
+      }
+    }
+    if (prevBtn) prevBtn.disabled = activeIdx <= 0;
+    if (nextBtn) nextBtn.disabled = activeIdx >= items.length - 1;
+    if (counterEl) counterEl.textContent = `${activeIdx + 1}/${items.length}`;
+    renderDots();
+
+    if (detailEl && typeof config.renderDetail === 'function') {
+      detailEl.style.animation = 'none';
+      detailEl.innerHTML = config.renderDetail(curItem, activeIdx);
+      void detailEl.offsetWidth;
+      detailEl.style.animation = '';
+      if (typeof config.bindDetail === 'function') {
+        config.bindDetail(detailEl, curItem, activeIdx);
+      }
+      renderLucideIcons(detailEl);
+    }
+    if (typeof config.onChange === 'function') config.onChange(activeIdx, curItem);
+  };
+
+  const goTo = (nextIdx) => {
+    const clamped = Math.max(0, Math.min(items.length - 1, nextIdx));
+    const changed = clamped !== activeIdx;
+    activeIdx = clamped;
+    applyCardTransforms(activeIdx);
+    if (changed) updateDetailAndWatermark(true);
+  };
+
+  // Click side card to glide it smoothly to center
+  cardEls.forEach((el, idx) => {
+    el.addEventListener('click', (e) => {
+      if (dragMoved) return;
+      if (idx !== activeIdx) {
+        e.preventDefault();
+        e.stopPropagation();
+        goTo(idx);
+      } else if (typeof config.onCenterClick === 'function') {
+        if (!e.target.closest('button, a')) config.onCenterClick(items[idx], idx);
+      }
+    });
+  });
+
+  if (prevBtn) prevBtn.addEventListener('click', () => goTo(activeIdx - 1));
+  if (nextBtn) nextBtn.addEventListener('click', () => goTo(activeIdx + 1));
+
+  // Real-time 1:1 touch & mouse drag with spring snap
+  let dragging = false;
+  let dragMoved = false;
+  let startX = 0;
+  let startY = 0;
+  let lastX = 0;
+  let lastT = 0;
+  let velocity = 0;
+  let lockAxis = null;
+
+  const onDown = (clientX, clientY, target) => {
+    if (target && target.closest('button, a, input, select')) return;
+    dragging = true;
+    dragMoved = false;
+    lockAxis = null;
+    startX = lastX = clientX;
+    startY = clientY;
+    lastT = performance.now();
+    velocity = 0;
+  };
+
+  const onMove = (clientX, clientY, evt) => {
+    if (!dragging) return;
+    const dx = clientX - startX;
+    const dy = clientY - startY;
+    if (!lockAxis) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      lockAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+      if (lockAxis === 'x') stage.classList.add('is-dragging');
+    }
+    if (lockAxis !== 'x') return;
+    if (evt && evt.cancelable) evt.preventDefault();
+    dragMoved = true;
+
+    const now = performance.now();
+    const dt = Math.max(8, now - lastT);
+    velocity = (clientX - lastX) / dt;
+    lastX = clientX;
+    lastT = now;
+
+    const step = getStepX();
+    let floatIdx = activeIdx - (dx / step);
+    // Gentle rubber-band resistance at edges
+    if (floatIdx < 0) floatIdx *= 0.32;
+    if (floatIdx > items.length - 1) {
+      floatIdx = (items.length - 1) + (floatIdx - (items.length - 1)) * 0.32;
+    }
+    applyCardTransforms(floatIdx);
+  };
+
+  const onUp = (clientX) => {
+    if (!dragging) return;
+    dragging = false;
+    stage.classList.remove('is-dragging');
+    if (lockAxis === 'x') {
+      const dx = clientX - startX;
+      const step = getStepX();
+      let targetIdx = activeIdx - Math.round(dx / step);
+      if (targetIdx === activeIdx && (Math.abs(velocity) > 0.28 || Math.abs(dx) > step * 0.22)) {
+        targetIdx = activeIdx + (dx < 0 ? 1 : -1);
+      }
+      goTo(targetIdx);
+      setTimeout(() => { dragMoved = false; }, 60);
+    }
+  };
+
+  stage.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) onDown(e.touches[0].clientX, e.touches[0].clientY, e.target);
+  }, { passive: true });
+  stage.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY, e);
+  }, { passive: false });
+  stage.addEventListener('touchend', (e) => {
+    const t = e.changedTouches && e.changedTouches[0];
+    onUp(t ? t.clientX : lastX);
+  }, { passive: true });
+
+  stage.addEventListener('mousedown', (e) => {
+    if (e.button === 0) onDown(e.clientX, e.clientY, e.target);
+  });
+  const onWinMove = (e) => { if (dragging) onMove(e.clientX, e.clientY, e); };
+  const onWinUp = (e) => { if (dragging) onUp(e.clientX); };
+  window.addEventListener('mousemove', onWinMove);
+  window.addEventListener('mouseup', onWinUp);
+
+  // Keyboard arrow navigation
+  if (activeSpotlightKeyHandler) window.removeEventListener('keydown', activeSpotlightKeyHandler);
+  activeSpotlightKeyHandler = (e) => {
+    if (!document.getElementById(deckId)) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key === 'ArrowRight') goTo(activeIdx + 1);
+    else if (e.key === 'ArrowLeft') goTo(activeIdx - 1);
+  };
+  window.addEventListener('keydown', activeSpotlightKeyHandler);
+
+  // Re-center smoothly on resize
+  const onResize = () => {
+    if (document.getElementById(deckId)) applyCardTransforms(activeIdx);
+  };
+  window.addEventListener('resize', onResize, { passive: true });
+
+  // Initial layout
+  applyCardTransforms(activeIdx);
+  updateDetailAndWatermark(false);
+}
+
+function openCaNoteModal(item, idx) {
+  const badge = getCaCategoryBadge(item.category);
+  const maxPts = Math.max(item.hi.points.length, item.en.points.length);
+  const mergedPts = [];
+  for (let p = 0; p < maxPts; p++) {
+    mergedPts.push({ hi: item.hi.points[p] || item.en.points[p] || '', en: item.en.points[p] || item.hi.points[p] || '' });
+  }
+  const body = `
+    <div class="space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-md ${badge.cls}">${badge.label}</span>
+        <span class="text-xs text-slate-500 dark:text-slate-400 font-semibold">${escapeHtml(item.date)}</span>
+      </div>
+      <div class="text-base font-extrabold leading-snug">${renderBi(item.hi.title, item.en.title)}</div>
+      <div class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed bg-amber-50/70 dark:bg-slate-800/60 border-l-4 border-amber-500 p-3 rounded-r-xl">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-1">One-Liner Summary</div>
+        ${renderBi(item.hi.oneliner, item.en.oneliner)}
+      </div>
+      ${mergedPts.length ? `
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">Detailed Exam Points</div>
+          <ul class="space-y-1.5 text-sm text-slate-700 dark:text-slate-300 list-disc pl-5">
+            ${mergedPts.map(pt => `<li>${renderBi(pt.hi, pt.en)}</li>`).join('')}
+          </ul>
+        </div>
+      ` : ''}
+      ${(item.hi.memory_trick || item.en.memory_trick) ? `
+        <div class="text-xs sm:text-sm text-indigo-950 dark:text-indigo-100 leading-relaxed bg-gradient-to-r from-indigo-50/90 to-fuchsia-50/70 dark:from-indigo-950/50 dark:to-fuchsia-950/35 border border-indigo-200/80 dark:border-indigo-800/60 p-3 rounded-xl">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-1">💡 Isko Aise Yaad Rakh Sakte Ho / Memory Hook</div>
+          ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
+        </div>
+      ` : ''}
+    </div>
+  `;
+  openModal(`CA Note #${idx + 1}`, body);
+}
+
 function mountCaFeedChunked(feedHost, itemsList, viewMode, animateSwap = false, slideDir = 0) {
   if (!feedHost) return;
   const seq = ++caFeedRenderSeq;
@@ -8083,6 +8634,63 @@ function mountCaFeedChunked(feedHost, itemsList, viewMode, animateSwap = false, 
       void feedHost.offsetWidth;
       feedHost.classList.add(animClass);
     }
+    return;
+  }
+
+  if (viewMode === 'spotlight') {
+    mountSpotlightDeck(feedHost, {
+      id: 'caSpotlightDeck',
+      items: itemsList,
+      getWatermark: (item, idx) => {
+        const tag = item.category === 'pib_national' ? 'PIB' : item.category === 'bihar' ? 'BIHAR' : item.category === 'international' ? 'INTL' : 'NOTE';
+        return `${tag}-${String(idx + 1).padStart(2, '0')}`;
+      },
+      renderCard: (item, idx) => {
+        const badge = getCaCategoryBadge(item.category);
+        return `
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${badge.cls}">${badge.label}</span>
+              <span class="text-[11px] font-bold text-slate-400 tabular-nums">#${String(idx + 1).padStart(2, '0')} • ${escapeHtml(item.date)}</span>
+            </div>
+            <div class="text-sm sm:text-[15px] font-extrabold text-slate-900 dark:text-white leading-snug sd-clamp-3">
+              ${renderBi(item.hi.title, item.en.title)}
+            </div>
+            <div class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed sd-clamp-4 bg-slate-50/90 dark:bg-slate-800/65 rounded-xl p-2.5 border border-slate-100 dark:border-slate-700/60">
+              ${renderBi(item.hi.oneliner, item.en.oneliner)}
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-bold text-brand-600 dark:text-brand-400">
+            <span>${item.hi.points.length || item.en.points.length} Exam Points</span>
+            <span class="inline-flex items-center gap-1">Tap / Swipe →</span>
+          </div>
+        `;
+      },
+      renderDetail: (item, idx) => {
+        const trick = item.hi.memory_trick || item.en.memory_trick;
+        return `
+          <div class="space-y-2.5">
+            ${trick ? `
+              <div class="text-xs sm:text-sm text-indigo-950 dark:text-indigo-100 bg-gradient-to-r from-indigo-50/95 via-white to-amber-50/90 dark:from-indigo-950/50 dark:via-slate-900 dark:to-amber-950/35 border border-indigo-200/80 dark:border-indigo-800/60 rounded-2xl px-4 py-3 text-left shadow-xs">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-1">💡 Isko Aise Yaad Rakh Sakte Ho / Memory Hook</div>
+                <div class="leading-relaxed">${renderBi(item.hi.memory_trick, item.en.memory_trick)}</div>
+              </div>
+            ` : ''}
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <button type="button" class="ca-sd-full-btn px-4 py-2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-extrabold shadow-sm hover:opacity-90 transition-opacity inline-flex items-center gap-1.5">
+                <i data-lucide="book-open-text" class="w-3.5 h-3.5"></i>
+                <span>Read Full Note #${idx + 1}</span>
+              </button>
+            </div>
+          </div>
+        `;
+      },
+      bindDetail: (detailEl, item, idx) => {
+        const btn = detailEl.querySelector('.ca-sd-full-btn');
+        if (btn) btn.addEventListener('click', () => openCaNoteModal(item, idx));
+      },
+      onCenterClick: (item, idx) => openCaNoteModal(item, idx),
+    });
     return;
   }
 
@@ -8337,8 +8945,9 @@ function renderCaView(container) {
 
         <div id="caViewToggle" class="ca-pill-track flex bg-slate-200/75 dark:bg-slate-800/90 p-0.5 rounded-xl text-xs font-bold">
           <span class="ca-pill-slider ca-pill-slider--view" aria-hidden="true"></span>
-          <button id="caViewDetailed" class="caview-btn px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">Detailed</button>
-          <button id="caViewOneliner" class="caview-btn px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">One-Liners</button>
+          <button id="caViewSpotlight" class="caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'spotlight' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">✨ Spotlight</button>
+          <button id="caViewDetailed" class="caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">Detailed</button>
+          <button id="caViewOneliner" class="caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">One-Liners</button>
         </div>
       </div>
 
@@ -8596,10 +9205,12 @@ function renderCaView(container) {
           : 'bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'
       }`;
     });
+    const spotBtn = document.getElementById('caViewSpotlight');
     const detBtn = document.getElementById('caViewDetailed');
     const oneBtn = document.getElementById('caViewOneliner');
-    if (detBtn) detBtn.className = `caview-btn px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
-    if (oneBtn) oneBtn.className = `caview-btn px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
+    if (spotBtn) spotBtn.className = `caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'spotlight' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
+    if (detBtn) detBtn.className = `caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
+    if (oneBtn) oneBtn.className = `caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
 
     if (dateChanged) positionCaSlider('caDateBar', '.cadate-btn.is-active', false);
     if (catChanged) positionCaSlider('caCatBar', '.cacat-btn.is-active', false);
@@ -8630,14 +9241,23 @@ function renderCaView(container) {
       syncCaUIInPlace(false, true, dir);
     });
   });
+  document.getElementById('caViewSpotlight').addEventListener('click', () => {
+    if (state.caView === 'spotlight') return;
+    state.caView = 'spotlight';
+    saveState();
+    syncCaUIInPlace(false, false, -1);
+  });
   document.getElementById('caViewDetailed').addEventListener('click', () => {
     if (state.caView === 'detailed') return;
+    const dir = state.caView === 'spotlight' ? 1 : -1;
     state.caView = 'detailed';
-    syncCaUIInPlace(false, false, -1);
+    saveState();
+    syncCaUIInPlace(false, false, dir);
   });
   document.getElementById('caViewOneliner').addEventListener('click', () => {
     if (state.caView === 'oneliner') return;
     state.caView = 'oneliner';
+    saveState();
     syncCaUIInPlace(false, false, 1);
   });
   const startCaBtn = document.getElementById('startCaQuizBtn');
@@ -8667,6 +9287,42 @@ function renderArchiveView(container) {
   const qMap = Object.fromEntries(allQ.map(q => [q.id, q]));
   const bookmarkedQs = state.bookmarks.map(id => qMap[id]).filter(Boolean);
   const mistakeQs = state.mistakes.map(id => qMap[id]).filter(Boolean);
+  const filteredBookmarks = bookmarkedQs.filter(q => state.bookmarkSubjectFilter === 'all' || q.subject === state.bookmarkSubjectFilter);
+  const viewMode = state.archiveViewMode || 'spotlight';
+
+  // Combine hosted date folders + built-in sets for Spotlight Deck
+  const archiveDeckItems = [];
+  if (Array.isArray(hostedArchiveManifest) && hostedArchiveManifest.length) {
+    hostedArchiveManifest.forEach((m, idx) => {
+      archiveDeckItems.push({
+        kind: 'hosted',
+        idx,
+        date: m.date,
+        dateLabel: m.date_label,
+        setNo: m.set_no,
+        folder: m.folder,
+        mainsCount: m.mains_count || 100,
+        secCount: m.section_count || 0,
+        caNotes: m.ca_notes_count || 0,
+        caMcqs: m.ca_mcq_count || 0,
+        isLatest: idx === 0,
+        watermark: `SET-${m.set_no}`
+      });
+    });
+  }
+  Object.entries(state.archiveHistory || {}).forEach(([dateKey, meta]) => {
+    archiveDeckItems.push({
+      kind: 'builtin',
+      dateKey,
+      dateLabel: meta.dateLabel,
+      setNo: meta.setNo,
+      status: meta.status,
+      bestScore: meta.bestScore,
+      correct: meta.correct,
+      attempted: meta.attempted,
+      watermark: dateKey === 'pyq_27may2026' ? 'PYQ-1799' : dateKey === 'set3_official' ? 'SET-03' : `SET-${meta.setNo}`
+    });
+  });
 
   container.innerHTML = `
     <div class="space-y-4 ${getViewAnimClass()}">
@@ -8694,87 +9350,101 @@ function renderArchiveView(container) {
         </div>
       </div>
 
-      <div class="flex bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-1 rounded-2xl text-xs sm:text-sm font-bold">
-        <button data-asub="sets" class="asub-btn flex-1 py-2 rounded-xl transition-colors ${state.archiveSubTab === 'sets' ? 'bg-brand-600 text-white' : 'text-slate-500'}">
-          Daily Sets Archive
-        </button>
-        <button data-asub="bookmarks" class="asub-btn flex-1 py-2 rounded-xl transition-colors ${state.archiveSubTab === 'bookmarks' ? 'bg-brand-600 text-white' : 'text-slate-500'}">
-          Bookmarks (${bookmarkedQs.length})
-        </button>
-        <button data-asub="mistakes" class="asub-btn flex-1 py-2 rounded-xl transition-colors ${state.archiveSubTab === 'mistakes' ? 'bg-brand-600 text-white' : 'text-slate-500'}">
-          Mistakes (${mistakeQs.length})
-        </button>
+      <!-- Gliding Sub-Tabs + Spotlight/List Toggle -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="archiveSubBar" class="ca-pill-track flex flex-1 min-w-[260px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-1 rounded-2xl text-xs sm:text-sm font-bold">
+          <span class="ca-pill-slider ca-pill-slider--cat" aria-hidden="true"></span>
+          <button data-asub="sets" class="asub-btn cacat-btn flex-1 py-2 px-2 rounded-xl ${state.archiveSubTab === 'sets' ? 'is-active text-white' : 'text-slate-500 dark:text-slate-400'}">
+            Daily Sets
+          </button>
+          <button data-asub="bookmarks" class="asub-btn cacat-btn flex-1 py-2 px-2 rounded-xl ${state.archiveSubTab === 'bookmarks' ? 'is-active text-white' : 'text-slate-500 dark:text-slate-400'}">
+            Bookmarks (${bookmarkedQs.length})
+          </button>
+          <button data-asub="mistakes" class="asub-btn cacat-btn flex-1 py-2 px-2 rounded-xl ${state.archiveSubTab === 'mistakes' ? 'is-active text-white' : 'text-slate-500 dark:text-slate-400'}">
+            Mistakes (${mistakeQs.length})
+          </button>
+        </div>
+
+        <div id="archiveViewToggle" class="ca-pill-track flex bg-slate-200/75 dark:bg-slate-800/90 p-0.5 rounded-xl text-xs font-bold shrink-0">
+          <span class="ca-pill-slider ca-pill-slider--view" aria-hidden="true"></span>
+          <button id="archModeSpotlight" class="caview-btn px-3 py-1.5 rounded-lg ${viewMode === 'spotlight' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">✨ Spotlight</button>
+          <button id="archModeList" class="caview-btn px-3 py-1.5 rounded-lg ${viewMode === 'list' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">☰ List</button>
+        </div>
       </div>
 
       ${state.archiveSubTab === 'sets' ? `
-        <div class="space-y-4">
-          ${hostedArchiveManifest && hostedArchiveManifest.length ? `
-            <div class="space-y-2.5">
-              <div class="flex items-center justify-between">
-                <h3 class="text-sm font-extrabold flex items-center gap-1.5">
-                  <i data-lucide="folder-archive" class="w-4 h-4 text-brand-600"></i>
-                  Lifetime Date-wise Set Folders (${hostedArchiveManifest.length} Saved)
-                </h3>
-                <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">Auto-saved forever in GitHub</span>
-              </div>
-              ${hostedArchiveManifest.map((m, idx) => `
-                <div class="perf-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div class="flex items-center gap-2 flex-wrap">
-                        <span class="font-extrabold text-sm">📁 ${escapeHtml(m.date_label)} — Set #${m.set_no}</span>
-                        ${idx === 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Latest</span>` : ''}
-                        <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(m.folder)}/</span>
+        ${viewMode === 'spotlight' ? `
+          <div id="archiveSetsDeckHost"></div>
+        ` : `
+          <div class="space-y-4">
+            ${hostedArchiveManifest && hostedArchiveManifest.length ? `
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-extrabold flex items-center gap-1.5">
+                    <i data-lucide="folder-archive" class="w-4 h-4 text-brand-600"></i>
+                    Lifetime Date-wise Set Folders (${hostedArchiveManifest.length} Saved)
+                  </h3>
+                  <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">Auto-saved forever in GitHub</span>
+                </div>
+                ${hostedArchiveManifest.map((m, idx) => `
+                  <div class="perf-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="font-extrabold text-sm">📁 ${escapeHtml(m.date_label)} — Set #${m.set_no}</span>
+                          ${idx === 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Latest</span>` : ''}
+                          <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(m.folder)}/</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                          Mains: ${m.mains_count || 100} Qs • Section-wise PYQ+NCERT: ${m.section_count || 0} Qs • CA: ${m.ca_notes_count || 0} Notes${m.ca_mcq_count ? ` + ${m.ca_mcq_count} MCQs` : ''}
+                        </p>
                       </div>
-                      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Mains: ${m.mains_count || 100} Qs • Section-wise PYQ+NCERT: ${m.section_count || 0} Qs • CA: ${m.ca_notes_count || 0} Notes${m.ca_mcq_count ? ` + ${m.ca_mcq_count} MCQs` : ''}
-                      </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      <button data-fdate="${escapeHtml(m.date)}" data-fmode="practice" class="folder-mains-btn px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">
+                        Mains 100Q (Practice)
+                      </button>
+                      <button data-fdate="${escapeHtml(m.date)}" data-fmode="exam" class="folder-mains-btn px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold">
+                        Mains 100Q (Exam -0.2)
+                      </button>
+                      <button data-fdate="${escapeHtml(m.date)}" class="folder-sec-btn px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold">
+                        Section-wise (${m.section_count || 0} Qs)
+                      </button>
+                      <button data-fdate="${escapeHtml(m.date)}" class="folder-ca-btn px-3 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-xs font-bold">
+                        ${m.ca_mcq_count ? `CA Notes + ${m.ca_mcq_count}Q` : 'CA Notes'}
+                      </button>
                     </div>
                   </div>
-                  <div class="flex flex-wrap gap-2">
-                    <button data-fdate="${escapeHtml(m.date)}" data-fmode="practice" class="folder-mains-btn px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">
-                      Mains 100Q (Practice)
-                    </button>
-                    <button data-fdate="${escapeHtml(m.date)}" data-fmode="exam" class="folder-mains-btn px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold">
-                      Mains 100Q (Exam -0.2)
-                    </button>
-                    <button data-fdate="${escapeHtml(m.date)}" class="folder-sec-btn px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold">
-                      Section-wise (${m.section_count || 0} Qs)
-                    </button>
-                    <button data-fdate="${escapeHtml(m.date)}" class="folder-ca-btn px-3 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-xs font-bold">
-                      ${m.ca_mcq_count ? `CA Notes + ${m.ca_mcq_count}Q` : 'CA Notes'}
-                    </button>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          ` : ''}
+                `).join('')}
+              </div>
+            ` : ''}
 
-          <div class="space-y-3">
-            <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Built-in &amp; Recent Sets</h3>
-          ${Object.entries(state.archiveHistory).map(([dateKey, meta]) => `
-            <div class="perf-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-sm">Daily Mains Set #${meta.setNo}</span>
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${meta.status === 'live' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${meta.dateLabel}</span>
+            <div class="space-y-3">
+              <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Built-in &amp; Recent Sets</h3>
+            ${Object.entries(state.archiveHistory).map(([dateKey, meta]) => `
+              <div class="perf-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-sm">Daily Mains Set #${meta.setNo}</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${meta.status === 'live' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${meta.dateLabel}</span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    ${meta.bestScore !== null ? `Best Score: ${meta.bestScore} (${meta.correct}/${meta.attempted} correct)` : 'Not attempted yet — BPSSC 2026 Mix'}
+                  </p>
                 </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  ${meta.bestScore !== null ? `Best Score: ${meta.bestScore} (${meta.correct}/${meta.attempted} correct)` : 'Not attempted yet — BPSSC 2026 Mix'}
-                </p>
+                <div class="flex gap-2">
+                  <button data-setkey="${dateKey}" data-mode="practice" class="arch-launch px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">
+                    Practice
+                  </button>
+                  <button data-setkey="${dateKey}" data-mode="exam" class="arch-launch px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800">
+                    Exam (-0.2)
+                  </button>
+                </div>
               </div>
-              <div class="flex gap-2">
-                <button data-setkey="${dateKey}" data-mode="practice" class="arch-launch px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">
-                  Practice
-                </button>
-                <button data-setkey="${dateKey}" data-mode="exam" class="arch-launch px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800">
-                  Exam (-0.2)
-                </button>
-              </div>
+            `).join('')}
             </div>
-          `).join('')}
           </div>
-        </div>
+        `}
       ` : ''}
 
       ${state.archiveSubTab === 'bookmarks' ? `
@@ -8786,10 +9456,9 @@ function renderArchiveView(container) {
             </select>
             ${bookmarkedQs.length ? `<button id="quizBookmarksBtn" class="px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold">Practice Bookmarks</button>` : ''}
           </div>
-          ${renderSavedQuestionList(
-            bookmarkedQs.filter(q => state.bookmarkSubjectFilter === 'all' || q.subject === state.bookmarkSubjectFilter),
-            'bookmark'
-          )}
+          ${viewMode === 'spotlight'
+            ? `<div id="archiveBookmarksDeckHost"></div>`
+            : renderSavedQuestionList(filteredBookmarks, 'bookmark')}
         </div>
       ` : ''}
 
@@ -8799,14 +9468,248 @@ function renderArchiveView(container) {
             <p class="text-xs text-slate-500 dark:text-slate-400">Galat hue questions yahan auto-save hote hain taaki -0.2 negative marking kam ho.</p>
             ${mistakeQs.length ? `<button id="quizMistakesBtn" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0">Revise Mistakes (${mistakeQs.length})</button>` : ''}
           </div>
-          ${renderSavedQuestionList(mistakeQs, 'mistake')}
+          ${viewMode === 'spotlight'
+            ? `<div id="archiveMistakesDeckHost"></div>`
+            : renderSavedQuestionList(mistakeQs, 'mistake')}
         </div>
       ` : ''}
     </div>
   `;
 
+  // Position gliding pill sliders on Saved bar
+  const posArchSlider = (trackId, sel) => {
+    const track = document.getElementById(trackId);
+    if (!track) return;
+    const slider = track.querySelector('.ca-pill-slider');
+    const activeBtn = track.querySelector(sel);
+    if (!slider || !activeBtn) return;
+    track.dataset.hasSlider = '1';
+    slider.classList.add('is-instant');
+    slider.style.width = activeBtn.offsetWidth + 'px';
+    slider.style.height = activeBtn.offsetHeight + 'px';
+    slider.style.transform = `translate3d(${activeBtn.offsetLeft}px, ${activeBtn.offsetTop}px, 0)`;
+    slider.style.opacity = '1';
+    void slider.offsetWidth;
+    slider.classList.remove('is-instant');
+  };
+  requestAnimationFrame(() => {
+    posArchSlider('archiveSubBar', '.asub-btn.is-active');
+    posArchSlider('archiveViewToggle', '.caview-btn.is-active');
+  });
+
+  // Helper for launching built-in set
+  const launchBuiltinSetByKey = (setKey, mode) => {
+    if (setKey === 'pyq_27may2026') {
+      launchQuiz({
+        title: 'Official 27.05.2026 Bihar Daroga Mains PYQ — Post 1799 (100 Qs)',
+        mode,
+        setKey: 'pyq_27may2026',
+        questions: [...OFFICIAL_PYQ_2026_QUESTIONS],
+        timerSec: mode === 'exam' ? 7200 : 0
+      });
+    } else if (setKey === 'set3_official') {
+      launchQuiz({
+        title: 'BPSSC 2026 Mains — Sample Paper Set 3 (100 Qs)',
+        mode,
+        setKey: 'set3_official',
+        questions: [...SET3_QUESTIONS],
+        timerSec: mode === 'exam' ? 7200 : 0
+      });
+    } else {
+      startDailySet(setKey, mode);
+    }
+  };
+
+  // Mount Spotlight Decks when in Spotlight mode
+  if (viewMode === 'spotlight') {
+    if (state.archiveSubTab === 'sets') {
+      mountSpotlightDeck(document.getElementById('archiveSetsDeckHost'), {
+        id: 'savedSetsDeck',
+        items: archiveDeckItems,
+        getWatermark: (item) => item.watermark || `SET-${item.setNo}`,
+        renderCard: (item) => {
+          if (item.kind === 'hosted') {
+            return `
+              <div class="space-y-2.5 pt-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${item.isLatest ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300'}">
+                    ${item.isLatest ? '✨ Latest Auto Set' : '📁 Archived Folder'}
+                  </span>
+                  <span class="text-[11px] font-mono text-slate-400">Set #${item.setNo}</span>
+                </div>
+                <div class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight">
+                  ${escapeHtml(item.dateLabel)}
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                  <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 border border-slate-100 dark:border-slate-700/60">
+                    <div class="text-[10px] uppercase font-bold text-slate-400">Mains Paper</div>
+                    <div class="text-sm font-extrabold text-slate-900 dark:text-white">${item.mainsCount} Qs</div>
+                  </div>
+                  <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 border border-slate-100 dark:border-slate-700/60">
+                    <div class="text-[10px] uppercase font-bold text-slate-400">PIB + CA</div>
+                    <div class="text-sm font-extrabold text-slate-900 dark:text-white">${item.caNotes} Notes</div>
+                  </div>
+                </div>
+              </div>
+              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                <span>${escapeHtml(item.folder)}/</span>
+                <span class="text-brand-600 dark:text-brand-400">Swipe / Tap →</span>
+              </div>
+            `;
+          }
+          return `
+            <div class="space-y-2.5 pt-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                  📘 Built-in Official Set
+                </span>
+                <span class="text-[11px] font-mono text-slate-400">Set #${item.setNo}</span>
+              </div>
+              <div class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight">
+                ${escapeHtml(item.dateLabel)}
+              </div>
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3 border border-slate-100 dark:border-slate-700/60 text-xs text-slate-600 dark:text-slate-300">
+                ${item.bestScore !== null ? `🏆 Best Score: <b>${item.bestScore}</b> (${item.correct}/${item.attempted} correct)` : 'Not attempted yet — Full BPSSC 2026 Mains Blueprint (100 Qs)'}
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <span>Offline Ready</span>
+              <span class="text-brand-600 dark:text-brand-400">Swipe / Tap →</span>
+            </div>
+          `;
+        },
+        renderDetail: (item) => {
+          if (item.kind === 'hosted') {
+            return `
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <button type="button" class="sd-set-practice px-4 py-2 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shadow-sm">
+                  ▶ Mains ${item.mainsCount}Q (Practice)
+                </button>
+                <button type="button" class="sd-set-exam px-4 py-2 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-extrabold shadow-sm">
+                  ⏱ Exam (-0.2)
+                </button>
+                <button type="button" class="sd-set-ca px-3.5 py-2 rounded-full bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-xs font-bold">
+                  📰 CA Notes (${item.caNotes})
+                </button>
+                ${item.secCount ? `<button type="button" class="sd-set-sec px-3.5 py-2 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold">Section (${item.secCount}Q)</button>` : ''}
+              </div>
+            `;
+          }
+          return `
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <button type="button" class="sd-bi-practice px-4 py-2 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shadow-sm">
+                ▶ Practice Mode
+              </button>
+              <button type="button" class="sd-bi-exam px-4 py-2 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-extrabold shadow-sm">
+                ⏱ Exam Mode (-0.2)
+              </button>
+            </div>
+          `;
+        },
+        bindDetail: (detailEl, item) => {
+          if (item.kind === 'hosted') {
+            detailEl.querySelector('.sd-set-practice')?.addEventListener('click', () => launchDatedMainsSet(item.date, 'practice'));
+            detailEl.querySelector('.sd-set-exam')?.addEventListener('click', () => launchDatedMainsSet(item.date, 'exam'));
+            detailEl.querySelector('.sd-set-ca')?.addEventListener('click', () => {
+              state.tab = 'ca'; state.caDate = item.date; saveState(); renderApp();
+            });
+            detailEl.querySelector('.sd-set-sec')?.addEventListener('click', () => {
+              state.tab = 'ncert'; saveState(); selectSectionDateFolder(item.date);
+            });
+          } else {
+            detailEl.querySelector('.sd-bi-practice')?.addEventListener('click', () => launchBuiltinSetByKey(item.dateKey, 'practice'));
+            detailEl.querySelector('.sd-bi-exam')?.addEventListener('click', () => launchBuiltinSetByKey(item.dateKey, 'exam'));
+          }
+        }
+      });
+    } else {
+      const isBm = state.archiveSubTab === 'bookmarks';
+      const qList = isBm ? filteredBookmarks : mistakeQs;
+      const hostId = isBm ? 'archiveBookmarksDeckHost' : 'archiveMistakesDeckHost';
+      mountSpotlightDeck(document.getElementById(hostId), {
+        id: isBm ? 'savedBookmarksDeck' : 'savedMistakesDeck',
+        items: qList,
+        emptyHtml: `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center text-sm text-slate-500">
+            ${isBm ? 'Abhi koi question bookmark nahi hai — quiz me star icon dabakar save karo!' : 'Badhiya! Abhi koi mistake saved nahi hai.'}
+          </div>
+        `,
+        getWatermark: (q, idx) => {
+          const s = (SUBJECT_META[q.subject]?.en || q.subject || 'Q').toUpperCase().split(' ')[0];
+          return `${s}-${String(idx + 1).padStart(2, '0')}`;
+        },
+        renderCard: (q, idx) => {
+          const sub = SUBJECT_META[q.subject] || { en: q.subject || 'GS', hi: '' };
+          return `
+            <div class="space-y-2 pt-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${isBm ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'}">
+                  ${isBm ? '⭐' : '⚠️'} ${escapeHtml(sub.en)}
+                </span>
+                <span class="text-[11px] font-bold text-slate-400 tabular-nums">Q #${idx + 1}</span>
+              </div>
+              <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug sd-clamp-4">
+                ${renderBi(q.hi.stem, q.en.stem)}
+              </div>
+              <div class="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-200/70 dark:border-emerald-800/50 rounded-xl px-2.5 py-2 font-semibold sd-clamp-3">
+                ✅ ${renderBi(q.hi.options[q.correct_index], q.en.options[q.correct_index])}
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <span class="truncate max-w-[160px]">${escapeHtml(q.ncert_ref || 'BPSSC Mains')}</span>
+              <span class="text-brand-600 dark:text-brand-400">Swipe →</span>
+            </div>
+          `;
+        },
+        renderDetail: (q) => `
+          <div class="space-y-2.5">
+            <div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 rounded-2xl px-4 py-3 text-left leading-relaxed shadow-xs">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-brand-600 dark:text-brand-400 mb-1">📖 Explanation</div>
+              ${renderBi(q.hi.explanation, q.en.explanation)}
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <button type="button" class="sd-q-remove px-3.5 py-1.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold">
+                Remove from ${isBm ? 'Bookmarks' : 'Mistakes'}
+              </button>
+            </div>
+          </div>
+        `,
+        bindDetail: (detailEl, q) => {
+          detailEl.querySelector('.sd-q-remove')?.addEventListener('click', () => {
+            if (isBm) {
+              state.bookmarks = state.bookmarks.filter(x => x !== q.id);
+              showToast('Bookmark hata diya gaya.', 'info');
+            } else {
+              state.mistakes = state.mistakes.filter(x => x !== q.id);
+              showToast('Mistake Notebook se hata diya gaya.', 'success');
+            }
+            saveState();
+            renderApp();
+          });
+        }
+      });
+    }
+  }
+
   document.querySelectorAll('.asub-btn').forEach(btn => {
-    btn.addEventListener('click', () => { state.archiveSubTab = btn.dataset.asub; renderApp(); });
+    btn.addEventListener('click', () => {
+      if (state.archiveSubTab === btn.dataset.asub) return;
+      state.archiveSubTab = btn.dataset.asub;
+      saveState();
+      renderApp();
+    });
+  });
+  document.getElementById('archModeSpotlight')?.addEventListener('click', () => {
+    if (state.archiveViewMode === 'spotlight') return;
+    state.archiveViewMode = 'spotlight';
+    saveState();
+    renderApp();
+  });
+  document.getElementById('archModeList')?.addEventListener('click', () => {
+    if (state.archiveViewMode === 'list') return;
+    state.archiveViewMode = 'list';
+    saveState();
+    renderApp();
   });
   document.querySelectorAll('.folder-mains-btn').forEach(btn => {
     btn.addEventListener('click', () => launchDatedMainsSet(btn.dataset.fdate, btn.dataset.fmode));
@@ -8827,27 +9730,7 @@ function renderArchiveView(container) {
     });
   });
   document.querySelectorAll('.arch-launch').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (btn.dataset.setkey === 'pyq_27may2026') {
-        launchQuiz({
-          title: 'Official 27.05.2026 Bihar Daroga Mains PYQ — Post 1799 (100 Qs)',
-          mode: btn.dataset.mode,
-          setKey: 'pyq_27may2026',
-          questions: [...OFFICIAL_PYQ_2026_QUESTIONS],
-          timerSec: btn.dataset.mode === 'exam' ? 7200 : 0
-        });
-      } else if (btn.dataset.setkey === 'set3_official') {
-        launchQuiz({
-          title: 'BPSSC 2026 Mains — Sample Paper Set 3 (100 Qs)',
-          mode: btn.dataset.mode,
-          setKey: 'set3_official',
-          questions: [...SET3_QUESTIONS],
-          timerSec: btn.dataset.mode === 'exam' ? 7200 : 0
-        });
-      } else {
-        startDailySet(btn.dataset.setkey, btn.dataset.mode);
-      }
-    });
+    btn.addEventListener('click', () => launchBuiltinSetByKey(btn.dataset.setkey, btn.dataset.mode));
   });
 
   const bmFilter = document.getElementById('bmSubjectFilter');
