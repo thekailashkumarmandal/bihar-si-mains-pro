@@ -7613,6 +7613,7 @@ function renderHomeView(container) {
 // ============================================================
 
 function renderNcertView(container) {
+  state.ncertDate = 'all';
   const allQ = getSectionQuizQuestions();
   const dailySyncedCount = (hostedSectionBank && Array.isArray(hostedSectionBank.questions)) ? hostedSectionBank.questions.length : 0;
   const subjects = ['history', 'geography', 'polity', 'economy', 'science', 'bihar', 'maths', 'reasoning'];
@@ -7666,35 +7667,6 @@ function renderNcertView(container) {
           </svg>
         </div>
       </div>
-
-      <!-- Lifetime Date-wise Set Folder Selector -->
-      ${hostedArchiveManifest && hostedArchiveManifest.length ? `
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-              <i data-lucide="folder-open" class="w-3.5 h-3.5 text-indigo-600"></i>
-              Date-wise Section Folders (Lifetime Saved: ${hostedArchiveManifest.length})
-            </span>
-          </div>
-          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            <button data-secdate="all" class="secdate-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 ${
-              state.ncertDate === 'all'
-                ? 'bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
-                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-400'
-            }">All Combined Bank</button>
-            ${hostedArchiveManifest.map((m, idx) => `
-              <button data-secdate="${escapeHtml(m.date)}" class="secdate-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 flex items-center gap-1.5 ${
-                state.ncertDate === m.date
-                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
-                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-400'
-              }">
-                <span>📁 ${escapeHtml(m.date_label)} (Set #${m.set_no})</span>
-                ${idx === 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">Latest</span>` : ''}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      ` : ''}
 
       <!-- Subject Grid -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -7889,9 +7861,6 @@ function renderNcertView(container) {
     if (tLbl) tLbl.textContent = state.ncertTimer ? 'ON' : 'OFF';
   };
 
-  document.querySelectorAll('.secdate-btn').forEach(btn => {
-    btn.addEventListener('click', () => selectSectionDateFolder(btn.dataset.secdate));
-  });
   document.querySelectorAll('.subj-card').forEach(btn => {
     btn.addEventListener('click', () => {
       if (state.ncertSubject === btn.dataset.subj) return;
