@@ -1419,6 +1419,51 @@
         padding: 0.9rem 0.95rem;
       }
     }
+    /* Scoped Full-Content 3D Spotlight Override for CA Section ONLY (Saved untouched) */
+    .sd-wrap--ca {
+      padding: 1.2rem 0.75rem 1.15rem;
+    }
+    .sd-wrap--ca .sd-aura {
+      width: 520px;
+      height: 360px;
+      top: 44%;
+    }
+    .sd-wrap--ca .sd-stage {
+      height: auto;
+      min-height: 440px;
+      margin-top: 12px;
+      transition: height 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sd-wrap--ca .sd-card {
+      top: 14px;
+      left: 50%;
+      width: min(600px, calc(100% - 44px));
+      margin-left: 0;
+      margin-top: 0;
+      height: auto;
+      min-height: 400px;
+      padding: 1.2rem 1.3rem 1.1rem;
+      justify-content: flex-start;
+      gap: 0.75rem;
+      overflow: visible;
+    }
+    .sd-wrap--ca .sd-card:not(.is-center) {
+      overflow: hidden;
+    }
+    .sd-wrap--ca .sd-detail-panel:empty {
+      display: none;
+      margin: 0;
+    }
+    @media (max-width: 639px) {
+      .sd-wrap--ca .sd-stage {
+        min-height: 420px;
+      }
+      .sd-wrap--ca .sd-card {
+        width: calc(100% - 22px);
+        min-height: 380px;
+        padding: 1rem 1rem 0.95rem;
+      }
+    }
     @media (prefers-reduced-motion: reduce) {
       .sd-card, .sd-watermark, .sd-dot, .sd-detail-panel {
         transition: none !important;
@@ -8304,8 +8349,9 @@ function mountSpotlightDeck(hostEl, config) {
   let activeIdx = Math.max(0, Math.min(items.length - 1, config.initialIndex || 0));
   const deckId = config.id || ('sd_' + Math.random().toString(36).slice(2, 7));
 
+  const isFullContent = Boolean(config.fullContent);
   hostEl.innerHTML = `
-    <div class="sd-wrap" id="${deckId}">
+    <div class="sd-wrap${isFullContent ? ' sd-wrap--ca' : ''}" id="${deckId}">
       <div class="sd-aura" aria-hidden="true"></div>
       <div class="sd-watermark" id="${deckId}_wm" aria-hidden="true">${escapeHtml(config.getWatermark(items[activeIdx], activeIdx))}</div>
 
@@ -8344,16 +8390,40 @@ function mountSpotlightDeck(hostEl, config) {
 
   const getStepX = () => {
     const w = stage.clientWidth || window.innerWidth;
+    if (isFullContent) {
+      const centerEl = cardEls[activeIdx] || cardEls[0];
+      const cw = centerEl ? centerEl.offsetWidth : Math.min(600, w - 44);
+      if (w < 640) return Math.max(220, Math.round(cw * 0.82));
+      if (w < 960) return Math.max(300, Math.round(cw * 0.72));
+      return Math.max(380, Math.round(cw * 0.74));
+    }
     if (w < 460) return 155;
     if (w < 680) return 195;
     if (w < 980) return 228;
     return 248;
   };
 
+  const syncFullContentStageHeight = (centerIdx) => {
+    if (!isFullContent) return;
+    const cEl = cardEls[centerIdx];
+    if (!cEl) return;
+    cEl.style.maxHeight = 'none';
+    const h = Math.max(400, cEl.offsetHeight);
+    stage.style.height = (h + 36) + 'px';
+    cardEls.forEach((el, idx) => {
+      if (idx === centerIdx) {
+        el.style.maxHeight = 'none';
+      } else {
+        el.style.maxHeight = h + 'px';
+      }
+    });
+  };
+
   const applyCardTransforms = (centerFloat) => {
     const step1 = getStepX();
     const step2 = step1 * 1.76;
     const step3 = step1 * 2.38;
+    const roundedCenter = Math.max(0, Math.min(cardEls.length - 1, Math.round(centerFloat)));
 
     cardEls.forEach((el, idx) => {
       const d = idx - centerFloat;
@@ -8364,22 +8434,22 @@ function mountSpotlightDeck(hostEl, config) {
       if (ad <= 1) {
         tx = d * step1;
         ty = ad * 14;
-        sc = 1 - ad * 0.16;
-        op = 1 - ad * 0.12;
+        sc = 1 - ad * (isFullContent ? 0.14 : 0.16);
+        op = 1 - ad * (isFullContent ? 0.22 : 0.12);
         zi = ad < 0.5 ? 6 : 4;
       } else if (ad <= 2) {
         const f = ad - 1;
         tx = sign * (step1 + f * (step2 - step1));
         ty = 14 + f * 14;
-        sc = 0.84 - f * 0.16;
-        op = 0.88 - f * 0.34;
+        sc = (isFullContent ? 0.86 : 0.84) - f * 0.16;
+        op = (isFullContent ? 0.78 : 0.88) - f * 0.42;
         zi = 3;
       } else if (ad <= 3) {
         const f = ad - 2;
         tx = sign * (step2 + f * (step3 - step2));
         ty = 28 + f * 12;
         sc = 0.68 - f * 0.16;
-        op = Math.max(0, 0.54 - f * 0.54);
+        op = Math.max(0, 0.36 - f * 0.36);
         zi = 2;
       } else {
         tx = sign * step3;
@@ -8389,12 +8459,16 @@ function mountSpotlightDeck(hostEl, config) {
         zi = 1;
       }
 
-      el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(4)})`;
+      el.style.transform = isFullContent
+        ? `translate3d(calc(-50% + ${tx.toFixed(1)}px), ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(4)})`
+        : `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(4)})`;
       el.style.opacity = op.toFixed(3);
       el.style.zIndex = String(zi);
       el.style.pointerEvents = ad <= 2.35 ? 'auto' : 'none';
-      el.classList.toggle('is-center', Math.round(centerFloat) === idx);
+      el.classList.toggle('is-center', roundedCenter === idx);
     });
+
+    if (isFullContent) syncFullContentStageHeight(roundedCenter);
   };
 
   const renderDots = () => {
@@ -8576,6 +8650,9 @@ function mountSpotlightDeck(hostEl, config) {
   // Initial layout
   applyCardTransforms(activeIdx);
   updateDetailAndWatermark(false);
+  if (isFullContent) {
+    requestAnimationFrame(() => applyCardTransforms(activeIdx));
+  }
 }
 
 function openCaNoteModal(item, idx) {
@@ -8640,6 +8717,7 @@ function mountCaFeedChunked(feedHost, itemsList, viewMode, animateSwap = false, 
   if (viewMode === 'spotlight') {
     mountSpotlightDeck(feedHost, {
       id: 'caSpotlightDeck',
+      fullContent: true,
       items: itemsList,
       getWatermark: (item, idx) => {
         const tag = item.category === 'pib_national' ? 'PIB' : item.category === 'bihar' ? 'BIHAR' : item.category === 'international' ? 'INTL' : 'NOTE';
@@ -8647,49 +8725,51 @@ function mountCaFeedChunked(feedHost, itemsList, viewMode, animateSwap = false, 
       },
       renderCard: (item, idx) => {
         const badge = getCaCategoryBadge(item.category);
+        const maxPts = Math.max(item.hi.points.length, item.en.points.length);
+        const mergedPts = [];
+        for (let p = 0; p < maxPts; p++) {
+          mergedPts.push({ hi: item.hi.points[p] || item.en.points[p] || '', en: item.en.points[p] || item.hi.points[p] || '' });
+        }
+        const hasTrick = Boolean(item.hi.memory_trick || item.en.memory_trick);
         return `
-          <div class="space-y-2 pt-1">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${badge.cls}">${badge.label}</span>
+          <div class="space-y-3 pt-1 text-left">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10.5px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${badge.cls}">${badge.label}</span>
               <span class="text-[11px] font-bold text-slate-400 tabular-nums">#${String(idx + 1).padStart(2, '0')} • ${escapeHtml(item.date)}</span>
             </div>
-            <div class="text-sm sm:text-[15px] font-extrabold text-slate-900 dark:text-white leading-snug sd-clamp-3">
+
+            <div class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-snug">
               ${renderBi(item.hi.title, item.en.title)}
             </div>
-            <div class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed sd-clamp-4 bg-slate-50/90 dark:bg-slate-800/65 rounded-xl p-2.5 border border-slate-100 dark:border-slate-700/60">
+
+            <div class="text-xs sm:text-[13.5px] text-slate-700 dark:text-slate-200 leading-relaxed bg-amber-50/75 dark:bg-slate-800/75 border-l-4 border-amber-500 px-3 py-2.5 rounded-r-xl">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-0.5">Exam One-Liner</div>
               ${renderBi(item.hi.oneliner, item.en.oneliner)}
             </div>
-          </div>
-          <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-bold text-brand-600 dark:text-brand-400">
-            <span>${item.hi.points.length || item.en.points.length} Exam Points</span>
-            <span class="inline-flex items-center gap-1">Tap / Swipe →</span>
-          </div>
-        `;
-      },
-      renderDetail: (item, idx) => {
-        const trick = item.hi.memory_trick || item.en.memory_trick;
-        return `
-          <div class="space-y-2.5">
-            ${trick ? `
-              <div class="text-xs sm:text-sm text-indigo-950 dark:text-indigo-100 bg-gradient-to-r from-indigo-50/95 via-white to-amber-50/90 dark:from-indigo-950/50 dark:via-slate-900 dark:to-amber-950/35 border border-indigo-200/80 dark:border-indigo-800/60 rounded-2xl px-4 py-3 text-left shadow-xs">
-                <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-1">💡 Isko Aise Yaad Rakh Sakte Ho / Memory Hook</div>
-                <div class="leading-relaxed">${renderBi(item.hi.memory_trick, item.en.memory_trick)}</div>
+
+            ${mergedPts.length ? `
+              <div>
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Key Exam Points (${mergedPts.length})</div>
+                <ul class="space-y-1.5 text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed list-disc pl-4">
+                  ${mergedPts.map(pt => `<li>${renderBi(pt.hi, pt.en)}</li>`).join('')}
+                </ul>
               </div>
             ` : ''}
-            <div class="flex flex-wrap items-center justify-center gap-2">
-              <button type="button" class="ca-sd-full-btn px-4 py-2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-extrabold shadow-sm hover:opacity-90 transition-opacity inline-flex items-center gap-1.5">
-                <i data-lucide="book-open-text" class="w-3.5 h-3.5"></i>
-                <span>Read Full Note #${idx + 1}</span>
-              </button>
-            </div>
+
+            ${hasTrick ? `
+              <div class="text-xs sm:text-[13px] text-indigo-950 dark:text-indigo-100 leading-relaxed bg-gradient-to-r from-indigo-50/95 via-white to-amber-50/85 dark:from-indigo-950/55 dark:via-slate-900 dark:to-amber-950/35 border border-indigo-200/80 dark:border-indigo-800/60 px-3.5 py-2.5 rounded-xl shadow-xs">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-0.5">💡 Isko Aise Yaad Rakh Sakte Ho / Memory Hook</div>
+                ${renderBi(item.hi.memory_trick, item.en.memory_trick)}
+              </div>
+            ` : ''}
+          </div>
+          <div class="mt-auto pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-bold text-slate-400 dark:text-slate-500">
+            <span>Note ${idx + 1} of ${itemsList.length}</span>
+            <span class="text-brand-600 dark:text-brand-400">← Swipe / Tap Side Card →</span>
           </div>
         `;
       },
-      bindDetail: (detailEl, item, idx) => {
-        const btn = detailEl.querySelector('.ca-sd-full-btn');
-        if (btn) btn.addEventListener('click', () => openCaNoteModal(item, idx));
-      },
-      onCenterClick: (item, idx) => openCaNoteModal(item, idx),
+      renderDetail: () => '',
     });
     return;
   }
