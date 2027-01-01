@@ -870,13 +870,15 @@
       z-index: 0;
       pointer-events: none;
       opacity: 0;
-      will-change: transform, width, height, opacity;
+      will-change: transform, width, height;
       transform: translate3d(0, 0, 0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
       transition:
-        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-        width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-        height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.18s ease;
+        transform 0.48s cubic-bezier(0.25, 0.9, 0.3, 1),
+        width 0.48s cubic-bezier(0.25, 0.9, 0.3, 1),
+        height 0.48s cubic-bezier(0.25, 0.9, 0.3, 1),
+        opacity 0.22s ease;
     }
     .ca-pill-slider.is-instant { transition: none !important; }
     .ca-pill-slider--date {
@@ -907,7 +909,8 @@
     .ca-pill-track .caview-btn {
       position: relative;
       z-index: 1;
-      transition: color 0.22s ease, border-color 0.22s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+      transition: color 0.32s ease, border-color 0.32s ease;
     }
     .ca-pill-track[data-has-slider="1"] .cadate-btn.is-active,
     .ca-pill-track[data-has-slider="1"] .cacat-btn.is-active,
@@ -915,42 +918,45 @@
       background: transparent !important;
       border-color: transparent !important;
       box-shadow: none !important;
+      transition: color 0.32s ease;
     }
 
-    /* Directional Silk Glide + Staggered Card Cascade */
+    /* Visible, Unhurried Silky Glide + Staggered Card Cascade (Synced with 0.48s Gliding Pills) */
     @keyframes caFeedSlideRight {
-      0% { opacity: 0; transform: translate3d(26px, 4px, 0) scale(0.992); }
-      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      0% { opacity: 0.18; transform: translate3d(32px, 8px, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     @keyframes caFeedSlideLeft {
-      0% { opacity: 0; transform: translate3d(-26px, 4px, 0) scale(0.992); }
-      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      0% { opacity: 0.18; transform: translate3d(-32px, 8px, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     @keyframes caFeedSwap {
-      0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.99); }
-      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      0% { opacity: 0.25; transform: translate3d(0, 14px, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     @keyframes caCardSilkIn {
-      0% { opacity: 0; transform: translate3d(var(--ca-dx, 0px), 12px, 0) scale(0.985); }
-      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      0% { opacity: 0.22; transform: translate3d(var(--ca-dx, 0px), 14px, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     @keyframes caMetaSilk {
-      0% { opacity: 0.45; transform: translate3d(0, 5px, 0); }
+      0% { opacity: 0.4; transform: translate3d(0, 6px, 0); }
       100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
     #caFeedHost {
       will-change: transform, opacity;
       transform: translate3d(0, 0, 0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
     }
-    .ca-feed-swap { animation: caFeedSwap 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .ca-feed-slide-r { animation: caFeedSlideRight 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .ca-feed-slide-l { animation: caFeedSlideLeft 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .ca-feed-swap { animation: caFeedSwap 0.42s cubic-bezier(0.22, 0.88, 0.32, 1) both; }
+    .ca-feed-slide-r { animation: caFeedSlideRight 0.46s cubic-bezier(0.22, 0.88, 0.32, 1) both; }
+    .ca-feed-slide-l { animation: caFeedSlideLeft 0.46s cubic-bezier(0.22, 0.88, 0.32, 1) both; }
     .ca-card-enter {
-      animation: caCardSilkIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
-      animation-delay: calc(var(--ca-idx, 0) * 34ms);
+      animation: caCardSilkIn 0.48s cubic-bezier(0.22, 0.88, 0.32, 1) both;
+      animation-delay: calc(var(--ca-idx, 0) * 45ms);
       will-change: transform, opacity;
     }
-    .ca-meta-silk { animation: caMetaSilk 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .ca-meta-silk { animation: caMetaSilk 0.38s cubic-bezier(0.22, 0.88, 0.32, 1) both; }
     @media (prefers-reduced-motion: reduce) {
       .ca-feed-swap, .ca-feed-slide-r, .ca-feed-slide-l, .ca-card-enter, .ca-meta-silk {
         animation: none !important;
@@ -8106,7 +8112,7 @@ function mountCaFeedChunked(feedHost, itemsList, viewMode, animateSwap = false, 
     `;
     if (animateSwap) {
       void feedHost.offsetWidth;
-      requestAnimationFrame(() => { if (seq === caFeedRenderSeq) feedHost.classList.add(animClass); });
+      feedHost.classList.add(animClass);
     }
     return;
   }
@@ -8132,9 +8138,7 @@ function mountCaFeedChunked(feedHost, itemsList, viewMode, animateSwap = false, 
 
   if (animateSwap) {
     void feedHost.offsetWidth;
-    requestAnimationFrame(() => {
-      if (seq === caFeedRenderSeq) feedHost.classList.add(animClass);
-    });
+    feedHost.classList.add(animClass);
   }
 
   if (!restSlice.length) return;
@@ -8376,7 +8380,7 @@ function renderCaView(container) {
 
   // Mount top cards immediately + defer remaining cards & ticker for silky 60fps switch
   const initialFeedHost = document.getElementById('caFeedHost');
-  mountCaFeedChunked(initialFeedHost, items, state.caView, true, 0);
+  mountCaFeedChunked(initialFeedHost, items, state.caView, false, 0);
 
   // Ticker already rendered synchronously in #caTickerHost on Frame 0 (zero tab-switch blink)
 
@@ -8628,7 +8632,9 @@ function renderCaView(container) {
     if (detBtn) detBtn.className = `caview-btn px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
     if (oneBtn) oneBtn.className = `caview-btn px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
 
-    positionAllCaSliders(false);
+    if (dateChanged) positionCaSlider('caDateBar', '.cadate-btn.is-active', false);
+    if (catChanged) positionCaSlider('caCatBar', '.cacat-btn.is-active', false);
+    if (!dateChanged && !catChanged) positionCaSlider('caViewToggle', '.caview-btn.is-active', false);
 
     const feedHost = document.getElementById('caFeedHost');
     mountCaFeedChunked(feedHost, nextItems, state.caView, true, slideDir);
