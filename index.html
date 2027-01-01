@@ -844,12 +844,119 @@
     .float-gentle { animation: floatGentle 3.4s ease-in-out infinite; }
     .ca-radar-shell { contain: layout paint style; isolation: isolate; }
     .ca-ticker-shell { contain: layout paint; isolation: isolate; overflow: hidden; }
-    .ca-note-card { contain: layout style; }
+    .ca-note-card {
+      contain: layout style;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, border-color 0.2s ease;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .ca-note-card:hover {
+        transform: translate3d(0, -2px, 0);
+        box-shadow: 0 12px 26px -10px rgba(15, 23, 42, 0.14);
+      }
+      .dark .ca-note-card:hover {
+        box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    /* === BUTTERY 120FPS CA SECTION TRANSITIONS & GLIDING PILLS === */
+    .ca-pill-track {
+      position: relative;
+      isolation: isolate;
+    }
+    .ca-pill-slider {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0;
+      will-change: transform, width, height, opacity;
+      transform: translate3d(0, 0, 0);
+      transition:
+        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.18s ease;
+    }
+    .ca-pill-slider.is-instant { transition: none !important; }
+    .ca-pill-slider--date {
+      border-radius: 0.75rem;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.42);
+    }
+    .dark .ca-pill-slider--date {
+      background: var(--t-grad-primary);
+      box-shadow: 0 6px 16px -6px var(--t-glow-rgba);
+    }
+    .ca-pill-slider--cat {
+      border-radius: 0.75rem;
+      background: var(--t-grad-primary);
+      box-shadow: 0 6px 18px -6px var(--t-glow-rgba), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .ca-pill-slider--view {
+      border-radius: 0.5rem;
+      background: #ffffff;
+      box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.04);
+    }
+    .dark .ca-pill-slider--view {
+      background: #334155;
+      box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .ca-pill-track .cadate-btn,
+    .ca-pill-track .cacat-btn,
+    .ca-pill-track .caview-btn {
+      position: relative;
+      z-index: 1;
+      transition: color 0.22s ease, border-color 0.22s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+    }
+    .ca-pill-track[data-has-slider="1"] .cadate-btn.is-active,
+    .ca-pill-track[data-has-slider="1"] .cacat-btn.is-active,
+    .ca-pill-track[data-has-slider="1"] .caview-btn.is-active {
+      background: transparent !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+    }
+
+    /* Directional Silk Glide + Staggered Card Cascade */
+    @keyframes caFeedSlideRight {
+      0% { opacity: 0; transform: translate3d(26px, 4px, 0) scale(0.992); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes caFeedSlideLeft {
+      0% { opacity: 0; transform: translate3d(-26px, 4px, 0) scale(0.992); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
     @keyframes caFeedSwap {
-      0% { opacity: 0.35; transform: translate3d(0, 6px, 0); }
+      0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.99); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes caCardSilkIn {
+      0% { opacity: 0; transform: translate3d(var(--ca-dx, 0px), 12px, 0) scale(0.985); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes caMetaSilk {
+      0% { opacity: 0.45; transform: translate3d(0, 5px, 0); }
       100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
-    .ca-feed-swap { animation: caFeedSwap 0.20s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #caFeedHost {
+      will-change: transform, opacity;
+      transform: translate3d(0, 0, 0);
+    }
+    .ca-feed-swap { animation: caFeedSwap 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .ca-feed-slide-r { animation: caFeedSlideRight 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .ca-feed-slide-l { animation: caFeedSlideLeft 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .ca-card-enter {
+      animation: caCardSilkIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(var(--ca-idx, 0) * 34ms);
+      will-change: transform, opacity;
+    }
+    .ca-meta-silk { animation: caMetaSilk 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @media (prefers-reduced-motion: reduce) {
+      .ca-feed-swap, .ca-feed-slide-r, .ca-feed-slide-l, .ca-card-enter, .ca-meta-silk {
+        animation: none !important;
+      }
+      .ca-pill-slider { transition: none !important; }
+    }
     .orbit-spin { transform-origin: 40px 40px; transform: rotate(0deg); animation: orbitSpin 14s linear 0.26s infinite; }
     .radar-pulse { transform-origin: 40px 40px; animation: radarPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.26s infinite both; }
     .ticker-track { display: inline-flex; width: max-content; transform: translate3d(0%, 0, 0); animation: tickerScroll 34s linear 0.26s infinite; will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
@@ -7785,11 +7892,13 @@ function buildCaTickerHTML(itemsList) {
   `;
 }
 
-function buildCaOnelinerRowHTML(item, idx) {
+function buildCaOnelinerRowHTML(item, idx, animate = false) {
   const badge = getCaCategoryBadge(item.category);
-  const perfCls = idx >= 4 ? 'ca-perf-row ' : '';
+  const perfCls = idx >= 6 ? 'ca-perf-row ' : '';
+  const animCls = (animate && idx < 6) ? 'ca-card-enter ' : '';
+  const animStyle = (animate && idx < 6) ? ` style="--ca-idx:${idx}"` : '';
   return `
-    <div class="${perfCls}p-4 flex gap-3">
+    <div class="${perfCls}${animCls}p-4 flex gap-3"${animStyle}>
       <span class="w-6 h-6 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
       <div class="text-sm leading-relaxed space-y-1.5 flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
@@ -7807,16 +7916,18 @@ function buildCaOnelinerRowHTML(item, idx) {
   `;
 }
 
-function buildCaDetailedCardHTML(item, idx) {
+function buildCaDetailedCardHTML(item, idx, animate = false) {
   const badge = getCaCategoryBadge(item.category);
   const maxPts = Math.max(item.hi.points.length, item.en.points.length);
   const mergedPts = [];
   for (let p = 0; p < maxPts; p++) {
     mergedPts.push({ hi: item.hi.points[p] || item.en.points[p] || '', en: item.en.points[p] || item.hi.points[p] || '' });
   }
-  const perfCls = idx >= 2 ? 'ca-perf-card ' : '';
+  const perfCls = idx >= 4 ? 'ca-perf-card ' : '';
+  const animCls = (animate && idx < 4) ? 'ca-card-enter ' : '';
+  const animStyle = (animate && idx < 4) ? ` style="--ca-idx:${idx}"` : '';
   return `
-    <article class="${perfCls}ca-note-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+    <article class="${perfCls}${animCls}ca-note-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs"${animStyle}>
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div class="flex items-center gap-2">
           <span class="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
@@ -7860,43 +7971,51 @@ function buildCaDetailedCardHTML(item, idx) {
   `;
 }
 
-function mountCaFeedChunked(feedHost, itemsList, viewMode, animateSwap = false) {
+function mountCaFeedChunked(feedHost, itemsList, viewMode, animateSwap = false, slideDir = 0) {
   if (!feedHost) return;
   const seq = ++caFeedRenderSeq;
-  if (animateSwap) feedHost.classList.remove('ca-feed-swap');
+  feedHost.classList.remove('ca-feed-swap', 'ca-feed-slide-r', 'ca-feed-slide-l');
+  const dxPx = slideDir > 0 ? '14px' : (slideDir < 0 ? '-14px' : '0px');
+  feedHost.style.setProperty('--ca-dx', dxPx);
+
+  const animClass = slideDir > 0 ? 'ca-feed-slide-r' : (slideDir < 0 ? 'ca-feed-slide-l' : 'ca-feed-swap');
 
   if (!itemsList || itemsList.length === 0) {
     feedHost.innerHTML = `
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-500">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-500 ca-card-enter">
         Is category mein koi note nahi mila — "All" select karein.
       </div>
     `;
-    if (animateSwap) requestAnimationFrame(() => feedHost.classList.add('ca-feed-swap'));
+    if (animateSwap) {
+      void feedHost.offsetWidth;
+      requestAnimationFrame(() => { if (seq === caFeedRenderSeq) feedHost.classList.add(animClass); });
+    }
     return;
   }
 
   const isOneliner = viewMode === 'oneliner';
-  const firstBatchCount = isOneliner ? 6 : 3;
+  const firstBatchCount = isOneliner ? 6 : 4;
   const firstSlice = itemsList.slice(0, firstBatchCount);
   const restSlice = itemsList.slice(firstBatchCount);
 
   if (isOneliner) {
     feedHost.innerHTML = `
-      <div id="caFeedList" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-        ${firstSlice.map((item, idx) => buildCaOnelinerRowHTML(item, idx)).join('')}
+      <div id="caFeedList" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+        ${firstSlice.map((item, idx) => buildCaOnelinerRowHTML(item, idx, animateSwap)).join('')}
       </div>
     `;
   } else {
     feedHost.innerHTML = `
       <div id="caFeedList" class="space-y-4">
-        ${firstSlice.map((item, idx) => buildCaDetailedCardHTML(item, idx)).join('')}
+        ${firstSlice.map((item, idx) => buildCaDetailedCardHTML(item, idx, animateSwap)).join('')}
       </div>
     `;
   }
 
   if (animateSwap) {
+    void feedHost.offsetWidth;
     requestAnimationFrame(() => {
-      if (seq === caFeedRenderSeq) feedHost.classList.add('ca-feed-swap');
+      if (seq === caFeedRenderSeq) feedHost.classList.add(animClass);
     });
   }
 
@@ -8052,31 +8171,33 @@ function renderCaView(container) {
             Saved Current Affairs Notes Archive (${archiveDays.length} ${archiveDays.length === 1 ? 'Day' : 'Days'})
           </span>
         </div>
-        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <div id="caDateBar" class="ca-pill-track flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <span class="ca-pill-slider ca-pill-slider--date" aria-hidden="true"></span>
           ${archiveDays.map((day, idx) => {
             const active = !isAllDates && activeDay && activeDay.date === day.date;
             return `
-              <button data-cadate="${escapeHtml(day.date)}" class="cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 flex items-center gap-1.5 ${
+              <button data-cadate="${escapeHtml(day.date)}" class="cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border shrink-0 flex items-center gap-1.5 ${
                 active
-                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
-                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+                  ? 'is-active bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
+                  : 'bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 hover:border-brand-400 text-slate-700 dark:text-slate-200'
               }">
                 <span>${escapeHtml(day.date_label)}</span>
                 ${idx === 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">Latest</span>` : ''}
               </button>
             `;
           }).join('')}
-          <button data-cadate="all" class="cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 ${
+          <button data-cadate="all" class="cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border shrink-0 ${
             isAllDates
-              ? 'bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
-              : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+              ? 'is-active bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
+              : 'bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 hover:border-brand-400 text-slate-700 dark:text-slate-200'
           }">All Saved Notes</button>
         </div>
       </div>
 
       <!-- Filter & View Bar -->
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+        <div id="caCatBar" class="ca-pill-track flex gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          <span class="ca-pill-slider ca-pill-slider--cat" aria-hidden="true"></span>
           ${[
             ['all', 'All (10)'],
             ['pib_national', '🏛️ PIB National'],
@@ -8084,17 +8205,18 @@ function renderCaView(container) {
             ['national', 'National'],
             ['international', 'International']
           ].map(([val, label]) => `
-            <button data-cacat="${val}" class="cacat-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 ${
+            <button data-cacat="${val}" class="cacat-btn px-3 py-1.5 rounded-xl text-xs font-bold border shrink-0 ${
               state.caCategory === val
-                ? 'bg-brand-600 text-white border-brand-600'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                ? 'is-active bg-brand-600 text-white border-brand-600'
+                : 'bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'
             }">${label}</button>
           `).join('')}
         </div>
 
-        <div class="flex bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl text-xs font-bold">
-          <button id="caViewDetailed" class="px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'bg-white dark:bg-slate-700 shadow-xs' : 'text-slate-500'}">Detailed</button>
-          <button id="caViewOneliner" class="px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'bg-white dark:bg-slate-700 shadow-xs' : 'text-slate-500'}">One-Liners</button>
+        <div id="caViewToggle" class="ca-pill-track flex bg-slate-200/75 dark:bg-slate-800/90 p-0.5 rounded-xl text-xs font-bold">
+          <span class="ca-pill-slider ca-pill-slider--view" aria-hidden="true"></span>
+          <button id="caViewDetailed" class="caview-btn px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">Detailed</button>
+          <button id="caViewOneliner" class="caview-btn px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">One-Liners</button>
         </div>
       </div>
 
@@ -8105,7 +8227,7 @@ function renderCaView(container) {
 
   // Mount top cards immediately + defer remaining cards & ticker for silky 60fps switch
   const initialFeedHost = document.getElementById('caFeedHost');
-  mountCaFeedChunked(initialFeedHost, items, state.caView, false);
+  mountCaFeedChunked(initialFeedHost, items, state.caView, true, 0);
 
   const initialTickerSeq = caFeedRenderSeq;
   if (items.length) {
@@ -8215,7 +8337,46 @@ function renderCaView(container) {
     }
   });
 
-  const syncCaUIInPlace = (dateChanged, catChanged) => {
+  const positionCaSlider = (trackId, activeSelector, instant = false) => {
+    const track = document.getElementById(trackId);
+    if (!track) return;
+    const slider = track.querySelector('.ca-pill-slider');
+    const activeBtn = track.querySelector(activeSelector);
+    if (!slider || !activeBtn) return;
+    track.dataset.hasSlider = '1';
+    if (instant) slider.classList.add('is-instant');
+    slider.style.width = activeBtn.offsetWidth + 'px';
+    slider.style.height = activeBtn.offsetHeight + 'px';
+    slider.style.transform = `translate3d(${activeBtn.offsetLeft}px, ${activeBtn.offsetTop}px, 0)`;
+    slider.style.opacity = '1';
+    if (instant) {
+      void slider.offsetWidth;
+      slider.classList.remove('is-instant');
+    } else if (typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+    }
+  };
+
+  const positionAllCaSliders = (instant = false) => {
+    positionCaSlider('caDateBar', '.cadate-btn.is-active', instant);
+    positionCaSlider('caCatBar', '.cacat-btn.is-active', instant);
+    positionCaSlider('caViewToggle', '.caview-btn.is-active', instant);
+  };
+  requestAnimationFrame(() => positionAllCaSliders(true));
+  if (window._caSliderResizeHandler) window.removeEventListener('resize', window._caSliderResizeHandler);
+  window._caSliderResizeHandler = () => {
+    if (state.tab === 'ca' && document.getElementById('caCatBar')) positionAllCaSliders(true);
+  };
+  window.addEventListener('resize', window._caSliderResizeHandler, { passive: true });
+
+  const pulseCaMeta = (el) => {
+    if (!el) return;
+    el.classList.remove('ca-meta-silk');
+    void el.offsetWidth;
+    el.classList.add('ca-meta-silk');
+  };
+
+  const syncCaUIInPlace = (dateChanged, catChanged, slideDir = 0) => {
     const nextIsAll = state.caDate === 'all';
     const nextDay = nextIsAll ? null : (archiveDays.find(d => d.date === state.caDate) || archiveDays[0]);
     const nextRaw = nextIsAll
@@ -8229,12 +8390,16 @@ function renderCaView(container) {
       : (nextDay ? nextDay.date_label : 'Daily Current Affairs');
 
     const titleEl = document.getElementById('caHeadingTitle');
-    if (titleEl) titleEl.textContent = `Daily PIB & Current Affairs — ${nextHeading}`;
+    if (titleEl) {
+      titleEl.textContent = `Daily PIB & Current Affairs — ${nextHeading}`;
+      if (dateChanged) pulseCaMeta(titleEl);
+    }
 
     if (dateChanged || catChanged) {
       const tickerHost = document.getElementById('caTickerHost');
       if (tickerHost) {
         tickerHost.innerHTML = buildCaTickerHTML(nextItems);
+        pulseCaMeta(tickerHost);
       }
     }
 
@@ -8246,7 +8411,10 @@ function renderCaView(container) {
         ? srcDay.podcast_script
         : DEFAULT_CA_PODCAST_SCRIPT;
       const podTitleEl = document.getElementById('caPodTitle');
-      if (podTitleEl) podTitleEl.textContent = nextTitle;
+      if (podTitleEl) {
+        podTitleEl.textContent = nextTitle;
+        pulseCaMeta(podTitleEl);
+      }
       const podCountEl = document.getElementById('caPodScriptCount');
       if (podCountEl) podCountEl.textContent = String(activePodcastScript.length);
       const listEl = document.getElementById('caPodScriptList');
@@ -8272,55 +8440,65 @@ function renderCaView(container) {
       }
     }
 
-    // Update active date/category/view pill states in-place
+    // Update active date/category/view pill states in-place + glide sliders
+    const activeDateKey = nextIsAll ? 'all' : (nextDay ? nextDay.date : '');
     document.querySelectorAll('.cadate-btn').forEach(b => {
-      const act = b.dataset.cadate === state.caDate;
-      b.className = `cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 flex items-center gap-1.5 ${
+      const act = b.dataset.cadate === activeDateKey;
+      b.className = `cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border shrink-0 flex items-center gap-1.5 ${
         act
-          ? 'bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
-          : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+          ? 'is-active bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
+          : 'bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 hover:border-brand-400 text-slate-700 dark:text-slate-200'
       }`;
     });
     document.querySelectorAll('.cacat-btn').forEach(b => {
       const act = b.dataset.cacat === state.caCategory;
-      b.className = `cacat-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 ${
+      b.className = `cacat-btn px-3 py-1.5 rounded-xl text-xs font-bold border shrink-0 ${
         act
-          ? 'bg-brand-600 text-white border-brand-600'
-          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+          ? 'is-active bg-brand-600 text-white border-brand-600'
+          : 'bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'
       }`;
     });
     const detBtn = document.getElementById('caViewDetailed');
     const oneBtn = document.getElementById('caViewOneliner');
-    if (detBtn) detBtn.className = `px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'bg-white dark:bg-slate-700 shadow-xs' : 'text-slate-500'}`;
-    if (oneBtn) oneBtn.className = `px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'bg-white dark:bg-slate-700 shadow-xs' : 'text-slate-500'}`;
+    if (detBtn) detBtn.className = `caview-btn px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
+    if (oneBtn) oneBtn.className = `caview-btn px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
+
+    positionAllCaSliders(false);
 
     const feedHost = document.getElementById('caFeedHost');
-    mountCaFeedChunked(feedHost, nextItems, state.caView, true);
+    mountCaFeedChunked(feedHost, nextItems, state.caView, true, slideDir);
   };
 
-  document.querySelectorAll('.cadate-btn').forEach(btn => {
+  const dateBtns = Array.from(document.querySelectorAll('.cadate-btn'));
+  dateBtns.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
-      if (state.caDate === btn.dataset.cadate) return;
+      const curKey = state.caDate === 'all' ? 'all' : ((archiveDays.find(d => d.date === state.caDate) || archiveDays[0] || {}).date || '');
+      if (curKey === btn.dataset.cadate) return;
+      const prevIdx = dateBtns.findIndex(b => b.dataset.cadate === curKey);
+      const dir = prevIdx === -1 ? 1 : (idx > prevIdx ? 1 : -1);
       state.caDate = btn.dataset.cadate;
-      syncCaUIInPlace(true, false);
+      syncCaUIInPlace(true, false, dir);
     });
   });
-  document.querySelectorAll('.cacat-btn').forEach(btn => {
+  const catBtns = Array.from(document.querySelectorAll('.cacat-btn'));
+  catBtns.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
       if (state.caCategory === btn.dataset.cacat) return;
+      const prevIdx = catBtns.findIndex(b => b.dataset.cacat === state.caCategory);
+      const dir = prevIdx === -1 ? 1 : (idx > prevIdx ? 1 : -1);
       state.caCategory = btn.dataset.cacat;
-      syncCaUIInPlace(false, true);
+      syncCaUIInPlace(false, true, dir);
     });
   });
   document.getElementById('caViewDetailed').addEventListener('click', () => {
     if (state.caView === 'detailed') return;
     state.caView = 'detailed';
-    syncCaUIInPlace(false, false);
+    syncCaUIInPlace(false, false, -1);
   });
   document.getElementById('caViewOneliner').addEventListener('click', () => {
     if (state.caView === 'oneliner') return;
     state.caView = 'oneliner';
-    syncCaUIInPlace(false, false);
+    syncCaUIInPlace(false, false, 1);
   });
   const startCaBtn = document.getElementById('startCaQuizBtn');
   if (startCaBtn) {
