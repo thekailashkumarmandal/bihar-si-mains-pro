@@ -24,6 +24,7 @@ import tempfile
 import sys
 import time
 import wave
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -907,35 +908,39 @@ async def synthesize_with_edge_tts_fallback(
     tmp_dir: Path,
     prefix: str = "edge_seg",
 ) -> List[Path]:
-    """Conversational edge-tts fallback with hard per-turn timeout."""
+    """Conversational edge-tts fallback with bounded concurrency and hard per-turn timeout."""
     import edge_tts  # type: ignore
 
     VOICE_FEMALE = "hi-IN-SwaraNeural"
     VOICE_MALE = "hi-IN-MadhurNeural"
-    seg_files: List[Path] = []
-    for idx, turn in enumerate(dialogue):
+    sem = asyncio.Semaphore(3)
+
+    async def _one(idx: int, turn: Dict[str, Any]):
         if not isinstance(turn, dict):
-            continue
+            return None
         text = sanitize_display_text(turn.get("text", ""))
         if not text:
-            continue
+            return None
         spk = str(turn.get("speaker", "male")).lower().strip()
         if spk == "female":
             voice, rate, pitch = VOICE_FEMALE, "+8%", "+1Hz"
         else:
             voice, rate, pitch = VOICE_MALE, "+6%", "+0Hz"
         seg_path = tmp_dir / f"{prefix}_{idx:03d}.mp3"
-        for attempt in range(1, 3):
-            try:
-                comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
-                await asyncio.wait_for(comm.save(str(seg_path)), timeout=25.0)
-                if seg_path.exists() and seg_path.stat().st_size > 200:
-                    seg_files.append(seg_path)
-                    break
-            except Exception as exc:
-                print(f"edge-tts fallback {prefix}_{idx:03d} attempt {attempt} failed: {exc}", flush=True)
-                await asyncio.sleep(1.0 * attempt)
-    return seg_files
+        async with sem:
+            for attempt in range(1, 3):
+                try:
+                    comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
+                    await asyncio.wait_for(comm.save(str(seg_path)), timeout=20.0)
+                    if seg_path.exists() and seg_path.stat().st_size > 200:
+                        return seg_path
+                except Exception as exc:
+                    print(f"edge-tts fallback {prefix}_{idx:03d} attempt {attempt} failed: {exc}", flush=True)
+                    await asyncio.sleep(0.8 * attempt)
+        return None
+
+    results = await asyncio.gather(*[_one(i, t) for i, t in enumerate(dialogue)])
+    return [p for p in results if p is not None]
 
 
 def master_audio_to_mp3(
@@ -1009,13 +1014,50 @@ def master_audio_to_mp3(
     return out_mp3.exists() and out_mp3.stat().st_size > 500
 
 
+def _synthesize_chunk_worker(args: tuple) -> tuple[int, List[str], str]:
+    """Process-safe worker synthesizing one 8-turn chunk with hard 40s SIGALRM timeout."""
+    ci, chunk, tmp_dir_str, resolved_key = args
+    tmp_dir = Path(tmp_dir_str)
+    speech_cfg = {
+        "speech_config": {
+            "speakers": [
+                {"speaker": HOST_FEMALE, "voice": TTS_VOICE_FEMALE},
+                {"speaker": HOST_MALE, "voice": TTS_VOICE_MALE},
+            ]
+        }
+    }
+    if resolved_key:
+        tts_client = genai.Client(api_key=resolved_key, http_options={"api_version": "v1beta"})
+        for tts_model in TTS_MODEL_CANDIDATES:
+            wav_path = tmp_dir / f"chunk_{ci:02d}_{tts_model}.wav"
+            if synthesize_single_chunk_gemini_tts(
+                tts_client,
+                chunk,
+                wav_path,
+                tts_model,
+                speech_cfg,
+                max_attempts=1,
+                timeout_sec=40,
+            ):
+                return ci, [str(wav_path)], tts_model
+    try:
+        edge_segs = asyncio.run(
+            synthesize_with_edge_tts_fallback(chunk, tmp_dir, prefix=f"edge_c{ci:02d}")
+        )
+        if edge_segs:
+            return ci, [str(p) for p in edge_segs], "edge-tts"
+    except Exception as exc:
+        print(f"WARN: edge-tts failed on chunk {ci + 1}: {exc}", flush=True)
+    return ci, [], "failed"
+
+
 def synthesize_ca_podcast(
     dialogue: List[Dict[str, Any]],
     out_mp3: Path,
     latest_mp3: Path,
     api_key: str = "",
 ) -> bool:
-    """Synthesize Ananya & Aarav MP3 with per-chunk fallback (never discards completed chunks)."""
+    """Synthesize Ananya & Aarav MP3 in parallel 8-turn chunks (40s alarm, per-chunk fallback)."""
     if not dialogue:
         return False
     resolved_key = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
@@ -1024,57 +1066,29 @@ def synthesize_ca_podcast(
         with tempfile.TemporaryDirectory() as td:
             tmp_dir = Path(td)
             chunks = chunk_dialogue_turns(dialogue, max_turns=8)
+            tasks = [(ci, chunk, str(tmp_dir), resolved_key) for ci, chunk in enumerate(chunks)]
+            print(
+                f"[TTS] Synthesizing {len(dialogue)} turns in {len(chunks)} chunks "
+                f"(2 parallel workers, 40s hard alarm, per-chunk fallback)...",
+                flush=True,
+            )
+            results: List[tuple[int, List[str], str]] = []
+            try:
+                with ProcessPoolExecutor(max_workers=2) as pool:
+                    results = list(pool.map(_synthesize_chunk_worker, tasks))
+            except Exception as pool_exc:
+                print(f"WARN: ProcessPool unavailable ({pool_exc}), falling back to sequential.", flush=True)
+                results = [_synthesize_chunk_worker(t) for t in tasks]
+
+            results.sort(key=lambda r: r[0])
             segs: List[Path] = []
             engine_counts: Dict[str, int] = {}
-            tts_client = (
-                genai.Client(api_key=resolved_key, http_options={"api_version": "v1beta"})
-                if resolved_key
-                else None
-            )
-            speech_cfg = {
-                "speech_config": {
-                    "speakers": [
-                        {"speaker": HOST_FEMALE, "voice": TTS_VOICE_FEMALE},
-                        {"speaker": HOST_MALE, "voice": TTS_VOICE_MALE},
-                    ]
-                }
-            }
-
-            print(f"[TTS] Synthesizing {len(dialogue)} turns in {len(chunks)} chunks (per-chunk fallback)...", flush=True)
-            for ci, chunk in enumerate(chunks):
-                chunk_done = False
-                if tts_client is not None:
-                    for mi, tts_model in enumerate(TTS_MODEL_CANDIDATES):
-                        wav_path = tmp_dir / f"chunk_{ci:02d}_{tts_model}.wav"
-                        attempts = 2 if mi == 0 else 1
-                        if synthesize_single_chunk_gemini_tts(
-                            tts_client,
-                            chunk,
-                            wav_path,
-                            tts_model,
-                            speech_cfg,
-                            max_attempts=attempts,
-                            timeout_sec=75,
-                        ):
-                            segs.append(wav_path)
-                            engine_counts[tts_model] = engine_counts.get(tts_model, 0) + 1
-                            chunk_done = True
-                            break
-                if not chunk_done:
-                    try:
-                        edge_segs = asyncio.run(
-                            synthesize_with_edge_tts_fallback(chunk, tmp_dir, prefix=f"edge_c{ci:02d}")
-                        )
-                        if edge_segs:
-                            segs.extend(edge_segs)
-                            engine_counts["edge-tts"] = engine_counts.get("edge-tts", 0) + 1
-                            chunk_done = True
-                    except Exception as exc:
-                        print(f"WARN: edge-tts failed on chunk {ci + 1}/{len(chunks)}: {exc}", flush=True)
-                if not chunk_done:
-                    print(f"WARN: Skipping chunk {ci + 1}/{len(chunks)} after all TTS fallbacks failed.", flush=True)
-                elif ci < len(chunks) - 1:
-                    time.sleep(0.6)
+            for ci, paths, engine in results:
+                if paths:
+                    segs.extend(Path(p) for p in paths)
+                    engine_counts[engine] = engine_counts.get(engine, 0) + 1
+                else:
+                    print(f"WARN: Chunk {ci + 1}/{len(chunks)} skipped after all fallbacks failed.", flush=True)
 
             if not segs:
                 print("WARN: No TTS segments generated.", flush=True)
