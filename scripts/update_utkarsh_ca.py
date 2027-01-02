@@ -50,6 +50,10 @@ UTKARSH_RSS_URLS = [
     f"https://www.youtube.com/feeds/videos.xml?channel_id={UTKARSH_CHANNEL_ID}",
     f"https://www.youtube.com/feeds/videos.xml?playlist_id={UTKARSH_UPLOADS_PLAYLIST_ID}",
 ]
+UTKARSH_HTML_URLS = [
+    f"https://www.youtube.com/channel/{UTKARSH_CHANNEL_ID}/streams",
+    f"https://www.youtube.com/playlist?list={UTKARSH_UPLOADS_PLAYLIST_ID}",
+]
 
 # Proven fastest/most reliable order in production runs (avoids 503/429 spikes on gemini-helium 20/day limit)
 VIDEO_MODEL_CANDIDATES = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-helium"]
@@ -179,8 +183,118 @@ def is_regular_ca_episode(title: str) -> bool:
     return True
 
 
+def _is_live_badge_text(obj: Any) -> bool:
+    raw = json.dumps(obj, ensure_ascii=False).upper() if obj else ""
+    return (
+        "BADGE_STYLE_LIVE" in raw
+        or "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE" in raw
+        or '"STYLE": "LIVE"' in raw
+        or '"STYLE":"LIVE"' in raw
+        or '"TEXT": "LIVE"' in raw
+        or '"TEXT":"LIVE"' in raw
+        or "BADGE_STYLE_TYPE_LIVE_NOW" in raw
+    )
+
+
+def _walk_yt_html_entries(obj: Any, out: List[Dict[str, str]], seen: set) -> None:
+    if isinstance(obj, dict):
+        if "lockupViewModel" in obj and isinstance(obj["lockupViewModel"], dict):
+            lv = obj["lockupViewModel"]
+            vid = str(lv.get("contentId") or "").strip()
+            meta = lv.get("metadata", {}).get("lockupMetadataViewModel", {})
+            title = str(meta.get("title", {}).get("content") or "").strip()
+            is_live = _is_live_badge_text(lv.get("contentImage")) or _is_live_badge_text(meta)
+            if vid and title and vid not in seen:
+                seen.add(vid)
+                if not is_live:
+                    out.append(
+                        {
+                            "video_id": vid,
+                            "title": title,
+                            "url": f"https://www.youtube.com/watch?v={vid}",
+                            "published_at": "",
+                            "updated_at": "",
+                        }
+                    )
+        elif "videoRenderer" in obj and isinstance(obj["videoRenderer"], dict):
+            vr = obj["videoRenderer"]
+            vid = str(vr.get("videoId") or "").strip()
+            title = (
+                "".join(r.get("text", "") for r in vr.get("title", {}).get("runs", []))
+                or str(vr.get("title", {}).get("simpleText") or "")
+            ).strip()
+            is_live = _is_live_badge_text(vr.get("badges")) or _is_live_badge_text(vr.get("thumbnailOverlays"))
+            if vid and title and vid not in seen:
+                seen.add(vid)
+                if not is_live:
+                    out.append(
+                        {
+                            "video_id": vid,
+                            "title": title,
+                            "url": f"https://www.youtube.com/watch?v={vid}",
+                            "published_at": "",
+                            "updated_at": "",
+                        }
+                    )
+        elif "playlistVideoRenderer" in obj and isinstance(obj["playlistVideoRenderer"], dict):
+            vr = obj["playlistVideoRenderer"]
+            vid = str(vr.get("videoId") or "").strip()
+            title = (
+                "".join(r.get("text", "") for r in vr.get("title", {}).get("runs", []))
+                or str(vr.get("title", {}).get("simpleText") or "")
+            ).strip()
+            is_live = _is_live_badge_text(vr.get("thumbnailOverlays"))
+            if vid and title and vid not in seen:
+                seen.add(vid)
+                if not is_live:
+                    out.append(
+                        {
+                            "video_id": vid,
+                            "title": title,
+                            "url": f"https://www.youtube.com/watch?v={vid}",
+                            "published_at": "",
+                            "updated_at": "",
+                        }
+                    )
+        for v in obj.values():
+            _walk_yt_html_entries(v, out, seen)
+    elif isinstance(obj, list):
+        for x in obj:
+            _walk_yt_html_entries(x, out, seen)
+
+
+def fetch_html_entries(timeout: int = 20) -> List[Dict[str, str]]:
+    """Fallback: scrape ytInitialData from Utkarsh /streams and Uploads playlist HTML."""
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept-Language": "en-US,en;q=0.9",
+        "Cookie": "CONSENT=YES+cb.20210328-17-p0.en+FX+678",
+    }
+    marker = "var ytInitialData = "
+    for html_url in UTKARSH_HTML_URLS:
+        try:
+            resp = requests.get(html_url, timeout=timeout, headers=headers)
+            resp.raise_for_status()
+            body = resp.text or ""
+            idx = body.find(marker)
+            if idx == -1:
+                continue
+            data, _ = json.JSONDecoder().raw_decode(body[idx + len(marker) :])
+            out: List[Dict[str, str]] = []
+            _walk_yt_html_entries(data, out, set())
+            if out:
+                print(f"[HTML] Loaded {len(out)} finished videos from {html_url}")
+                return out
+        except Exception as exc:
+            print(f"[HTML] Fallback error ({html_url}): {exc}", file=sys.stderr)
+    return []
+
+
 def fetch_rss_entries(timeout: int = 20) -> List[Dict[str, str]]:
-    """Fetch Utkarsh Classes RSS trying both channel_id and Uploads playlist_id feeds."""
+    """Fetch Utkarsh Classes episodes via dual RSS feeds, with HTML ytInitialData fallback."""
     ns = {
         "atom": "http://www.w3.org/2005/Atom",
         "yt": "http://www.youtube.com/xml/schemas/2015",
@@ -224,6 +338,9 @@ def fetch_rss_entries(timeout: int = 20) -> List[Dict[str, str]]:
         except Exception as exc:
             last_exc = exc
             print(f"[RSS] Feed error ({rss_url}): {exc}", file=sys.stderr)
+    html_entries = fetch_html_entries(timeout=timeout)
+    if html_entries:
+        return html_entries
     if last_exc:
         raise last_exc
     return []
