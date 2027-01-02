@@ -1044,6 +1044,43 @@
       animation: caCardGlide 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .ca-audio-card { animation-delay: 0.04s; }
+    @keyframes caSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .ca-spinner {
+      width: 14px; height: 14px; border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      animation: caSpin 0.72s linear infinite;
+      will-change: transform;
+      display: inline-block; flex-shrink: 0;
+    }
+    #caMiniPlayer {
+      position: fixed;
+      left: 14px;
+      right: 108px;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      max-width: 520px;
+      z-index: 45;
+      transform: translate3d(0, 140%, 0);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      contain: layout paint style;
+    }
+    #caMiniPlayer.is-visible {
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    @media (max-width: 520px) {
+      #caMiniPlayer { right: 92px; left: 10px; }
+    }
+    .ca-chap-btn {
+      transition: transform 0.16s ease, opacity 0.16s ease;
+    }
+    .ca-chap-btn:active { transform: scale3d(0.96, 0.96, 1); }
     /* Living Radar Sweep, Blips & Breathing Signal (v6.11) */
     @keyframes radarSweep {
       from { transform: rotate(0deg); }
@@ -7608,6 +7645,7 @@ function renderApp() {
   }
 
   renderLucideIcons(main);
+  if (typeof window.syncCaMiniPlayer === 'function') window.syncCaMiniPlayer();
   pendingViewDir = '';
 }
 
@@ -9034,7 +9072,447 @@ function buildCaCoveragePillsHTML(day, scriptLen) {
   return pills.join('');
 }
 
+const CA_AUDIO_POS_KEY = 'bihar_si_ca_audio_pos_v1';
+const CA_AUDIO_SPEEDS = [1, 1.25, 1.5, 2];
+
+function parseCaDurationText(str) {
+  if (!str) return 0;
+  const s = String(str);
+  let total = 0;
+  const hm = s.match(/(\d+)\s*h/i);
+  const mm = s.match(/(\d+)\s*m/i);
+  const sm = s.match(/(\d+)\s*s/i);
+  if (hm) total += Number(hm[1]) * 3600;
+  if (mm) total += Number(mm[1]) * 60;
+  if (sm) total += Number(sm[1]);
+  if (!total) {
+    const colon = s.match(/(\d+):(\d{2})(?::(\d{2}))?/);
+    if (colon) {
+      if (colon[3] !== undefined) total = Number(colon[1]) * 3600 + Number(colon[2]) * 60 + Number(colon[3]);
+      else total = Number(colon[1]) * 60 + Number(colon[2]);
+    }
+  }
+  return Number.isFinite(total) ? total : 0;
+}
+
+function deriveCaChapters(day, scriptLen) {
+  if (day && Array.isArray(day.podcast_chapters) && day.podcast_chapters.length >= 2) {
+    return day.podcast_chapters.filter(c => c && typeof c.turn_index === 'number');
+  }
+  const turns = (day && Array.isArray(day.podcast_script)) ? day.podcast_script : [];
+  if (!turns.length || scriptLen < 20) return [];
+  const chs = [{ key: 'topics', label: '📚 Topics', turn_index: 0 }];
+  let gotL = false, gotR = false, gotQ = false;
+  for (let i = 6; i < turns.length; i++) {
+    const tx = String(turns[i].text || '').toLowerCase();
+    if (!gotL && (tx.includes('लल्लनटॉप सवाल') || tx.includes('लल्लनटॉप स्टैटिक'))) {
+      chs.push({ key: 'lallantop', label: '🔥 Lallantop', turn_index: i }); gotL = true;
+    } else if (!gotR && gotL && (tx.includes('रिवीजन रिकैप') || tx.includes('कल वाले सारे') || tx.includes('पिछली क्लास') || tx.includes('रैपिड रिवीजन'))) {
+      chs.push({ key: 'revisions', label: '🔁 Revisions', turn_index: i }); gotR = true;
+    } else if (!gotQ && i > turns.length * 0.72 && (tx.includes('बिहार स्पेशल') || tx.includes('रैपिड फायर') || tx.includes('रैपिड-फायर'))) {
+      chs.push({ key: 'recap', label: '🎯 Bihar & Quiz', turn_index: i }); gotQ = true;
+    }
+  }
+  return chs.length >= 2 ? chs : [];
+}
+
+function ensureGlobalCaAudio() {
+  if (window._caPlayer) return window._caPlayer;
+  let audioEl = document.getElementById('caPodcastAudio');
+  if (!audioEl) {
+    audioEl = document.createElement('audio');
+    audioEl.id = 'caPodcastAudio';
+    audioEl.setAttribute('preload', 'none');
+    audioEl.style.display = 'none';
+    document.body.appendChild(audioEl);
+  }
+  const p = {
+    audioEl,
+    date: '',
+    dateLabel: '',
+    title: '',
+    src: '',
+    estDur: 0,
+    scriptLen: 0,
+    chapters: [],
+    speedIdx: 0,
+    buffering: false,
+    userInitiated: false,
+    hasStarted: false,
+    dismissedMini: false,
+    triedFallback: false,
+    pendingSeek: null,
+    lastSaveTs: 0,
+    positions: {}
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(CA_AUDIO_POS_KEY) || '{}');
+    if (saved && typeof saved === 'object') {
+      p.positions = saved.positions && typeof saved.positions === 'object' ? saved.positions : {};
+      if (Number.isInteger(saved.speedIdx) && saved.speedIdx >= 0 && saved.speedIdx < CA_AUDIO_SPEEDS.length) {
+        p.speedIdx = saved.speedIdx;
+      }
+    }
+  } catch (e) {}
+
+  p.getEffectiveDuration = () => {
+    if (isFinite(audioEl.duration) && audioEl.duration > 0) return audioEl.duration;
+    const saved = p.positions[p.date];
+    if (saved && saved.dur > 0) return saved.dur;
+    return p.estDur > 0 ? p.estDur : 0;
+  };
+  p.getEffectiveTime = () => {
+    if (p.pendingSeek !== null) return p.pendingSeek;
+    if (audioEl.currentTime > 0) return audioEl.currentTime;
+    const saved = p.positions[p.date];
+    if (saved && saved.time > 0) return saved.time;
+    return 0;
+  };
+  p.persistPosition = (force = false) => {
+    const now = Date.now();
+    if (!force && now - p.lastSaveTs < 2500) return;
+    p.lastSaveTs = now;
+    if (!p.date) return;
+    const curT = p.getEffectiveTime();
+    const dur = p.getEffectiveDuration();
+    p.positions[p.date] = {
+      time: audioEl.ended ? 0 : Math.max(0, Math.round(curT)),
+      dur: dur > 0 ? Math.round(dur) : 0,
+      src: p.src,
+      ts: now
+    };
+    try {
+      localStorage.setItem(CA_AUDIO_POS_KEY, JSON.stringify({ speedIdx: p.speedIdx, positions: p.positions }));
+    } catch (e) {}
+  };
+  p.updateMediaSession = () => {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: p.title || `Daily Class Audio — ${p.dateLabel || 'Today'}`,
+        artist: 'Ananya & Aarav • Kumar Gaurav Sir CA',
+        album: 'Bihar SI Mains Pro'
+      });
+      navigator.mediaSession.playbackState = audioEl.paused ? 'paused' : 'playing';
+      const dur = p.getEffectiveDuration();
+      const pos = Math.min(dur || 0, Math.max(0, p.getEffectiveTime()));
+      if (typeof navigator.mediaSession.setPositionState === 'function' && dur > 0) {
+        navigator.mediaSession.setPositionState({ duration: dur, playbackRate: audioEl.playbackRate || 1, position: pos });
+      }
+    } catch (e) {}
+  };
+  p.bindMediaSessionHandlers = () => {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.setActionHandler('play', () => p.togglePlay());
+      navigator.mediaSession.setActionHandler('pause', () => audioEl.pause());
+      navigator.mediaSession.setActionHandler('seekbackward', () => p.seekBy(-15));
+      navigator.mediaSession.setActionHandler('seekforward', () => p.seekBy(15));
+      navigator.mediaSession.setActionHandler('seekto', (details) => {
+        if (details && typeof details.seekTime === 'number') p.seekTo(details.seekTime);
+      });
+    } catch (e) {}
+  };
+  p.bindMediaSessionHandlers();
+
+  p.setPlayingVisual = (playing) => {
+    const card = document.getElementById('caPodcastCard');
+    const playIcon = document.getElementById('caPodPlayIcon');
+    const pauseIcon = document.getElementById('caPodPauseIcon');
+    const spinIcon = document.getElementById('caPodSpinIcon');
+    const playLbl = document.getElementById('caPodPlayLabel');
+    const mPlayIcon = document.getElementById('caMiniPlayIcon');
+    const mPauseIcon = document.getElementById('caMiniPauseIcon');
+    const mSpinIcon = document.getElementById('caMiniSpinIcon');
+    const showSpin = !!p.buffering;
+    if (card) card.classList.toggle('is-playing', !!playing && !showSpin);
+    if (spinIcon) spinIcon.classList.toggle('hidden', !showSpin);
+    if (playIcon) playIcon.classList.toggle('hidden', showSpin || !!playing);
+    if (pauseIcon) pauseIcon.classList.toggle('hidden', showSpin || !playing);
+    if (mSpinIcon) mSpinIcon.classList.toggle('hidden', !showSpin);
+    if (mPlayIcon) mPlayIcon.classList.toggle('hidden', showSpin || !!playing);
+    if (mPauseIcon) mPauseIcon.classList.toggle('hidden', showSpin || !playing);
+    if (playLbl) {
+      if (showSpin) playLbl.textContent = 'Loading...';
+      else if (playing) playLbl.textContent = 'Pause';
+      else if (audioEl.ended) playLbl.textContent = 'Replay Audio';
+      else if (p.getEffectiveTime() > 2) playLbl.textContent = `Resume ${formatPodcastTime(p.getEffectiveTime())}`;
+      else playLbl.textContent = 'Play Audio';
+    }
+  };
+
+  p.syncUI = () => {
+    const curT = p.getEffectiveTime();
+    const dur = p.getEffectiveDuration();
+    const pct = dur > 0 ? Math.min(100, Math.max(0, (curT / dur) * 100)) : 0;
+    const curEl = document.getElementById('caPodCurTime');
+    const durEl = document.getElementById('caPodDurTime');
+    const seekEl = document.getElementById('caPodSeek');
+    const speedBtn = document.getElementById('caPodSpeedBtn');
+    if (curEl) curEl.textContent = formatPodcastTime(curT);
+    if (durEl && dur > 0) durEl.textContent = formatPodcastTime(dur);
+    if (seekEl && document.activeElement !== seekEl) seekEl.value = String(pct);
+    if (speedBtn) speedBtn.textContent = CA_AUDIO_SPEEDS[p.speedIdx] + 'x';
+    p.setPlayingVisual(!audioEl.paused && !audioEl.ended);
+
+    // Highlight active chapter pill
+    const chapBtns = document.querySelectorAll('.ca-chap-btn');
+    if (chapBtns.length && dur > 0 && p.scriptLen > 0) {
+      const approxTurn = (curT / dur) * p.scriptLen;
+      let activeIdx = 0;
+      p.chapters.forEach((ch, idx) => {
+        if (approxTurn >= ch.turn_index - 1) activeIdx = idx;
+      });
+      chapBtns.forEach((b, idx) => {
+        const isAct = idx === activeIdx;
+        b.classList.toggle('bg-indigo-600', isAct);
+        b.classList.toggle('text-white', isAct);
+        b.classList.toggle('border-indigo-600', isAct);
+        b.classList.toggle('bg-white/90', !isAct);
+        b.classList.toggle('dark:bg-slate-800/90', !isAct);
+        b.classList.toggle('text-slate-700', !isAct);
+        b.classList.toggle('dark:text-slate-200', !isAct);
+      });
+    }
+
+    // Mini-player sync
+    const mTitle = document.getElementById('caMiniTitle');
+    const mTime = document.getElementById('caMiniTime');
+    const mProg = document.getElementById('caMiniProgBar');
+    if (mTitle) mTitle.textContent = p.title || `Daily Audio — ${p.dateLabel}`;
+    if (mTime) mTime.textContent = `${formatPodcastTime(curT)}${dur > 0 ? ' / ' + formatPodcastTime(dur) : ''}`;
+    if (mProg) mProg.style.transform = `scaleX(${pct / 100})`;
+  };
+
+  p.syncMiniVisibility = () => {
+    const mini = document.getElementById('caMiniPlayer');
+    if (!mini) return;
+    const onCaTab = !activeQuiz && state.tab === 'ca';
+    const show = !onCaTab && !p.dismissedMini && (p.hasStarted || !audioEl.paused);
+    mini.classList.toggle('is-visible', show);
+    if (show) p.syncUI();
+  };
+  window.syncCaMiniPlayer = p.syncMiniVisibility;
+
+  p.loadDay = (day) => {
+    const nextDate = (day && day.date) || 'latest';
+    const base = (day && (day.podcast_audio || day.podcast_latest)) || 'sets/latest_ca_podcast.mp3';
+    const nextSrc = './' + base + (base.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(nextDate);
+    const nextTitle = (day && day.podcast_title) || `Daily Deep Class Audio — ${(day && day.date_label) || 'Today'}`;
+    const scriptArr = (day && Array.isArray(day.podcast_script)) ? day.podcast_script : [];
+    const durText = (day && day.coverage_summary && day.coverage_summary.duration_text) || '';
+    p.estDur = parseCaDurationText(durText);
+    p.scriptLen = scriptArr.length || (day && day.coverage_summary && Number(day.coverage_summary.turns)) || 0;
+    p.chapters = deriveCaChapters(day, p.scriptLen);
+    p.title = nextTitle;
+    p.dateLabel = (day && day.date_label) || 'Today';
+
+    const curAttr = audioEl.getAttribute('src') || '';
+    const sameTrack = p.date === nextDate && curAttr === nextSrc;
+    p.date = nextDate;
+    if (!sameTrack) {
+      const wasPlaying = !audioEl.paused;
+      try { audioEl.pause(); } catch (e) {}
+      p.buffering = false;
+      p.triedFallback = false;
+      const saved = p.positions[nextDate];
+      p.pendingSeek = (saved && saved.time > 2 && (!saved.dur || saved.time < saved.dur - 5)) ? saved.time : null;
+      audioEl.setAttribute('src', nextSrc);
+      p.src = nextSrc;
+      audioEl.playbackRate = CA_AUDIO_SPEEDS[p.speedIdx];
+      // Explicit load() required on iPadOS Safari (preload="none") when switching sources
+      try { audioEl.load(); } catch (e) {}
+      if (wasPlaying) p.hasStarted = true;
+    }
+    p.syncUI();
+    p.updateMediaSession();
+    p.syncMiniVisibility();
+  };
+
+  p.seekTo = (targetSec) => {
+    const dur = p.getEffectiveDuration();
+    const clamped = dur > 0 ? Math.min(dur, Math.max(0, targetSec)) : Math.max(0, targetSec);
+    if (isFinite(audioEl.duration) && audioEl.duration > 0) {
+      try { audioEl.currentTime = clamped; } catch (e) {}
+      p.pendingSeek = null;
+    } else {
+      // Pre-play seek support: remember target and apply on loadedmetadata
+      p.pendingSeek = clamped;
+    }
+    p.persistPosition(true);
+    p.syncUI();
+    p.updateMediaSession();
+  };
+  p.applyPendingSeek = () => {
+    if (p.pendingSeek === null) return false;
+    if (!isFinite(audioEl.duration) || audioEl.duration <= 0) return false;
+    const target = Math.min(Math.max(0, p.pendingSeek), Math.max(0, audioEl.duration - 2));
+    if (Math.abs(audioEl.currentTime - target) < 3) {
+      p.pendingSeek = null;
+      p._seekTries = 0;
+      return true;
+    }
+    p._seekTries = (p._seekTries || 0) + 1;
+    try {
+      audioEl.currentTime = target;
+    } catch (e) {}
+    if (Math.abs(audioEl.currentTime - target) < 3) {
+      p.pendingSeek = null;
+      p._seekTries = 0;
+      return true;
+    }
+    // Avoid infinite retries on dev servers lacking HTTP 206 byte-range support
+    if (p._seekTries >= 5) {
+      p.pendingSeek = null;
+      p._seekTries = 0;
+    }
+    return false;
+  };
+  p.seekBy = (deltaSec) => p.seekTo(p.getEffectiveTime() + deltaSec);
+  p.cycleSpeed = () => {
+    p.speedIdx = (p.speedIdx + 1) % CA_AUDIO_SPEEDS.length;
+    audioEl.playbackRate = CA_AUDIO_SPEEDS[p.speedIdx];
+    p.persistPosition(true);
+    p.syncUI();
+    p.updateMediaSession();
+  };
+  p.togglePlay = () => {
+    p.dismissedMini = false;
+    if (audioEl.paused) {
+      p.userInitiated = true;
+      p.hasStarted = true;
+      p.buffering = audioEl.readyState < 2;
+      audioEl.playbackRate = CA_AUDIO_SPEEDS[p.speedIdx];
+      p.applyPendingSeek();
+      p.syncUI();
+      const statusEl = document.getElementById('caPodcastStatus');
+      if (statusEl && p.buffering) statusEl.textContent = '⏳ Buffering audio online (stream mode — iPad storage free)...';
+      audioEl.play().then(() => {
+        p.applyPendingSeek();
+        p.buffering = false;
+        p.syncUI();
+        p.updateMediaSession();
+        p.syncMiniVisibility();
+      }).catch(() => {
+        p.buffering = false;
+        p.setPlayingVisual(false);
+        showToast('MP3 abhi load nahi hua — network check karo ya GitHub Actions run hone do!', 'info');
+      });
+    } else {
+      audioEl.pause();
+      p.persistPosition(true);
+      p.syncUI();
+      p.updateMediaSession();
+    }
+  };
+  p.closeMini = () => {
+    try { audioEl.pause(); } catch (e) {}
+    p.persistPosition(true);
+    p.dismissedMini = true;
+    p.syncMiniVisibility();
+    p.syncUI();
+  };
+
+  audioEl.addEventListener('loadstart', () => {
+    if (p.userInitiated && !audioEl.paused) { p.buffering = true; p.setPlayingVisual(true); }
+  });
+  audioEl.addEventListener('waiting', () => {
+    p.buffering = true;
+    p.setPlayingVisual(!audioEl.paused);
+    const statusEl = document.getElementById('caPodcastStatus');
+    if (statusEl) statusEl.textContent = '⏳ Buffering audio online...';
+  });
+  audioEl.addEventListener('canplay', () => {
+    p.applyPendingSeek();
+    p.buffering = false;
+    p.syncUI();
+    const statusEl = document.getElementById('caPodcastStatus');
+    if (statusEl) statusEl.textContent = '🎧 Audio Ready! Play dabao aur Ananya & Aarav ke saath poori class revise karo.';
+  });
+  audioEl.addEventListener('playing', () => {
+    p.applyPendingSeek();
+    p.buffering = false;
+    p.hasStarted = true;
+    p.syncUI();
+    p.updateMediaSession();
+    p.syncMiniVisibility();
+    const statusEl = document.getElementById('caPodcastStatus');
+    if (statusEl) statusEl.textContent = '▶️ Playing smoothly • Tab switch karne par bhi background me chalta rahega!';
+  });
+  audioEl.addEventListener('loadedmetadata', () => {
+    p.applyPendingSeek();
+    p.persistPosition(true);
+    p.syncUI();
+    p.updateMediaSession();
+  });
+  audioEl.addEventListener('timeupdate', () => {
+    if (p.pendingSeek === null) p.persistPosition(false);
+    p.syncUI();
+  });
+  audioEl.addEventListener('pause', () => {
+    p.buffering = false;
+    p.persistPosition(true);
+    p.syncUI();
+    p.updateMediaSession();
+  });
+  audioEl.addEventListener('ended', () => {
+    p.buffering = false;
+    p.persistPosition(true);
+    p.syncUI();
+    p.updateMediaSession();
+  });
+  audioEl.addEventListener('error', () => {
+    p.buffering = false;
+    p.setPlayingVisual(false);
+    const curS = audioEl.getAttribute('src') || '';
+    if (!p.triedFallback && !curS.includes('latest_ca_podcast.mp3')) {
+      p.triedFallback = true;
+      audioEl.setAttribute('src', './sets/latest_ca_podcast.mp3');
+      try { audioEl.load(); } catch (e) {}
+    } else {
+      const statusEl = document.getElementById('caPodcastStatus');
+      if (statusEl) statusEl.textContent = '⏳ Aaj ka audio MP3 GitHub Actions (8:45 AM IST) run hote hi auto-load hoga — tab tak neeche Study Script padh sakte ho!';
+    }
+  });
+  window.addEventListener('pagehide', () => p.persistPosition(true), { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') p.persistPosition(true);
+  });
+
+  // Wire mini-player buttons once
+  document.getElementById('caMiniPlayBtn')?.addEventListener('click', () => p.togglePlay());
+  document.getElementById('caMiniBackBtn')?.addEventListener('click', () => p.seekBy(-15));
+  document.getElementById('caMiniFwdBtn')?.addEventListener('click', () => p.seekBy(15));
+  document.getElementById('caMiniOpenBtn')?.addEventListener('click', () => {
+    if (activeQuiz) {
+      showToast('Quiz pause kiye bina audio background me chal raha hai!', 'info');
+      return;
+    }
+    state.tab = 'ca';
+    renderApp();
+  });
+  document.getElementById('caMiniCloseBtn')?.addEventListener('click', () => p.closeMini());
+
+  window._caPlayer = p;
+  return p;
+}
+
+function buildCaChaptersBarHTML(chapters) {
+  if (!Array.isArray(chapters) || chapters.length < 2) return '';
+  return `
+    <div id="caChapterBar" class="relative z-10 flex flex-wrap items-center gap-1.5 pt-0.5">
+      <span class="text-[10px] font-bold uppercase tracking-wide text-slate-400 mr-0.5">Chapters:</span>
+      ${chapters.map((ch, idx) => `
+        <button type="button" data-chidx="${idx}" data-turn="${Number(ch.turn_index) || 0}" class="ca-chap-btn px-2.5 py-1 rounded-full text-[11px] font-bold border border-indigo-200/80 dark:border-slate-700 bg-white/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200">
+          ${escapeHtml(ch.label || 'Chapter')}
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+
 function renderCaView(container) {
+  const player = ensureGlobalCaAudio();
   const allArchiveDays = getCaArchiveList();
   const audioOnlyDays = allArchiveDays.filter(d => d && (d.podcast_audio || d.podcast_latest || (Array.isArray(d.podcast_script) && d.podcast_script.length)));
   const archiveDays = audioOnlyDays.length ? audioOnlyDays : allArchiveDays;
@@ -9049,8 +9527,6 @@ function renderCaView(container) {
   const isUtkarsh = !!srcVideo || (activeDay && activeDay.source === 'utkarsh_kumar_gaurav');
 
   const podcastSourceDay = activeDay || archiveDays[0] || {};
-  const podcastAudioBase = podcastSourceDay.podcast_audio || podcastSourceDay.podcast_latest || 'sets/latest_ca_podcast.mp3';
-  const podcastAudioUrl = podcastAudioBase + (podcastAudioBase.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(podcastSourceDay.date || 'latest');
   const podcastScript = (Array.isArray(podcastSourceDay.podcast_script) && podcastSourceDay.podcast_script.length)
     ? podcastSourceDay.podcast_script
     : DEFAULT_CA_PODCAST_SCRIPT;
@@ -9059,6 +9535,7 @@ function renderCaView(container) {
     ? podcastSourceDay.coverage_summary.duration_text
     : '00:00';
   const coveragePillsHtml = buildCaCoveragePillsHTML(podcastSourceDay, podcastScript.length);
+  const chapters = deriveCaChapters(podcastSourceDay, podcastScript.length);
 
   container.innerHTML = `
     <div class="space-y-4 ${getViewAnimClass()}">
@@ -9108,7 +9585,7 @@ function renderCaView(container) {
         <div id="caCoveragePills" class="relative z-10 flex flex-wrap items-center gap-1.5 pt-0.5">${coveragePillsHtml}</div>
       </div>
 
-      <!-- Hero Audio-Only Deep Podcast Player (Ananya & Aarav) -->
+      <!-- Hero Audio-Only Deep Podcast Player (Persistent across tabs!) -->
       <div id="caPodcastCard" class="ca-audio-card relative overflow-hidden rounded-3xl border border-indigo-200/80 dark:border-indigo-800/60 bg-gradient-to-br from-indigo-50/95 via-white/95 to-rose-50/90 dark:from-slate-900/95 dark:via-indigo-950/50 dark:to-slate-900/95 p-5 sm:p-6 shadow-sm space-y-4">
         <div class="audio-ambient-sheen" aria-hidden="true"></div>
         <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
@@ -9137,23 +9614,22 @@ function renderCaView(container) {
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">Ananya × Aarav • Easy Hinglish</span>
               </div>
               <h3 id="caPodTitle" class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate mt-1">${escapeHtml(podcastTitle)}</h3>
-              <p id="caPodcastStatus" class="text-xs text-slate-500 dark:text-slate-400">Online stream ready (iPad storage bilkul free rahega) • Play dabao aur poori class aasan bhasha me revise karo.</p>
+              <p id="caPodcastStatus" class="text-xs text-slate-500 dark:text-slate-400">Online stream + auto-resume • Doosre tab par jaane par bhi audio chalta rahega.</p>
             </div>
           </div>
 
           <div class="flex items-center gap-2">
             <button id="caPodBackBtn" class="px-3 py-2.5 rounded-xl bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-extrabold hover:border-indigo-400" title="Back 15s">-15s</button>
             <button id="caPodPlayBtn" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-700 hover:to-indigo-700 text-white text-sm font-extrabold shadow-sm flex items-center gap-2">
+              <span id="caPodSpinIcon" class="ca-spinner hidden" aria-hidden="true"></span>
               <svg id="caPodPlayIcon" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
               <svg id="caPodPauseIcon" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0 hidden" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
               <span id="caPodPlayLabel">Play Audio</span>
             </button>
             <button id="caPodFwdBtn" class="px-3 py-2.5 rounded-xl bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-extrabold hover:border-indigo-400" title="Forward 15s">+15s</button>
-            <button id="caPodSpeedBtn" class="px-3 py-2.5 rounded-xl bg-indigo-100/80 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-200 text-xs font-extrabold">1x</button>
+            <button id="caPodSpeedBtn" class="px-3 py-2.5 rounded-xl bg-indigo-100/80 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-200 text-xs font-extrabold">${CA_AUDIO_SPEEDS[player.speedIdx]}x</button>
           </div>
         </div>
-
-        <audio id="caPodcastAudio" preload="none" src="./${escapeHtml(podcastAudioUrl)}"></audio>
 
         <!-- Scrubber & Time -->
         <div class="relative z-10 flex items-center gap-3 pt-1">
@@ -9161,6 +9637,9 @@ function renderCaView(container) {
           <input id="caPodSeek" type="range" min="0" max="100" value="0" step="0.25" class="flex-1 accent-indigo-600 h-2 rounded-lg cursor-pointer" aria-label="Audio playback progress" />
           <span id="caPodDurTime" class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400 w-12 text-right">${escapeHtml(podcastDurHint)}</span>
         </div>
+
+        <!-- Chapter Jump Pills -->
+        <div id="caChapterHost">${buildCaChaptersBarHTML(chapters)}</div>
 
         <!-- Collapsible Full Study Script (lazily rendered on first open for silky tab switch) -->
         <div class="relative z-10 pt-2 border-t border-indigo-200/60 dark:border-slate-800">
@@ -9181,7 +9660,7 @@ function renderCaView(container) {
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span class="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <i data-lucide="headphones" class="w-3.5 h-3.5 text-brand-600"></i>
-            ${archiveDays.length === 1 ? 'Today\'s Live Daily Audio (Auto-Replace Mode)' : `Daily Audio Sessions (${archiveDays.length})`}
+            ${archiveDays.length === 1 ? "Today's Live Daily Audio (Auto-Replace Mode)" : `Daily Audio Sessions (${archiveDays.length})`}
           </span>
           <span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">Auto-updates 8:45 AM IST • Previous day auto-removed</span>
         </div>
@@ -9207,93 +9686,32 @@ function renderCaView(container) {
     </div>
   `;
 
-  // Wire Podcast Audio Player Controls (with live sonic rings & equalizer sync)
-  const podcastCardEl = document.getElementById('caPodcastCard');
-  const audioEl = document.getElementById('caPodcastAudio');
-  const playBtn = document.getElementById('caPodPlayBtn');
-  const playLbl = document.getElementById('caPodPlayLabel');
-  const playIcon = document.getElementById('caPodPlayIcon');
-  const pauseIcon = document.getElementById('caPodPauseIcon');
-  const seekEl = document.getElementById('caPodSeek');
-  const curEl = document.getElementById('caPodCurTime');
-  const durEl = document.getElementById('caPodDurTime');
-  const statusEl = document.getElementById('caPodcastStatus');
-  const speedBtn = document.getElementById('caPodSpeedBtn');
-  const speeds = [1, 1.25, 1.5, 2];
-  let speedIdx = 0;
-  let triedFallback = false;
+  // Bind global persistent player to this day (keeps playing seamlessly if already active!)
+  player.loadDay(podcastSourceDay);
 
-  const setAudioPlayingVisual = (playing) => {
-    if (podcastCardEl) podcastCardEl.classList.toggle('is-playing', !!playing);
-    if (playIcon) playIcon.classList.toggle('hidden', !!playing);
-    if (pauseIcon) pauseIcon.classList.toggle('hidden', !playing);
+  const wireChapterBtns = () => {
+    document.querySelectorAll('.ca-chap-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const turnIdx = Number(btn.dataset.turn || 0);
+        const dur = player.getEffectiveDuration();
+        const total = player.scriptLen || podcastScript.length || 1;
+        if (dur > 0) {
+          player.seekTo((turnIdx / total) * dur);
+          showToast(`Jumped to ${btn.textContent.trim()} (~${formatPodcastTime((turnIdx / total) * dur)})`, 'info');
+        }
+      });
+    });
   };
+  wireChapterBtns();
 
-  if (audioEl && playBtn) {
-    audioEl.addEventListener('loadedmetadata', () => {
-      durEl.textContent = formatPodcastTime(audioEl.duration);
-      statusEl.textContent = '🎧 Audio Ready! Play dabao aur Ananya & Aarav ke saath poori class deep me revise karo.';
-    });
-    audioEl.addEventListener('timeupdate', () => {
-      curEl.textContent = formatPodcastTime(audioEl.currentTime);
-      if (isFinite(audioEl.duration) && audioEl.duration > 0) {
-        seekEl.value = String((audioEl.currentTime / audioEl.duration) * 100);
-      }
-    });
-    audioEl.addEventListener('play', () => {
-      setAudioPlayingVisual(true);
-      playLbl.textContent = 'Pause';
-    });
-    audioEl.addEventListener('pause', () => {
-      setAudioPlayingVisual(false);
-      if (!audioEl.ended && audioEl.currentTime > 0) playLbl.textContent = 'Resume';
-    });
-    audioEl.addEventListener('ended', () => {
-      setAudioPlayingVisual(false);
-      playLbl.textContent = 'Replay Audio';
-    });
-    audioEl.addEventListener('error', () => {
-      setAudioPlayingVisual(false);
-      if (!triedFallback && !audioEl.src.endsWith('latest_ca_podcast.mp3')) {
-        triedFallback = true;
-        audioEl.src = './sets/latest_ca_podcast.mp3';
-      } else {
-        statusEl.textContent = '⏳ Aaj ka audio MP3 GitHub Actions (8:45 AM IST) run hote hi auto-load hoga — tab tak neeche Study Script padh sakte ho!';
-      }
-    });
-    playBtn.addEventListener('click', () => {
-      if (audioEl.paused) {
-        audioEl.playbackRate = speeds[speedIdx];
-        audioEl.play().then(() => {
-          setAudioPlayingVisual(true);
-          playLbl.textContent = 'Pause';
-        }).catch(() => {
-          setAudioPlayingVisual(false);
-          showToast('MP3 abhi load nahi hua — GitHub Actions me "Run workflow" chalate hi live ho jayega!', 'info');
-        });
-      } else {
-        audioEl.pause();
-        setAudioPlayingVisual(false);
-        playLbl.textContent = 'Resume';
-      }
-    });
-    document.getElementById('caPodBackBtn')?.addEventListener('click', () => {
-      audioEl.currentTime = Math.max(0, audioEl.currentTime - 15);
-    });
-    document.getElementById('caPodFwdBtn')?.addEventListener('click', () => {
-      if (isFinite(audioEl.duration)) audioEl.currentTime = Math.min(audioEl.duration, audioEl.currentTime + 15);
-    });
-    speedBtn?.addEventListener('click', () => {
-      speedIdx = (speedIdx + 1) % speeds.length;
-      audioEl.playbackRate = speeds[speedIdx];
-      speedBtn.textContent = speeds[speedIdx] + 'x';
-    });
-    seekEl?.addEventListener('input', () => {
-      if (isFinite(audioEl.duration) && audioEl.duration > 0) {
-        audioEl.currentTime = (Number(seekEl.value) / 100) * audioEl.duration;
-      }
-    });
-  }
+  document.getElementById('caPodPlayBtn')?.addEventListener('click', () => player.togglePlay());
+  document.getElementById('caPodBackBtn')?.addEventListener('click', () => player.seekBy(-15));
+  document.getElementById('caPodFwdBtn')?.addEventListener('click', () => player.seekBy(15));
+  document.getElementById('caPodSpeedBtn')?.addEventListener('click', () => player.cycleSpeed());
+  document.getElementById('caPodSeek')?.addEventListener('input', (e) => {
+    const dur = player.getEffectiveDuration();
+    if (dur > 0) player.seekTo((Number(e.target.value) / 100) * dur);
+  });
 
   let activePodcastScript = podcastScript;
   document.getElementById('caPodScriptToggle')?.addEventListener('click', () => {
@@ -9368,15 +9786,11 @@ function renderCaView(container) {
     const nextHeading = nextDay.date_label || 'Daily Class Audio';
     const nextSrcVideo = (nextDay.source_video && nextDay.source_video.url) ? nextDay.source_video : null;
     const nextIsUtkarsh = !!nextSrcVideo || nextDay.source === 'utkarsh_kumar_gaurav';
-    const nextAudioBase = nextDay.podcast_audio || nextDay.podcast_latest || 'sets/latest_ca_podcast.mp3';
-    const nextAudio = './' + nextAudioBase + (nextAudioBase.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(nextDay.date || 'latest');
     const nextTitle = nextDay.podcast_title || `Daily Deep Class Audio — ${nextHeading}`;
-    const nextDurHint = (nextDay.coverage_summary && nextDay.coverage_summary.duration_text)
-      ? nextDay.coverage_summary.duration_text
-      : '00:00';
     activePodcastScript = (Array.isArray(nextDay.podcast_script) && nextDay.podcast_script.length)
       ? nextDay.podcast_script
       : DEFAULT_CA_PODCAST_SCRIPT;
+    const nextChapters = deriveCaChapters(nextDay, activePodcastScript.length);
 
     const titleEl = document.getElementById('caHeadingTitle');
     if (titleEl) {
@@ -9404,8 +9818,10 @@ function renderCaView(container) {
       podTitleEl.textContent = nextTitle;
       pulseCaMeta(podTitleEl);
     }
-    if (statusEl) {
-      statusEl.textContent = 'Online stream ready (iPad storage bilkul free rahega) • Play dabao aur poori class aasan bhasha me revise karo.';
+    const chapHost = document.getElementById('caChapterHost');
+    if (chapHost) {
+      chapHost.innerHTML = buildCaChaptersBarHTML(nextChapters);
+      wireChapterBtns();
     }
     const podCountEl = document.getElementById('caPodScriptCount');
     if (podCountEl) podCountEl.textContent = String(activePodcastScript.length);
@@ -9422,17 +9838,8 @@ function renderCaView(container) {
         if (icon) icon.classList.remove('open');
       }
     }
-    if (audioEl && audioEl.getAttribute('src') !== nextAudio) {
-      try { audioEl.pause(); } catch (e) {}
-      triedFallback = false;
-      setAudioPlayingVisual(false);
-      audioEl.setAttribute('src', nextAudio);
-      audioEl.playbackRate = speeds[speedIdx];
-      if (playLbl) playLbl.textContent = 'Play Audio';
-      if (curEl) curEl.textContent = '00:00';
-      if (durEl) durEl.textContent = nextDurHint;
-      if (seekEl) seekEl.value = '0';
-    }
+
+    player.loadDay(nextDay);
 
     const activeDateKey = nextDay.date || '';
     document.querySelectorAll('.cadate-btn').forEach(b => {
@@ -12269,6 +12676,27 @@ document.addEventListener('DOMContentLoaded', () => {
   <!-- Tailwind CDN CA-Tab Utility Pre-Warm (prevents first-switch runtime CSS compile spike) -->
   <div id="twCaPrewarm" class="hidden" aria-hidden="true">
     <span class="min-h-[30px] bg-orange-50/80 border-orange-200/70 text-orange-900 dark:text-orange-200 text-orange-500 bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 bg-amber-50/70 border-l-4 border-amber-500 text-amber-700 dark:text-amber-400 rounded-r-xl from-rose-500 via-fuchsia-600 to-indigo-600 from-rose-600 hover:from-rose-700 hover:to-indigo-700 from-indigo-50/95 via-white/95 to-rose-50/90 dark:via-indigo-950/50 from-indigo-50/90 to-fuchsia-50/70 dark:from-indigo-950/50 dark:to-fuchsia-950/35 border-indigo-200/80 dark:border-indigo-800/60 text-indigo-950 dark:text-indigo-100 text-indigo-800 dark:text-indigo-200 accent-indigo-600 bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 dark:bg-rose-900/50 dark:text-rose-200 bg-rose-50/90 dark:bg-rose-950/35 border-rose-200/70 dark:border-rose-800/40 bg-sky-50/90 dark:bg-sky-950/35 border-sky-200/70 dark:border-sky-800/40 text-sky-700 dark:text-sky-300 bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 divide-y divide-slate-100 dark:divide-slate-800 max-h-72 gap-8"></span>
+  </div>
+  <!-- Persistent Global CA Audio Element & Floating Mini-Player (survives all tab switches; never overlaps Study Sidekick) -->
+  <audio id="caPodcastAudio" preload="none" style="display:none"></audio>
+  <div id="caMiniPlayer" role="region" aria-label="Mini Audio Player" class="rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-indigo-200/90 dark:border-indigo-700/70 shadow-xl overflow-hidden">
+    <div class="h-1 w-full bg-slate-200/80 dark:bg-slate-800">
+      <div id="caMiniProgBar" class="h-full bg-gradient-to-r from-rose-500 to-indigo-600 origin-left" style="transform: scaleX(0);"></div>
+    </div>
+    <div class="px-3 py-2 flex items-center gap-2">
+      <button id="caMiniPlayBtn" type="button" aria-label="Play or Pause audio" class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+        <span id="caMiniSpinIcon" class="ca-spinner hidden" aria-hidden="true"></span>
+        <svg id="caMiniPlayIcon" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <svg id="caMiniPauseIcon" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 hidden" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+      </button>
+      <button id="caMiniOpenBtn" type="button" class="flex-1 min-w-0 text-left">
+        <div id="caMiniTitle" class="text-xs font-extrabold text-slate-900 dark:text-white truncate">Daily Class Audio</div>
+        <div id="caMiniTime" class="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400">00:00</div>
+      </button>
+      <button id="caMiniBackBtn" type="button" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-extrabold text-slate-700 dark:text-slate-200 shrink-0" title="Back 15s">-15</button>
+      <button id="caMiniFwdBtn" type="button" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-extrabold text-slate-700 dark:text-slate-200 shrink-0" title="Forward 15s">+15</button>
+      <button id="caMiniCloseBtn" type="button" aria-label="Close mini player" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white flex items-center justify-center shrink-0 text-sm font-bold">✕</button>
+    </div>
   </div>
 </body>
 </html>

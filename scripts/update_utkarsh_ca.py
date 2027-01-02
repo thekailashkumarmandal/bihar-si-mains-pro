@@ -713,35 +713,115 @@ def clean_podcast_title(raw_title: str, date_label: str) -> str:
 
 
 def sanitize_hinglish_text(text: str) -> str:
-    """Fix mixed Devanagari+Latin glitches and spoken-year typos before TTS & script save."""
+    """Fix mixed Devanagari+Latin glitches, spoken-year typos, and stray markdown before TTS."""
     s = str(text or "").strip()
     if not s:
         return s
+    # Remove stray markdown / LaTeX / bullet noise
+    s = re.sub(r"[*#`]+", "", s)
+    s = s.replace("$", "")
     replacements = [
         (r"अन\s*anya", "अनन्या"),
         (r"अ\s*nanya", "अनन्या"),
+        (r"अनन्\s*ya", "अनन्या"),
         (r"आर\s*av", "आरव"),
         (r"आ\s*rav", "आरव"),
-        (r"दो\s+साल\s+सत्ताई?स", "दो हज़ार सत्ताइस"),
+        (r"लल्\s*ंतॉप", "लल्लनटॉप"),
+        (r"ललंतॉप", "लल्लनटॉप"),
+        (r"दो\s+साल\s+सत्ता[ईइ]?स", "दो हज़ार सत्ताइस"),
         (r"दो\s+साल\s+छब्बीस", "दो हज़ार छब्बीस"),
         (r"दो\s+साल\s+पच्चीस", "दो हज़ार पच्चीस"),
-        (r"दो\s+साल\s+अट्ठाई?स", "दो हज़ार अट्ठाइस"),
+        (r"दो\s+साल\s+अट्ठा[ईइ]?स", "दो हज़ार अट्ठाइस"),
+        (r"\bGaurav\s+Sir\b", "गौरव सर"),
+        (r"\bKumar\s+Gaurav\b", "कुमार गौरव"),
     ]
     for pat, rep in replacements:
         s = re.sub(pat, rep, s, flags=re.IGNORECASE)
     return re.sub(r"\s{2,}", " ", s).strip()
 
 
-def sanitize_tts_turns(turns: List[Dict[str, str]]) -> List[Dict[str, str]]:
+FAKE_MID_SIGNOFF_PATTERNS = [
+    r"इसी\s+के\s+साथ\s+आज\s+का\s+(?:यह\s+)?(?:रिवीजन\s+)?(?:सत्र|सेशन|एपिसोड)\s+यहीं\s+(?:संपन्न|खत्म|समाप्त)\s+होता\s+है[।!.\s]*",
+    r"मिलते\s+हैं\s+(?:अगले\s+पार्ट\s+में|कल\s+सुबह|अगले\s+सेशन\s+में)[।!.\s]*",
+    r"एकदम\s+सटीक\s+और\s+मज़?ेदार\s+रिवीजन\s+हो\s+गया\s+आज\s+का[।!.\s]*",
+    r"सारे\s+पॉइंट्स,\s+उसके\s+स्टैटिक\s+जीके\s+और\s+एग्जाम\s+ट्रैप्स[^।!.]*[।!.\s]*",
+    r"अरे\s+(?:Aarav|आरव),\s+जल्दी\s+से\s+अपनी\s+नोटबुक\s+खोलो\s*(?:भाई)?[।!.\s]*",
+    r"आज\s+के\s+इस\s+सेशन\s+में\s+बस\s+इतना\s+ही[।!.\s]*",
+    r"तो\s+चलिए\s+इसी\s+के\s+साथ\s+विदा\s+लेते\s+हैं[।!.\s]*",
+]
+
+
+def _strip_fake_mid_phrases(text: str) -> str:
+    s = str(text or "").strip()
+    for pat in FAKE_MID_SIGNOFF_PATTERNS:
+        s = re.sub(pat, " ", s, flags=re.IGNORECASE)
+    return re.sub(r"\s{2,}", " ", s).strip()
+
+
+def enforce_turn_hygiene(turns: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    """Guarantee speaker/name sync, clean Hinglish, zero fake mid sign-offs, and strict alternation."""
+    total = len(turns)
     cleaned: List[Dict[str, str]] = []
-    for t in turns:
+    for idx, t in enumerate(turns):
         if not isinstance(t, dict):
             continue
-        item = dict(t)
-        item["text"] = sanitize_hinglish_text(item.get("text", ""))
-        if item["text"]:
+        name_raw = str(t.get("name") or "").strip().lower()
+        spk_raw = str(t.get("speaker") or "").strip().lower()
+        # Speaker-Name alignment (fixes Turn 53 where name="Ananya" had speaker="male")
+        if name_raw in ("ananya", "अनन्या"):
+            speaker, name = "female", gds.HOST_FEMALE
+        elif name_raw in ("aarav", "आरव"):
+            speaker, name = "male", gds.HOST_MALE
+        elif spk_raw == "female":
+            speaker, name = "female", gds.HOST_FEMALE
+        else:
+            speaker, name = "male", gds.HOST_MALE
+
+        text = sanitize_hinglish_text(t.get("text", ""))
+        # Remove fake sign-offs & repeated cold intros outside the final 4 turns / opening 2 turns
+        if 2 <= idx < max(2, total - 4):
+            text = _strip_fake_mid_phrases(text)
+        if not text:
+            continue
+
+        # Guarantee strict alternation: merge consecutive same-speaker turns smoothly
+        if cleaned and cleaned[-1]["speaker"] == speaker:
+            prev_txt = cleaned[-1]["text"].rstrip()
+            if prev_txt and prev_txt[-1] not in "।?!.":
+                prev_txt += "।"
+            cleaned[-1]["text"] = f"{prev_txt} {text}".strip()
+        else:
+            item = {"speaker": speaker, "name": name, "text": text}
+            if t.get("style"):
+                item["style"] = str(t["style"]).strip()
             cleaned.append(item)
     return cleaned
+
+
+def sanitize_tts_turns(turns: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    return enforce_turn_hygiene(turns)
+
+
+def detect_script_chapters(turns: List[Dict[str, str]], explicit: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """Build compact chapter jump markers mapped to turn indices."""
+    if explicit and len(explicit) >= 2:
+        return [c for c in explicit if isinstance(c, dict) and c.get("turn_index", 0) < len(turns)]
+    chapters: List[Dict[str, Any]] = [{"key": "topics", "label": "📚 Topics", "turn_index": 0}]
+    found = {"lallantop": False, "revisions": False, "recap": False}
+    for i, t in enumerate(turns):
+        if i < 6:
+            continue
+        txt = (t.get("text") or "").lower()
+        if not found["lallantop"] and ("लल्लनटॉप सवाल" in txt or "लल्लनटॉप स्टैटिक" in txt):
+            chapters.append({"key": "lallantop", "label": "🔥 Lallantop", "turn_index": i})
+            found["lallantop"] = True
+        elif not found["revisions"] and found["lallantop"] and ("रिवीजन रिकैप" in txt or "रिवीजन सेक्शन" in txt or "कल की क्लास का रिवीजन" in txt or "रैपिड रिवीजन" in txt or "पिछली क्लास" in txt):
+            chapters.append({"key": "revisions", "label": "🔁 Revisions", "turn_index": i})
+            found["revisions"] = True
+        elif not found["recap"] and i > int(len(turns) * 0.72) and ("बिहार स्पेशल" in txt or "रैपिड फायर" in txt or "रैपिड-फायर" in txt or "आख़िरी" in txt or "आखिरी हिस्सा" in txt):
+            chapters.append({"key": "recap", "label": "🎯 Bihar & Quiz", "turn_index": i})
+            found["recap"] = True
+    return chapters
 
 
 def cleanup_previous_ca_files(sets_dir: Path) -> int:
@@ -764,14 +844,36 @@ def cleanup_previous_ca_files(sets_dir: Path) -> int:
     return removed
 
 
+def _continuity_instruction(all_turns: List[Dict[str, str]], is_first: bool, is_last: bool) -> str:
+    if is_first:
+        return (
+            "This is the OPENING segment only. Start with Ananya greeting listeners briefly (date & Kumar Gaurav Sir class). "
+            "Do NOT end or sign off this segment — leave the conversation open so the next segment continues directly."
+        )
+    last_t = all_turns[-1] if all_turns else {"speaker": "male", "name": gds.HOST_MALE, "text": ""}
+    next_spk = "female (Ananya)" if last_t.get("speaker") == "male" else "male (Aarav)"
+    prev_snip = str(last_t.get("text") or "")[-180:]
+    close_rule = (
+        "Add a warm 2-line closing sign-off ONLY in the final 2 turns of this segment."
+        if is_last
+        else "STRICT: Do NOT write ANY goodbye, sign-off, 'मिलते हैं अगले पार्ट में', 'आज का सत्र समाप्त', or fresh 'हेलो दोस्तों/नोटबुक खोलो' intro! Keep flowing mid-conversation."
+    )
+    return (
+        f"CONTINUITY: The previous turn was spoken by {last_t.get('name')} ({last_t.get('speaker')}): \"{prev_snip}\".\n"
+        f"Your VERY FIRST turn MUST be spoken by {next_spk} picking up naturally from that line.\n"
+        f"{close_rule}"
+    )
+
+
 def build_unlimited_deep_audio_script(
     client: Any,
     digest: Dict[str, Any],
     date_label: str,
     video_title: str,
-) -> Tuple[str, List[Dict[str, str]]]:
-    """Generate an UNLIMITED, deeply explained, multi-part Hinglish audio revision script."""
+) -> Tuple[str, List[Dict[str, str]], List[Dict[str, Any]]]:
+    """Generate a seamless, compact-yet-complete (target ~20–30 min) Hinglish deep audio script + chapters."""
     all_turns: List[Dict[str, str]] = []
+    chapters: List[Dict[str, Any]] = []
     podcast_title = f"Kumar Gaurav Sir Deep Audio Revision — {date_label}"
 
     topics = digest.get("topics") or []
@@ -779,28 +881,25 @@ def build_unlimited_deep_audio_script(
     revisions = digest.get("revisions") or []
     bihar_mentions = digest.get("bihar_mentions") or []
 
-    # 1) Main Topics + Extra Facts + Related Exam Facts (chunked 4-5 topics per call for FULL depth!)
+    # 1) Main Topics + Extra Facts + Related Exam Facts (5 topics/call, crisp 12–18 turns/batch)
     topic_chunk_size = 5
     for i in range(0, len(topics), topic_chunk_size):
         chunk = topics[i : i + topic_chunk_size]
         part_no = (i // topic_chunk_size) + 1
         total_parts = (len(topics) + topic_chunk_size - 1) // topic_chunk_size
         is_first = (part_no == 1)
-        intro_rule = (
-            f"Start with a warm, crisp opening welcoming the listener to today's ({date_label}) COMPLETE Kumar Gaurav Sir class deep audio revision — "
-            "mention that every topic, extra fact, Lallantop, revision point, and BPSSC/BPSC exam fact will be explained in आसान भाषा."
-            if is_first
-            else "Continue seamlessly from the previous topic without saying hello/welcome again."
-        )
+        if is_first:
+            chapters.append({"key": "topics", "label": "📚 Topics", "turn_index": len(all_turns)})
+        cont = _continuity_instruction(all_turns, is_first=is_first, is_last=False)
         prompt = (
             f"Date: {date_label} | Class: {video_title}\n"
-            f"Section: Main Current Affairs Topics — Part {part_no} of {total_parts}\n"
-            f"{intro_rule}\n\n"
-            f"Explain ALL {len(chunk)} topics below IN FULL DETAIL in super-easy, friendly Hinglish (आसान भाषा):\n"
-            f"- Cover EVERY single 'core_facts' AND 'extra_facts' item — ZERO skipping!\n"
-            f"- For EACH topic, add 1–2 genuinely useful RELATED BPSSC Bihar SI / BPSC / NCERT / static GK / Bihar Special exam facts naturally.\n"
-            f"- Include clever memory hooks ('इसको ऐसे याद रखो...') and exam trap warnings ('ध्यान रहे, ऑप्शन में ये फंसाता है!').\n"
-            f"- Aim for ~22 to 32 rich, natural conversational turns (no rushing!).\n\n"
+            f"Section: Main Current Affairs Topics — Batch {part_no} of {total_parts}\n"
+            f"{cont}\n\n"
+            f"Explain ALL {len(chunk)} topics below clearly in crisp, easy-to-remember Hinglish (आसान भाषा) with ZERO filler:\n"
+            f"- Cover EVERY 'core_facts' AND 'extra_facts' item — zero skipping.\n"
+            f"- For EACH topic, add 1–2 genuinely helpful BPSSC Bihar SI / BPSC / NCERT / static GK exam facts or trap warnings.\n"
+            f"- Aim for ~14 to 18 tight, lively conversational turns (~2–4 turns per topic) so total episode stays engaging ~22–28 minutes.\n"
+            f"- NEVER put 'Part 1' in the title.\n\n"
             f"TOPICS DATA:\n{json.dumps(chunk, ensure_ascii=False)}\n"
             "Return ONLY JSON: {\"title\": \"...\", \"dialogue\": [...]}"
         )
@@ -810,7 +909,7 @@ def build_unlimited_deep_audio_script(
                 prompt,
                 DEEP_AUDIO_SYSTEM_INSTRUCTION,
                 f"Deep Script Topics {part_no}/{total_parts}",
-                temperature=0.78,
+                temperature=0.72,
             )
             turns = gds.normalize_podcast_script((raw or {}).get("dialogue", []) if isinstance(raw, dict) else [])
             if is_first and isinstance(raw, dict) and raw.get("title"):
@@ -820,24 +919,21 @@ def build_unlimited_deep_audio_script(
         except Exception as exc:
             print(f"WARN: Topics script Part {part_no} failed: {exc}", file=sys.stderr)
 
-    # 2) Lallantop / Static GK Deep Explainer (chunked 10 per call so EVERY Lallantop is deeply explained!)
+    # 2) Lallantop / Static GK Deep Explainer (10 per call, crisp 12–16 turns/batch)
     lal_chunk_size = 10
     for i in range(0, len(lallantop), lal_chunk_size):
         chunk = lallantop[i : i + lal_chunk_size]
         part_no = (i // lal_chunk_size) + 1
         total_parts = (len(lallantop) + lal_chunk_size - 1) // lal_chunk_size
-        sec_lead = (
-            "Transition smoothly into the famous 'लल्लनटॉप सवाल' (Static GK Special) section from Sir's class!"
-            if part_no == 1
-            else "Continue smoothly through the next batch of Lallantop Static GK questions."
-        )
+        if part_no == 1:
+            chapters.append({"key": "lallantop", "label": "🔥 Lallantop", "turn_index": len(all_turns)})
+        cont = _continuity_instruction(all_turns, is_first=False, is_last=False)
         prompt = (
-            f"Date: {date_label} | Section: Lallantop Static GK — Part {part_no} of {total_parts}\n"
-            f"{sec_lead}\n\n"
-            f"Cover EVERY SINGLE one of these {len(chunk)} Lallantop questions & answers deeply in easy Hinglish:\n"
-            "- Ananya quizzes Aarav OR explains it clearly, gives the exact answer, adds why/background context + 1 extra related BPSSC/NCERT exam fact or trap warning wherever helpful.\n"
-            "- Use crisp memory tricks so students remember permanently. NO skipping!\n"
-            "- Aim for ~22 to 32 natural turns.\n\n"
+            f"Date: {date_label} | Section: Lallantop Static GK — Batch {part_no} of {total_parts}\n"
+            f"{cont}\n\n"
+            f"Cover EVERY SINGLE one of these {len(chunk)} Lallantop Q&As clearly in easy Hinglish (zero filler, zero skipping):\n"
+            "- Crisp question → exact answer + 1 line why/memory hook/exam trap.\n"
+            "- Aim for ~12 to 16 tight alternating turns.\n\n"
             f"LALLANTOP DATA:\n{json.dumps(chunk, ensure_ascii=False)}\n"
             "Return ONLY JSON: {\"dialogue\": [...]}"
         )
@@ -847,7 +943,7 @@ def build_unlimited_deep_audio_script(
                 prompt,
                 DEEP_AUDIO_SYSTEM_INSTRUCTION,
                 f"Deep Script Lallantop {part_no}/{total_parts}",
-                temperature=0.76,
+                temperature=0.72,
             )
             turns = gds.normalize_podcast_script((raw or {}).get("dialogue", []) if isinstance(raw, dict) else [])
             all_turns.extend(turns)
@@ -855,17 +951,20 @@ def build_unlimited_deep_audio_script(
         except Exception as exc:
             print(f"WARN: Lallantop script Part {part_no} failed: {exc}", file=sys.stderr)
 
-    # 3) Revision Points from Sir's Class (chunked 12 per call)
+    # 3) Revision Points from Sir's Class (12 per call, crisp 10–14 turns/batch)
     rev_chunk_size = 12
     for i in range(0, len(revisions), rev_chunk_size):
         chunk = revisions[i : i + rev_chunk_size]
         part_no = (i // rev_chunk_size) + 1
         total_parts = (len(revisions) + rev_chunk_size - 1) // rev_chunk_size
+        if part_no == 1:
+            chapters.append({"key": "revisions", "label": "🔁 Revisions", "turn_index": len(all_turns)})
+        cont = _continuity_instruction(all_turns, is_first=False, is_last=False)
         prompt = (
-            f"Date: {date_label} | Section: Class Revision Recap — Part {part_no} of {total_parts}\n"
-            "Transition smoothly into the rapid revision section covering every previous-day/static revision fact Sir recapped.\n"
-            f"Explain all {len(chunk)} points clearly in आसान भाषा with quick active-recall prompts and memory clues.\n"
-            "Aim for ~18 to 26 natural turns.\n\n"
+            f"Date: {date_label} | Section: Class Revision Recap — Batch {part_no} of {total_parts}\n"
+            f"{cont}\n\n"
+            f"Cover all {len(chunk)} revision points clearly in आसान भाषा with brisk active-recall memory clues.\n"
+            "Aim for ~10 to 14 tight alternating turns.\n\n"
             f"REVISION DATA:\n{json.dumps(chunk, ensure_ascii=False)}\n"
             "Return ONLY JSON: {\"dialogue\": [...]}"
         )
@@ -875,7 +974,7 @@ def build_unlimited_deep_audio_script(
                 prompt,
                 DEEP_AUDIO_SYSTEM_INSTRUCTION,
                 f"Deep Script Revision {part_no}/{total_parts}",
-                temperature=0.74,
+                temperature=0.70,
             )
             turns = gds.normalize_podcast_script((raw or {}).get("dialogue", []) if isinstance(raw, dict) else [])
             all_turns.extend(turns)
@@ -883,17 +982,20 @@ def build_unlimited_deep_audio_script(
         except Exception as exc:
             print(f"WARN: Revision script Part {part_no} failed: {exc}", file=sys.stderr)
 
-    # 4) Bihar Special Exam Links + Final Lightning Active-Recall Recap + Warm Outro
+    # 4) Bihar Special Exam Links + Final 8-Q Rapid-Fire Recap + Warm Outro
+    chapters.append({"key": "recap", "label": "🎯 Bihar & Quiz", "turn_index": len(all_turns)})
+    cont = _continuity_instruction(all_turns, is_first=False, is_last=True)
     topic_heads = [t.get("headline", "") for t in topics][:25]
     outro_prompt = (
         f"Date: {date_label} | Section: Bihar Special & BPSSC Exam Booster + Final Rapid-Fire Recap & Outro\n"
+        f"{cont}\n"
         f"Today's headlines: {json.dumps(topic_heads, ensure_ascii=False)}\n"
         f"Bihar mentions in class: {json.dumps(bihar_mentions, ensure_ascii=False)}\n\n"
-        "Wrap up the session with:\n"
-        "1) 3–4 high-yield **Bihar Special + BPSSC Daroga/BPSC expected facts** deeply explained in आसान भाषा (linked to today's topics or Bihar geography/history/polity/schemes).\n"
-        "2) A brisk **8-question lightning rapid-fire active-recall quiz** across the most important facts of the entire session (give a 1-beat pause/guess and reveal the answer cleanly).\n"
-        "3) A warm, motivating 2-line closing sign-off for tomorrow morning!\n"
-        "Aim for ~20 to 26 natural turns.\n"
+        "Wrap up the session seamlessly with:\n"
+        "1) 3 high-yield Bihar Special + BPSSC Daroga/BPSC expected facts in आसान भाषा.\n"
+        "2) A brisk 8-question lightning rapid-fire active-recall quiz across the whole class.\n"
+        "3) One warm, motivating 2-line closing sign-off ONLY in the last 2 turns!\n"
+        "Aim for ~16 to 20 tight alternating turns.\n"
         "Return ONLY JSON: {\"dialogue\": [...]}"
     )
     try:
@@ -902,7 +1004,7 @@ def build_unlimited_deep_audio_script(
             outro_prompt,
             DEEP_AUDIO_SYSTEM_INSTRUCTION,
             "Deep Script Bihar Booster & Recap",
-            temperature=0.80,
+            temperature=0.76,
         )
         turns = gds.normalize_podcast_script((raw or {}).get("dialogue", []) if isinstance(raw, dict) else [])
         all_turns.extend(turns)
@@ -910,7 +1012,15 @@ def build_unlimited_deep_audio_script(
     except Exception as exc:
         print(f"WARN: Outro script batch failed: {exc}", file=sys.stderr)
 
-    return clean_podcast_title(podcast_title, date_label), sanitize_tts_turns(all_turns)
+    cleaned_turns = enforce_turn_hygiene(all_turns)
+    # Re-map chapter turn indices proportionally after any merges
+    scale = (len(cleaned_turns) / len(all_turns)) if all_turns else 1.0
+    final_chapters = []
+    for ch in chapters:
+        idx = min(max(0, int(round(ch["turn_index"] * scale))), max(0, len(cleaned_turns) - 1))
+        if not final_chapters or idx > final_chapters[-1]["turn_index"]:
+            final_chapters.append({"key": ch["key"], "label": ch["label"], "turn_index": idx})
+    return clean_podcast_title(podcast_title, date_label), cleaned_turns, final_chapters
 
 
 def get_mp3_duration_label(mp3_path: Path, turn_count: int) -> str:
@@ -1061,12 +1171,12 @@ def main() -> None:
 
     print(f"[DIGEST] topics={topics_n} | extra_facts={extra_n} | lallantop={lal_n} | revisions={rev_n} | bihar={len(digest.get('bihar_mentions') or [])}")
 
-    # Step 2: Generate UNLIMITED deep easy-language Hinglish audio script (Ananya & Aarav)
-    podcast_title, tts_turns = build_unlimited_deep_audio_script(client, digest, date_label, episode["title"])
+    # Step 2: Generate seamless deep easy-language Hinglish audio script (Ananya & Aarav) + chapter markers
+    podcast_title, tts_turns, podcast_chapters = build_unlimited_deep_audio_script(client, digest, date_label, episode["title"])
     if not tts_turns:
         print("SAFE FALLBACK: Deep audio script returned empty. Keeping existing audio untouched.")
         return
-    print(f"[SCRIPT TOTAL] {len(tts_turns)} turns ready for audio synthesis!")
+    print(f"[SCRIPT TOTAL] {len(tts_turns)} turns, {len(podcast_chapters)} chapters ready for audio synthesis!")
 
     # Step 3: Synthesize full MP3 into a temp file, then atomically replace sets/latest_ca_podcast.mp3
     # (No duplicate dated MP3; previous day's audio stays safe if synthesis fails!)
@@ -1130,6 +1240,7 @@ def main() -> None:
         "podcast_title": podcast_title,
         "podcast_audio": podcast_audio_rel,
         "podcast_latest": podcast_audio_rel,
+        "podcast_chapters": podcast_chapters,
         "podcast_hosts": {
             "female": f"{gds.HOST_FEMALE} (Gemini 3.8 TTS — {gds.TTS_VOICE_FEMALE})",
             "male": f"{gds.HOST_MALE} (Gemini 3.8 TTS — {gds.TTS_VOICE_MALE})",

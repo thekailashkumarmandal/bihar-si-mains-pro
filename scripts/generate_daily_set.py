@@ -57,7 +57,7 @@ TTS_MODEL_CANDIDATES = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"]
 TTS_VOICE_FEMALE = "Leda"   # Youthful, bright study-partner energy
 TTS_VOICE_MALE = "Achird"   # Friendly, easy-going peer
 TTS_SAMPLE_RATE = 24000
-TTS_MP3_BITRATE = "64k"
+TTS_MP3_BITRATE = "48k"
 
 # 1) Daily 4 AM Mains Set Batches — EXACT BPSSC Post 1799 (27.05.2026 Mains) 10x10 = 100 Qs Blueprint
 # Subject totals: Polity 16, Science 15, Reasoning 15, History 14, Geography 14, Maths 12, CA 8, Bihar 4, Economy 2 = 100 Qs
@@ -991,7 +991,7 @@ def master_audio_to_mp3(
         concat_list = tmp_dir / "concat.txt"
         concat_list.write_text("\n".join(concat_lines), encoding="utf-8")
 
-        af_chain = "highpass=f=70,acompressor=threshold=-20dB:ratio=2.2:attack=15:release=180,loudnorm=I=-16:TP=-1.5:LRA=9"
+        af_chain = "highpass=f=70,acompressor=threshold=-20dB:ratio=2.2:attack=15:release=180,loudnorm=I=-16.5:TP=-2.0:LRA=9,alimiter=limit=0.75:level=false:attack=5:release=50"
         res = subprocess.run(
             [
                 ffmpeg_bin, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list),
