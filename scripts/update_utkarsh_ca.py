@@ -140,7 +140,7 @@ CRITICAL STYLE RULES (ZERO RUSHING, FULL DEPTH):
 1. Return ONLY a valid JSON object: {"title": "optional section title", "dialogue": [{"speaker": "female"|"male", "name": "Ananya"|"Aarav", "text": "clean Devanagari+English Hinglish spoken line", "style": "short 3-5 word tone cue"}]}.
 2. Explain EVERY single fact, extra fact, Lallantop, and revision point provided — NEVER skip, merge away, or rush any point! Give each topic 4 to 7 rich conversational turns so the concept is crystal clear in आसान भाषा.
 3. For EVERY topic, weave in 1–2 genuinely helpful EXTRA BPSSC Bihar SI / BPSC / NCERT / static GK / Bihar Special exam facts (Constitution Articles, Year, HQ, Geography, Historical link, Science principle, or common exam trap) clearly labelled naturally in speech ("और हाँ, दरोगा एग्जाम के लिए एक एक्स्ट्रा पॉइंट याद रखना...").
-4. Keep lines smooth to listen to (no markdown *, **, #, bullet symbols, URLs, or LaTeX $ signs; write numbers, years, and terms naturally for TTS speech — e.g. "24 रुपये", "CH4 मीथेन", "अनुच्छेद 19").
+4. Keep lines smooth to listen to (no markdown *, **, #, bullet symbols, URLs, or LaTeX $ signs; write numbers, years, and terms naturally for TTS speech — e.g. "24 रुपये", "CH4 मीथेन", "अनुच्छेद 19"). NEVER mix Devanagari and English letters inside the same word (always write pure Devanagari "अनन्या" and "आरव", NEVER "अनanya" or "आरav"); always write years cleanly like "2027" or "दो हज़ार सत्ताइस" (NEVER "दो साल सत्ताइस").
 5. No robotic "Welcome back to our podcast" filler inside middle sections — flow naturally like one continuous deep class revision!"""
 
 
@@ -701,6 +701,69 @@ def extract_full_class_from_youtube(client: Any, video_url: str, video_title: st
     return merged
 
 
+
+def clean_podcast_title(raw_title: str, date_label: str) -> str:
+    """Strip accidental '— Part 1' / '(Part 1 of N)' suffixes from multi-batch titles."""
+    t = str(raw_title or "").strip()
+    t = re.sub(r"\s*[—–\-|:]\s*Part\s*\d+(?:\s*(?:of|/)\s*\d+)?\s*$", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"\s*\(\s*Part\s*\d+(?:\s*(?:of|/)\s*\d+)?\s*\)\s*$", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"\s+Part\s*\d+(?:\s*(?:of|/)\s*\d+)?\s*$", "", t, flags=re.IGNORECASE)
+    t = t.strip(" —–-|:")
+    return t or f"Kumar Gaurav Sir Deep Audio Revision — {date_label}"
+
+
+def sanitize_hinglish_text(text: str) -> str:
+    """Fix mixed Devanagari+Latin glitches and spoken-year typos before TTS & script save."""
+    s = str(text or "").strip()
+    if not s:
+        return s
+    replacements = [
+        (r"अन\s*anya", "अनन्या"),
+        (r"अ\s*nanya", "अनन्या"),
+        (r"आर\s*av", "आरव"),
+        (r"आ\s*rav", "आरव"),
+        (r"दो\s+साल\s+सत्ताई?स", "दो हज़ार सत्ताइस"),
+        (r"दो\s+साल\s+छब्बीस", "दो हज़ार छब्बीस"),
+        (r"दो\s+साल\s+पच्चीस", "दो हज़ार पच्चीस"),
+        (r"दो\s+साल\s+अट्ठाई?स", "दो हज़ार अट्ठाइस"),
+    ]
+    for pat, rep in replacements:
+        s = re.sub(pat, rep, s, flags=re.IGNORECASE)
+    return re.sub(r"\s{2,}", " ", s).strip()
+
+
+def sanitize_tts_turns(turns: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    cleaned: List[Dict[str, str]] = []
+    for t in turns:
+        if not isinstance(t, dict):
+            continue
+        item = dict(t)
+        item["text"] = sanitize_hinglish_text(item.get("text", ""))
+        if item["text"]:
+            cleaned.append(item)
+    return cleaned
+
+
+def cleanup_previous_ca_files(sets_dir: Path) -> int:
+    """Remove all dated ca_podcast.mp3 and current_affairs.json files so only latest daily audio stays."""
+    removed = 0
+    for child in sorted(sets_dir.iterdir()):
+        if not child.is_dir():
+            continue
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", child.name):
+            continue
+        for fname in ("ca_podcast.mp3", "current_affairs.json"):
+            fpath = child / fname
+            if fpath.exists():
+                try:
+                    fpath.unlink()
+                    removed += 1
+                    print(f"[CLEANUP] Removed old CA file: {fpath.relative_to(sets_dir.parent)}")
+                except Exception as exc:
+                    print(f"[WARN] Could not remove {fpath}: {exc}", file=sys.stderr)
+    return removed
+
+
 def build_unlimited_deep_audio_script(
     client: Any,
     digest: Dict[str, Any],
@@ -751,7 +814,7 @@ def build_unlimited_deep_audio_script(
             )
             turns = gds.normalize_podcast_script((raw or {}).get("dialogue", []) if isinstance(raw, dict) else [])
             if is_first and isinstance(raw, dict) and raw.get("title"):
-                podcast_title = str(raw["title"]).strip()
+                podcast_title = clean_podcast_title(str(raw["title"]).strip(), date_label)
             all_turns.extend(turns)
             print(f"[SCRIPT] Topics Part {part_no}/{total_parts}: +{len(turns)} turns")
         except Exception as exc:
@@ -847,7 +910,7 @@ def build_unlimited_deep_audio_script(
     except Exception as exc:
         print(f"WARN: Outro script batch failed: {exc}", file=sys.stderr)
 
-    return podcast_title, all_turns
+    return clean_podcast_title(podcast_title, date_label), sanitize_tts_turns(all_turns)
 
 
 def get_mp3_duration_label(mp3_path: Path, turn_count: int) -> str:
@@ -1005,18 +1068,33 @@ def main() -> None:
         return
     print(f"[SCRIPT TOTAL] {len(tts_turns)} turns ready for audio synthesis!")
 
-    # Step 3: Synthesize full MP3 (Gemini 3.8 Flash TTS -> Lite -> edge-tts fallback)
+    # Step 3: Synthesize full MP3 into a temp file, then atomically replace sets/latest_ca_podcast.mp3
+    # (No duplicate dated MP3; previous day's audio stays safe if synthesis fails!)
+    gds.SETS_DIR.mkdir(parents=True, exist_ok=True)
     day_dir = gds.SETS_DIR / date_str
-    day_dir.mkdir(parents=True, exist_ok=True)
-    day_mp3 = day_dir / "ca_podcast.mp3"
-    ok_audio = gds.synthesize_ca_podcast(tts_turns, day_mp3, gds.LATEST_PODCAST_FILE, api_key=api_key)
-    if not ok_audio or not day_mp3.exists():
+    tmp_mp3 = gds.SETS_DIR / ".tmp_latest_ca_podcast.mp3"
+    try:
+        if tmp_mp3.exists():
+            tmp_mp3.unlink()
+        ok_audio = gds.synthesize_ca_podcast(tts_turns, tmp_mp3, gds.LATEST_PODCAST_FILE, api_key=api_key)
+    finally:
+        if tmp_mp3.exists():
+            try:
+                tmp_mp3.unlink()
+            except Exception:
+                pass
+
+    if not ok_audio or not gds.LATEST_PODCAST_FILE.exists():
         print("SAFE FALLBACK: MP3 synthesis failed. Keeping previous audio untouched.")
         return
 
-    dur_label = get_mp3_duration_label(day_mp3, len(tts_turns))
-    size_mb = day_mp3.stat().st_size / (1024 * 1024)
-    podcast_audio_rel = f"sets/{date_str}/ca_podcast.mp3"
+    # Auto-remove ALL previous days' dated CA audio & JSON files (daily-replace mode!)
+    removed_n = cleanup_previous_ca_files(gds.SETS_DIR)
+    print(f"[RETENTION] Daily-replace active: kept ONLY sets/latest_ca_podcast.mp3 (removed {removed_n} old CA files).")
+
+    dur_label = get_mp3_duration_label(gds.LATEST_PODCAST_FILE, len(tts_turns))
+    size_mb = gds.LATEST_PODCAST_FILE.stat().st_size / (1024 * 1024)
+    podcast_audio_rel = "sets/latest_ca_podcast.mp3"
     podcast_script = [
         {"speaker": t["speaker"], "name": t["name"], "text": t["text"]}
         for t in tts_turns
@@ -1032,7 +1110,7 @@ def main() -> None:
         "size_mb": round(size_mb, 2),
     }
 
-    # Step 4: Save clean audio-only CA JSON (notes: [], questions: [])
+    # Step 4: Save ONLY today's latest CA audio metadata (previous day removed automatically!)
     ca_day_entry: Dict[str, Any] = {
         "date": date_str,
         "date_label": date_label,
@@ -1051,7 +1129,7 @@ def main() -> None:
         "questions": [],
         "podcast_title": podcast_title,
         "podcast_audio": podcast_audio_rel,
-        "podcast_latest": "sets/latest_ca_podcast.mp3",
+        "podcast_latest": podcast_audio_rel,
         "podcast_hosts": {
             "female": f"{gds.HOST_FEMALE} (Gemini 3.8 TTS — {gds.TTS_VOICE_FEMALE})",
             "male": f"{gds.HOST_MALE} (Gemini 3.8 TTS — {gds.TTS_VOICE_MALE})",
@@ -1059,31 +1137,28 @@ def main() -> None:
         "podcast_script": podcast_script,
     }
 
-    (day_dir / "current_affairs.json").write_text(
-        json.dumps(ca_day_entry, ensure_ascii=False), encoding="utf-8"
-    )
     gds.CA_LATEST_FILE.write_text(
         json.dumps(ca_day_entry, ensure_ascii=False), encoding="utf-8"
     )
-
-    ca_archive = gds.load_json(gds.CA_ARCHIVE_FILE, [])
-    ca_archive = [d for d in ca_archive if d.get("date") != date_str]
-    ca_archive.insert(0, ca_day_entry)
+    # Daily-replace: keep ONLY the latest day in ca_archive.json (previous days removed!)
     gds.CA_ARCHIVE_FILE.write_text(
-        json.dumps(ca_archive, ensure_ascii=False), encoding="utf-8"
+        json.dumps([ca_day_entry], ensure_ascii=False), encoding="utf-8"
     )
 
     manifest = gds.load_json(gds.ARCHIVE_MANIFEST_FILE, [])
     updated_m = False
     for m in manifest:
         if m.get("date") == date_str:
-            m["ca_file"] = f"sets/{date_str}/current_affairs.json"
+            m["ca_file"] = "sets/ca_latest.json"
             m["podcast_file"] = podcast_audio_rel
             m["ca_notes_count"] = 0
             m["ca_mcq_count"] = 0
             m["ca_source"] = "utkarsh_kumar_gaurav_audio"
             updated_m = True
-            break
+        else:
+            # Clear stale CA/podcast paths on older dates since old CA files are removed
+            m["ca_file"] = ""
+            m["podcast_file"] = ""
     if not updated_m:
         manifest.insert(
             0,
@@ -1094,7 +1169,7 @@ def main() -> None:
                 "folder": f"sets/{date_str}",
                 "mains_file": f"sets/{date_str}/mains_set_100q.json" if (day_dir / "mains_set_100q.json").exists() else "",
                 "section_file": "",
-                "ca_file": f"sets/{date_str}/current_affairs.json",
+                "ca_file": "sets/ca_latest.json",
                 "podcast_file": podcast_audio_rel,
                 "mains_count": 0,
                 "section_count": 0,
