@@ -25,6 +25,7 @@ import datetime
 import json
 import os
 import re
+import signal
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -41,7 +42,12 @@ import generate_daily_set as gds  # noqa: E402
 UTKARSH_CHANNEL_ID = "UCLuBF4Xr1-BIpcpFFm7zp7w"
 UTKARSH_RSS_URL = f"https://www.youtube.com/feeds/videos.xml?channel_id={UTKARSH_CHANNEL_ID}"
 
-VIDEO_MODEL_CANDIDATES = ["gemini-helium", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+# Separate model preference order from 4:00 AM Mains Set so 8:45 AM CA never exhausts
+# gemini-helium's 20 req/day Free Tier quota.
+VIDEO_MODEL_CANDIDATES = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-helium"]
+TEXT_MODEL_CANDIDATES = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-helium"]
+EXHAUSTED_MODELS = set()
+
 # 3 overlapping 40-min windows cover up to 2h 05m without hitting single-call audio limits.
 VIDEO_SEGMENTS = [
     ("0s", "2400s", "Part 1 (00:00-40:00)"),
@@ -305,6 +311,91 @@ def build_video_part(video_url: str, start_offset: Optional[str] = None, end_off
     return types.Part(**kwargs)
 
 
+def _is_daily_quota_error(err_s: str) -> bool:
+    low = (err_s or "").lower()
+    return (
+        "perday" in low
+        or "requests per day" in low
+        or "limit: 20" in low
+        or ("resource_exhausted" in low and "retry in" in low and "h" in low)
+    )
+
+
+def _call_with_alarm(timeout_sec: int, fn):
+    """Hard wall-clock guard so a stalled HTTP call cannot hang a GitHub Actions job."""
+    if not hasattr(signal, "SIGALRM"):
+        return fn()
+
+    def _handler(signum, frame):
+        raise TimeoutError(f"Gemini request timed out after {timeout_sec}s")
+
+    old_handler = signal.signal(signal.SIGALRM, _handler)
+    signal.alarm(timeout_sec)
+    try:
+        return fn()
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old_handler)
+
+
+def call_utkarsh_gemini_json(
+    client: Any,
+    prompt: str,
+    system_inst: str,
+    label: str,
+    temperature: float = 0.5,
+    timeout_sec: int = 180,
+) -> Any:
+    from google.genai import types
+
+    local_unavailable = set()
+    for attempt in range(1, 7):
+        avail = [m for m in TEXT_MODEL_CANDIDATES if m not in EXHAUSTED_MODELS and m not in local_unavailable]
+        if not avail:
+            break
+        model_to_use = avail[0]
+        try:
+            cfg_kwargs: Dict[str, Any] = {
+                "system_instruction": system_inst,
+                "response_mime_type": "application/json",
+                "temperature": temperature,
+                "max_output_tokens": 65536,
+            }
+            if hasattr(types, "ThinkingConfig"):
+                try:
+                    cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level="medium")
+                except Exception:
+                    pass
+            resp = _call_with_alarm(
+                timeout_sec,
+                lambda: client.models.generate_content(
+                    model=model_to_use,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(**cfg_kwargs),
+                ),
+            )
+            return gds.safe_parse_json(resp.text)
+        except Exception as exc:
+            err_s = str(exc)
+            if "404" in err_s or "NOT_FOUND" in err_s:
+                EXHAUSTED_MODELS.add(model_to_use)
+                print(f"[{label}] Model {model_to_use} not found (404), switching immediately...", file=sys.stderr)
+                continue
+            if "429" in err_s and _is_daily_quota_error(err_s):
+                EXHAUSTED_MODELS.add(model_to_use)
+                print(f"[{label}] Model {model_to_use} hit daily quota (429), switching immediately...", file=sys.stderr)
+                continue
+            if "429" in err_s:
+                local_unavailable.add(model_to_use)
+                print(f"[{label}] Model {model_to_use} rate-limited (429), switching model & waiting 6s...", file=sys.stderr)
+                time.sleep(6)
+                continue
+            wait_s = min(30, 6 * attempt)
+            print(f"[{label}] Attempt {attempt} ({model_to_use}) failed: {exc} | Retrying in {wait_s}s...", file=sys.stderr)
+            time.sleep(wait_s)
+    raise RuntimeError(f"Failed after retries: {label}")
+
+
 def call_gemini_video_json(
     client: Any,
     video_url: str,
@@ -316,15 +407,15 @@ def call_gemini_video_json(
 ) -> Any:
     from google.genai import types
 
-    unavailable_models = set()
+    local_unavailable = set()
     video_part = build_video_part(video_url, start_offset=start_offset, end_offset=end_offset)
     contents = [video_part, prompt]
 
-    for attempt in range(1, 5):
-        avail = [m for m in VIDEO_MODEL_CANDIDATES if m not in unavailable_models]
+    for attempt in range(1, 6):
+        avail = [m for m in VIDEO_MODEL_CANDIDATES if m not in EXHAUSTED_MODELS and m not in local_unavailable]
         if not avail:
             break
-        model_to_use = avail[(attempt - 1) % len(avail)]
+        model_to_use = avail[0]
         try:
             cfg_kwargs: Dict[str, Any] = {
                 "system_instruction": system_inst,
@@ -337,19 +428,31 @@ def call_gemini_video_json(
                     cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level="low")
                 except Exception:
                     pass
-            resp = client.models.generate_content(
-                model=model_to_use,
-                contents=contents,
-                config=types.GenerateContentConfig(**cfg_kwargs),
+            resp = _call_with_alarm(
+                210,
+                lambda: client.models.generate_content(
+                    model=model_to_use,
+                    contents=contents,
+                    config=types.GenerateContentConfig(**cfg_kwargs),
+                ),
             )
             return gds.safe_parse_json(resp.text)
         except Exception as exc:
             err_s = str(exc)
             if "404" in err_s or "NOT_FOUND" in err_s:
-                unavailable_models.add(model_to_use)
-                print(f"[{label}] Model {model_to_use} not available (404), trying next...", file=sys.stderr)
+                EXHAUSTED_MODELS.add(model_to_use)
+                print(f"[{label}] Model {model_to_use} not available (404), switching immediately...", file=sys.stderr)
                 continue
-            wait_s = min(40, 8 * attempt)
+            if "429" in err_s and _is_daily_quota_error(err_s):
+                EXHAUSTED_MODELS.add(model_to_use)
+                print(f"[{label}] Model {model_to_use} hit daily quota (429), switching immediately...", file=sys.stderr)
+                continue
+            if "429" in err_s:
+                local_unavailable.add(model_to_use)
+                print(f"[{label}] Model {model_to_use} rate-limited (429), trying next in 6s...", file=sys.stderr)
+                time.sleep(6)
+                continue
+            wait_s = min(30, 8 * attempt)
             print(f"[{label}] Attempt {attempt} ({model_to_use}) failed: {exc} | Waiting {wait_s}s...", file=sys.stderr)
             time.sleep(wait_s)
     raise RuntimeError(f"Video analysis failed for {label}")
@@ -516,7 +619,7 @@ def generate_smart_mix_notes(
         "Every note MUST include 'title', 'oneliner', 'points' (2-4 crisp facts), and 'memory_trick'.\n"
         "Return ONLY the JSON object with key 'notes'."
     )
-    raw = gds.call_gemini_json(
+    raw = call_utkarsh_gemini_json(
         client,
         prompt,
         SMART_MIX_NOTES_SYSTEM,
@@ -606,22 +709,22 @@ def generate_smart_mix_questions(
     collected: List[Dict[str, Any]] = []
     seen_stems = set()
 
-    # Batch 1+: Full Class CA topics (chunked in groups of 6 topics so JSON never truncates)
+    # Full Class CA topics (chunked in groups of 13 -> ~2 calls total with 65K output tokens)
     topics = digest.get("topics") or []
-    topic_chunk_size = 6
+    topic_chunk_size = 13
     for i in range(0, len(topics), topic_chunk_size):
         chunk = topics[i : i + topic_chunk_size]
         part_no = (i // topic_chunk_size) + 1
         prompt = (
             f"Today's Date: {date_label} | Source: {video_title}\n"
             f"Create BPSSC Bihar SI Mains & BPSC bilingual (hi + en) MCQs covering EVERY topic and important sub-fact below.\n"
-            f"Generate 1 to 2 sharp MCQs per topic (total ~{max(len(chunk), len(chunk) + 2)} to {len(chunk) * 2} Qs — cover 100% of key facts, no omissions!).\n"
+            f"Generate 1 to 2 sharp MCQs per topic (total ~{len(chunk)} to {min(26, len(chunk) * 2)} Qs — cover 100% of key facts, no omissions!).\n"
             f"Mix standard_mcq, multi_statement, match_columns, and assertion_reason where appropriate. Set ca_tag='class_ca', subject='ca'.\n"
             f"Topics batch {part_no}:\n{json.dumps(chunk, ensure_ascii=False)}\n"
             "Return ONLY a valid JSON array."
         )
         try:
-            raw = gds.call_gemini_json(
+            raw = call_utkarsh_gemini_json(
                 client,
                 prompt,
                 SMART_MIX_MCQ_SYSTEM,
@@ -633,9 +736,9 @@ def generate_smart_mix_questions(
         except Exception as exc:
             print(f"WARN: Class CA MCQ Batch {part_no} failed: {exc}", file=sys.stderr)
 
-    # Lallantop / Static GK revision points (chunked in groups of 10)
+    # Lallantop / Static GK revision points (chunked in groups of 20 -> ~2 calls total)
     lallantop = digest.get("lallantop") or []
-    lal_chunk_size = 10
+    lal_chunk_size = 20
     for i in range(0, len(lallantop), lal_chunk_size):
         chunk = lallantop[i : i + lal_chunk_size]
         part_no = (i // lal_chunk_size) + 1
@@ -648,7 +751,7 @@ def generate_smart_mix_questions(
             "Return ONLY a valid JSON array."
         )
         try:
-            raw = gds.call_gemini_json(
+            raw = call_utkarsh_gemini_json(
                 client,
                 prompt,
                 SMART_MIX_MCQ_SYSTEM,
@@ -660,7 +763,7 @@ def generate_smart_mix_questions(
         except Exception as exc:
             print(f"WARN: Lallantop MCQ Batch {part_no} failed: {exc}", file=sys.stderr)
 
-    # Bihar Special (2-3 Qs) + Special BPSSC/BPSC/NCERT Exam-Angle Additions (3-5 Qs)
+    # Bihar Special (3 Qs) + Special BPSSC/BPSC/NCERT Exam-Angle Additions (4 Qs)
     topic_headlines = [t.get("headline", "") for t in topics][:20]
     bihar_mentions = digest.get("bihar_mentions") or []
     addon_prompt = (
@@ -672,7 +775,7 @@ def generate_smart_mix_questions(
         "Return ONLY a valid JSON array of 7 objects."
     )
     try:
-        raw = gds.call_gemini_json(
+        raw = call_utkarsh_gemini_json(
             client,
             addon_prompt,
             SMART_MIX_MCQ_SYSTEM,
@@ -873,7 +976,7 @@ def main() -> None:
             f"{json.dumps(notes_digest, ensure_ascii=False)}\n"
             "Return ONLY the JSON object with keys 'title' and 'dialogue'."
         )
-        pod_raw = gds.call_gemini_json(
+        pod_raw = call_utkarsh_gemini_json(
             client,
             podcast_prompt,
             gds.PODCAST_SYSTEM_INSTRUCTION,
