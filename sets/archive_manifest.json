@@ -6,8 +6,8 @@
     "folder": "sets/2027-01-02",
     "mains_file": "sets/2027-01-02/mains_set_100q.json",
     "section_file": "",
-    "ca_file": "sets/2027-01-02/current_affairs.json",
-    "podcast_file": "sets/2027-01-02/ca_podcast.mp3",
+    "ca_file": "sets/ca_latest.json",
+    "podcast_file": "sets/latest_ca_podcast.mp3",
     "mains_count": 100,
     "section_count": 0,
     "section_by_subject": {},
@@ -22,8 +22,8 @@
     "folder": "sets/2027-01-01",
     "mains_file": "sets/2027-01-01/mains_set_100q.json",
     "section_file": "",
-    "ca_file": "sets/2027-01-01/current_affairs.json",
-    "podcast_file": "sets/2027-01-01/ca_podcast.mp3",
+    "ca_file": "",
+    "podcast_file": "",
     "mains_count": 100,
     "section_count": 0,
     "section_by_subject": {},
@@ -37,8 +37,8 @@
     "folder": "sets/2026-12-31",
     "mains_file": "sets/2026-12-31/mains_set_100q.json",
     "section_file": "",
-    "ca_file": "sets/2026-12-31/current_affairs.json",
-    "podcast_file": "sets/2026-12-31/ca_podcast.mp3",
+    "ca_file": "",
+    "podcast_file": "",
     "mains_count": 100,
     "section_count": 0,
     "section_by_subject": {},
@@ -52,8 +52,8 @@
     "folder": "sets/2026-12-29",
     "mains_file": "sets/2026-12-29/mains_set_100q.json",
     "section_file": "",
-    "ca_file": "sets/2026-12-29/current_affairs.json",
-    "podcast_file": "sets/2026-12-29/ca_podcast.mp3",
+    "ca_file": "",
+    "podcast_file": "",
     "mains_count": 100,
     "section_count": 0,
     "section_by_subject": {},
@@ -67,8 +67,8 @@
     "folder": "sets/2026-12-28",
     "mains_file": "sets/2026-12-28/mains_set_100q.json",
     "section_file": "sets/2026-12-28/section_wise_set.json",
-    "ca_file": "sets/2026-12-28/current_affairs.json",
-    "podcast_file": "sets/2026-12-28/ca_podcast.mp3",
+    "ca_file": "",
+    "podcast_file": "",
     "mains_count": 100,
     "section_count": 120,
     "section_by_subject": {
@@ -90,7 +90,7 @@
     "folder": "sets/2026-12-27",
     "mains_file": "sets/2026-12-27/mains_set_100q.json",
     "section_file": "sets/2026-12-27/section_wise_set.json",
-    "ca_file": "sets/2026-12-27/current_affairs.json",
+    "ca_file": "",
     "mains_count": 100,
     "section_count": 138,
     "section_by_subject": {
@@ -104,7 +104,8 @@
       "reasoning": 10
     },
     "ca_notes_count": 8,
-    "ca_mcq_count": 10
+    "ca_mcq_count": 10,
+    "podcast_file": ""
   },
   {
     "date": "2026-12-26",
@@ -113,7 +114,7 @@
     "folder": "sets/2026-12-26",
     "mains_file": "sets/2026-12-26/mains_set_100q.json",
     "section_file": "sets/2026-12-26/section_wise_set.json",
-    "ca_file": "sets/2026-12-26/current_affairs.json",
+    "ca_file": "",
     "mains_count": 100,
     "section_count": 140,
     "section_by_subject": {
@@ -127,7 +128,8 @@
       "reasoning": 10
     },
     "ca_notes_count": 8,
-    "ca_mcq_count": 10
+    "ca_mcq_count": 10,
+    "podcast_file": ""
   },
   {
     "date": "2026-12-25",
@@ -136,7 +138,7 @@
     "folder": "sets/2026-12-25",
     "mains_file": "sets/2026-12-25/mains_set_100q.json",
     "section_file": "sets/2026-12-25/section_wise_set.json",
-    "ca_file": "sets/2026-12-25/current_affairs.json",
+    "ca_file": "",
     "mains_count": 100,
     "section_count": 140,
     "section_by_subject": {
@@ -150,7 +152,8 @@
       "reasoning": 10
     },
     "ca_notes_count": 8,
-    "ca_mcq_count": 10
+    "ca_mcq_count": 10,
+    "podcast_file": ""
   },
   {
     "date": "2026-12-24",
@@ -159,7 +162,7 @@
     "folder": "sets/2026-12-24",
     "mains_file": "sets/2026-12-24/mains_set_100q.json",
     "section_file": "sets/2026-12-24/section_wise_set.json",
-    "ca_file": "sets/2026-12-24/current_affairs.json",
+    "ca_file": "",
     "mains_count": 100,
     "section_count": 140,
     "section_by_subject": {
@@ -173,6 +176,7 @@
       "reasoning": 10
     },
     "ca_notes_count": 8,
-    "ca_mcq_count": 10
+    "ca_mcq_count": 10,
+    "podcast_file": ""
   }
 ]
