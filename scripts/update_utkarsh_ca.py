@@ -344,7 +344,7 @@ def call_utkarsh_gemini_json(
     system_inst: str,
     label: str,
     temperature: float = 0.5,
-    timeout_sec: int = 180,
+    timeout_sec: int = 110,
 ) -> Any:
     from google.genai import types
 
@@ -352,7 +352,12 @@ def call_utkarsh_gemini_json(
     for attempt in range(1, 7):
         avail = [m for m in TEXT_MODEL_CANDIDATES if m not in EXHAUSTED_MODELS and m not in local_unavailable]
         if not avail:
-            break
+            # Allow one more round over non-exhausted models after a brief pause
+            if len([m for m in TEXT_MODEL_CANDIDATES if m not in EXHAUSTED_MODELS]) == 0:
+                break
+            local_unavailable.clear()
+            time.sleep(10)
+            avail = [m for m in TEXT_MODEL_CANDIDATES if m not in EXHAUSTED_MODELS]
         model_to_use = avail[0]
         try:
             cfg_kwargs: Dict[str, Any] = {
@@ -363,7 +368,7 @@ def call_utkarsh_gemini_json(
             }
             if hasattr(types, "ThinkingConfig"):
                 try:
-                    cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level="medium")
+                    cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level="low")
                 except Exception:
                     pass
             resp = _call_with_alarm(
@@ -385,13 +390,13 @@ def call_utkarsh_gemini_json(
                 EXHAUSTED_MODELS.add(model_to_use)
                 print(f"[{label}] Model {model_to_use} hit daily quota (429), switching immediately...", file=sys.stderr)
                 continue
-            if "429" in err_s:
+            if any(k in err_s for k in ("429", "503", "UNAVAILABLE", "timed out", "DEADLINE_EXCEEDED")):
                 local_unavailable.add(model_to_use)
-                print(f"[{label}] Model {model_to_use} rate-limited (429), switching model & waiting 6s...", file=sys.stderr)
-                time.sleep(6)
+                print(f"[{label}] Attempt {attempt} ({model_to_use}) transient error, switching model in 3s: {err_s[:160]}", file=sys.stderr)
+                time.sleep(3)
                 continue
-            wait_s = min(30, 6 * attempt)
-            print(f"[{label}] Attempt {attempt} ({model_to_use}) failed: {exc} | Retrying in {wait_s}s...", file=sys.stderr)
+            wait_s = min(20, 5 * attempt)
+            print(f"[{label}] Attempt {attempt} ({model_to_use}) failed: {err_s[:220]} | Retrying in {wait_s}s...", file=sys.stderr)
             time.sleep(wait_s)
     raise RuntimeError(f"Failed after retries: {label}")
 
@@ -414,7 +419,11 @@ def call_gemini_video_json(
     for attempt in range(1, 6):
         avail = [m for m in VIDEO_MODEL_CANDIDATES if m not in EXHAUSTED_MODELS and m not in local_unavailable]
         if not avail:
-            break
+            if len([m for m in VIDEO_MODEL_CANDIDATES if m not in EXHAUSTED_MODELS]) == 0:
+                break
+            local_unavailable.clear()
+            time.sleep(8)
+            avail = [m for m in VIDEO_MODEL_CANDIDATES if m not in EXHAUSTED_MODELS]
         model_to_use = avail[0]
         try:
             cfg_kwargs: Dict[str, Any] = {
@@ -429,7 +438,7 @@ def call_gemini_video_json(
                 except Exception:
                     pass
             resp = _call_with_alarm(
-                210,
+                180,
                 lambda: client.models.generate_content(
                     model=model_to_use,
                     contents=contents,
@@ -447,13 +456,13 @@ def call_gemini_video_json(
                 EXHAUSTED_MODELS.add(model_to_use)
                 print(f"[{label}] Model {model_to_use} hit daily quota (429), switching immediately...", file=sys.stderr)
                 continue
-            if "429" in err_s:
+            if any(k in err_s for k in ("429", "503", "UNAVAILABLE", "timed out", "DEADLINE_EXCEEDED")):
                 local_unavailable.add(model_to_use)
-                print(f"[{label}] Model {model_to_use} rate-limited (429), trying next in 6s...", file=sys.stderr)
-                time.sleep(6)
+                print(f"[{label}] Attempt {attempt} ({model_to_use}) transient error, switching model in 4s: {err_s[:160]}", file=sys.stderr)
+                time.sleep(4)
                 continue
-            wait_s = min(30, 8 * attempt)
-            print(f"[{label}] Attempt {attempt} ({model_to_use}) failed: {exc} | Waiting {wait_s}s...", file=sys.stderr)
+            wait_s = min(20, 6 * attempt)
+            print(f"[{label}] Attempt {attempt} ({model_to_use}) failed: {err_s[:220]} | Waiting {wait_s}s...", file=sys.stderr)
             time.sleep(wait_s)
     raise RuntimeError(f"Video analysis failed for {label}")
 
