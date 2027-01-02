@@ -3194,24 +3194,20 @@ async function launchDatedMainsSet(dateStr, mode) {
 
 function getCaArchiveList() {
   const list = Array.isArray(hostedCaArchive) ? hostedCaArchive.filter(d => d && d.date) : [];
+  if (list.length > 0) return list;
   const builtInCaQs = BUILTIN_QUESTIONS.filter(q => q.subject === 'ca');
-  const hasBuiltInDate = list.some(d => d.date === '2026-12-27');
-  if (!hasBuiltInDate) {
-    return [
-      ...list,
-      {
-        date: '2026-12-27',
-        date_label: '27 Dec 2026 (Built-in PIB + CA)',
-        notes: CURRENT_AFFAIRS_DATA,
-        questions: builtInCaQs,
-        podcast_title: 'Daily Study Group Audio Quiz (Ananya & Aarav)',
-        podcast_audio: 'sets/latest_ca_podcast.mp3',
-        podcast_latest: 'sets/latest_ca_podcast.mp3',
-        podcast_script: DEFAULT_CA_PODCAST_SCRIPT
-      }
-    ];
-  }
-  return list;
+  return [
+    {
+      date: '2026-12-27',
+      date_label: '27 Dec 2026 (Built-in Sample)',
+      notes: CURRENT_AFFAIRS_DATA,
+      questions: builtInCaQs,
+      podcast_title: 'Daily Study Group Audio Quiz (Ananya & Aarav)',
+      podcast_audio: 'sets/latest_ca_podcast.mp3',
+      podcast_latest: 'sets/latest_ca_podcast.mp3',
+      podcast_script: DEFAULT_CA_PODCAST_SCRIPT
+    }
+  ];
 }
 
 // ============================================================
@@ -9053,7 +9049,8 @@ function renderCaView(container) {
   const isUtkarsh = !!srcVideo || (activeDay && activeDay.source === 'utkarsh_kumar_gaurav');
 
   const podcastSourceDay = activeDay || archiveDays[0] || {};
-  const podcastAudioUrl = podcastSourceDay.podcast_audio || podcastSourceDay.podcast_latest || 'sets/latest_ca_podcast.mp3';
+  const podcastAudioBase = podcastSourceDay.podcast_audio || podcastSourceDay.podcast_latest || 'sets/latest_ca_podcast.mp3';
+  const podcastAudioUrl = podcastAudioBase + (podcastAudioBase.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(podcastSourceDay.date || 'latest');
   const podcastScript = (Array.isArray(podcastSourceDay.podcast_script) && podcastSourceDay.podcast_script.length)
     ? podcastSourceDay.podcast_script
     : DEFAULT_CA_PODCAST_SCRIPT;
@@ -9179,14 +9176,14 @@ function renderCaView(container) {
         </div>
       </div>
 
-      <!-- Date-wise Audio Archive Strip -->
+      <!-- Daily Live Audio Status / Strip -->
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5">
-        <div class="flex items-center justify-between mb-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span class="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <i data-lucide="headphones" class="w-3.5 h-3.5 text-brand-600"></i>
-            Daily Audio Archive (${archiveDays.length} ${archiveDays.length === 1 ? 'Session' : 'Sessions'})
+            ${archiveDays.length === 1 ? 'Today\'s Live Daily Audio (Auto-Replace Mode)' : `Daily Audio Sessions (${archiveDays.length})`}
           </span>
-          <span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">Auto-updates 8:45 AM IST</span>
+          <span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">Auto-updates 8:45 AM IST • Previous day auto-removed</span>
         </div>
         <div id="caDateBar" class="ca-pill-track flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           <span class="ca-pill-slider ca-pill-slider--date" aria-hidden="true"></span>
@@ -9371,7 +9368,8 @@ function renderCaView(container) {
     const nextHeading = nextDay.date_label || 'Daily Class Audio';
     const nextSrcVideo = (nextDay.source_video && nextDay.source_video.url) ? nextDay.source_video : null;
     const nextIsUtkarsh = !!nextSrcVideo || nextDay.source === 'utkarsh_kumar_gaurav';
-    const nextAudio = './' + (nextDay.podcast_audio || nextDay.podcast_latest || 'sets/latest_ca_podcast.mp3');
+    const nextAudioBase = nextDay.podcast_audio || nextDay.podcast_latest || 'sets/latest_ca_podcast.mp3';
+    const nextAudio = './' + nextAudioBase + (nextAudioBase.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(nextDay.date || 'latest');
     const nextTitle = nextDay.podcast_title || `Daily Deep Class Audio — ${nextHeading}`;
     const nextDurHint = (nextDay.coverage_summary && nextDay.coverage_summary.duration_text)
       ? nextDay.coverage_summary.duration_text
