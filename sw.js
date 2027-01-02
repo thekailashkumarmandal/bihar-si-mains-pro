@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bihar-si-pro-v5';
+const CACHE_NAME = 'bihar-si-pro-v6';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

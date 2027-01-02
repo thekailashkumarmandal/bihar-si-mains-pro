@@ -8215,6 +8215,12 @@ function getCaCategoryBadge(cat) {
   if (cat === 'pib_national') {
     return { label: '🏛️ PIB National', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60' };
   }
+  if (cat === 'lallantop') {
+    return { label: '🔥 Lallantop GK', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60' };
+  }
+  if (cat === 'exam_special') {
+    return { label: '🎯 Exam Special', cls: 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/40 dark:text-fuchsia-300 border border-fuchsia-200 dark:border-fuchsia-800/60' };
+  }
   if (cat === 'bihar') {
     return { label: 'Bihar Special', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' };
   }
@@ -8842,14 +8848,17 @@ function renderCaView(container) {
   );
 
   const caQuestions = isAllDates
-    ? archiveDays.flatMap(d => d.questions || [])
-    : ((activeDay && activeDay.questions && activeDay.questions.length)
-        ? activeDay.questions
-        : BUILTIN_QUESTIONS.filter(q => q.subject === 'ca'));
+    ? archiveDays.flatMap(d => (Array.isArray(d.questions) ? d.questions : []))
+    : (activeDay && Array.isArray(activeDay.questions) ? activeDay.questions : []);
 
   const headingLabel = isAllDates
     ? `All Saved Notes (${archiveDays.length} Days)`
     : (activeDay ? activeDay.date_label : 'Daily Current Affairs');
+
+  const srcVideo = (!isAllDates && activeDay && activeDay.source_video && activeDay.source_video.url)
+    ? activeDay.source_video
+    : null;
+  const isUtkarsh = !!srcVideo || (!isAllDates && activeDay && activeDay.source === 'utkarsh_kumar_gaurav');
 
   const podcastSourceDay = activeDay || archiveDays[0] || {};
   const podcastAudioUrl = podcastSourceDay.podcast_audio || podcastSourceDay.podcast_latest || 'sets/latest_ca_podcast.mp3';
@@ -8893,15 +8902,19 @@ function renderCaView(container) {
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                  <span class="w-1.5 h-1.5 rounded-full bg-rose-500 live-dot-breath"></span> LIVE PIB + CA RADAR
+                <span id="caSourceBadge" class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${isUtkarsh ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'}">
+                  <span class="w-1.5 h-1.5 rounded-full ${isUtkarsh ? 'bg-amber-500' : 'bg-rose-500'} live-dot-breath"></span> ${isUtkarsh ? '🌿 UTKARSH • KUMAR GAURAV SIR' : 'LIVE PIB + CA RADAR'}
                 </span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">10 Bilingual Notes + Memory Tricks</span>
+                <span id="caNotesCountBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">${rawNotes.length} Bilingual Notes + Memory Tricks</span>
+                <a id="caSourceLink" href="${srcVideo ? escapeHtml(srcVideo.url) : '#'}" target="_blank" rel="noopener noreferrer" class="${srcVideo ? 'inline-flex' : 'hidden'} items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 hover:opacity-85">▶️ Watch Class</a>
               </div>
-              <h2 id="caHeadingTitle" class="text-lg font-extrabold truncate">Daily PIB & Current Affairs — ${escapeHtml(headingLabel)}</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Roz 10 PIB + Bihar + National notes (with yaad rakhne ki trick) aur Interactive Audio Quiz auto-update hota hai.</p>
+              <h2 id="caHeadingTitle" class="text-lg font-extrabold truncate">${isUtkarsh ? 'Utkarsh Smart Mix CA' : 'Daily PIB & Current Affairs'} — ${escapeHtml(headingLabel)}</h2>
+              <p id="caSubDesc" class="text-xs text-slate-500 dark:text-slate-400">${isUtkarsh ? 'Full Kumar Gaurav Sir class coverage + Lallantop GK + Bihar Special + BPSSC Exam-Angle & Audio Quiz.' : 'Roz PIB + Bihar + National notes (with yaad rakhne ki trick) aur Interactive Audio Quiz auto-update hota hai.'}</p>
             </div>
           </div>
+          <button id="startCaQuizBtn" class="${caQuestions.length ? 'inline-flex' : 'hidden'} items-center gap-1.5 px-3.5 py-2 rounded-xl theme-grad-bg theme-brand-shadow text-white text-xs font-extrabold shrink-0">
+            🎯 Play Quiz (<span id="caQuizCountText">${caQuestions.length}</span> Qs)
+          </button>
         </div>
         <div id="caTickerHost" class="relative z-10 ${items.length ? 'min-h-[32px]' : ''}">${items.length ? buildCaTickerHTML(items) : ''}</div>
       </div>
@@ -9009,9 +9022,11 @@ function renderCaView(container) {
         <div id="caCatBar" class="ca-pill-track flex gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           <span class="ca-pill-slider ca-pill-slider--cat" aria-hidden="true"></span>
           ${[
-            ['all', 'All (10)'],
+            ['all', `All (${rawNotes.length})`],
             ['pib_national', '🏛️ PIB National'],
+            ['lallantop', '🔥 Lallantop GK'],
             ['bihar', 'Bihar Special'],
+            ['exam_special', '🎯 Exam Special'],
             ['national', 'National'],
             ['international', 'International']
           ].map(([val, label]) => `
@@ -9198,8 +9213,7 @@ function renderCaView(container) {
   const pulseCaMeta = (el) => {
     if (!el) return;
     el.classList.remove('ca-meta-silk');
-    void el.offsetWidth;
-    el.classList.add('ca-meta-silk');
+    requestAnimationFrame(() => el.classList.add('ca-meta-silk'));
   };
 
   const syncCaUIInPlace = (dateChanged, catChanged, slideDir = 0) => {
@@ -9214,12 +9228,45 @@ function renderCaView(container) {
     const nextHeading = nextIsAll
       ? `All Saved Notes (${archiveDays.length} Days)`
       : (nextDay ? nextDay.date_label : 'Daily Current Affairs');
+    const nextSrcVideo = (!nextIsAll && nextDay && nextDay.source_video && nextDay.source_video.url) ? nextDay.source_video : null;
+    const nextIsUtkarsh = !!nextSrcVideo || (!nextIsAll && nextDay && nextDay.source === 'utkarsh_kumar_gaurav');
+    const nextQs = nextIsAll
+      ? archiveDays.flatMap(d => (Array.isArray(d.questions) ? d.questions : []))
+      : (nextDay && Array.isArray(nextDay.questions) ? nextDay.questions : []);
 
     const titleEl = document.getElementById('caHeadingTitle');
     if (titleEl) {
-      titleEl.textContent = `Daily PIB & Current Affairs — ${nextHeading}`;
+      titleEl.textContent = `${nextIsUtkarsh ? 'Utkarsh Smart Mix CA' : 'Daily PIB & Current Affairs'} — ${nextHeading}`;
       if (dateChanged) pulseCaMeta(titleEl);
     }
+    const srcBadge = document.getElementById('caSourceBadge');
+    if (srcBadge) {
+      srcBadge.className = `inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${nextIsUtkarsh ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'}`;
+      srcBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${nextIsUtkarsh ? 'bg-amber-500' : 'bg-rose-500'} live-dot-breath"></span> ${nextIsUtkarsh ? '🌿 UTKARSH • KUMAR GAURAV SIR' : 'LIVE PIB + CA RADAR'}`;
+    }
+    const notesBadge = document.getElementById('caNotesCountBadge');
+    if (notesBadge) notesBadge.textContent = `${nextRaw.length} Bilingual Notes + Memory Tricks`;
+    const srcLink = document.getElementById('caSourceLink');
+    if (srcLink) {
+      srcLink.classList.toggle('inline-flex', !!nextSrcVideo);
+      srcLink.classList.toggle('hidden', !nextSrcVideo);
+      if (nextSrcVideo) srcLink.setAttribute('href', nextSrcVideo.url);
+    }
+    const subDesc = document.getElementById('caSubDesc');
+    if (subDesc) {
+      subDesc.textContent = nextIsUtkarsh
+        ? 'Full Kumar Gaurav Sir class coverage + Lallantop GK + Bihar Special + BPSSC Exam-Angle & Audio Quiz.'
+        : 'Roz PIB + Bihar + National notes (with yaad rakhne ki trick) aur Interactive Audio Quiz auto-update hota hai.';
+    }
+    const qBtn = document.getElementById('startCaQuizBtn');
+    const qCnt = document.getElementById('caQuizCountText');
+    if (qBtn) {
+      qBtn.classList.toggle('inline-flex', nextQs.length > 0);
+      qBtn.classList.toggle('hidden', nextQs.length === 0);
+    }
+    if (qCnt) qCnt.textContent = String(nextQs.length);
+    const allCatBtn = document.querySelector('.cacat-btn[data-cacat="all"]');
+    if (allCatBtn) allCatBtn.textContent = `All (${nextRaw.length})`;
 
     if (dateChanged || catChanged) {
       const tickerHost = document.getElementById('caTickerHost');
@@ -9343,16 +9390,24 @@ function renderCaView(container) {
   const startCaBtn = document.getElementById('startCaQuizBtn');
   if (startCaBtn) {
     startCaBtn.addEventListener('click', () => {
-      if (!caQuestions.length) {
+      const liveIsAll = state.caDate === 'all';
+      const liveDay = liveIsAll ? null : (archiveDays.find(d => d.date === state.caDate) || archiveDays[0]);
+      const liveQs = liveIsAll
+        ? archiveDays.flatMap(d => (Array.isArray(d.questions) ? d.questions : []))
+        : (liveDay && Array.isArray(liveDay.questions) ? liveDay.questions : []);
+      const liveHeading = liveIsAll
+        ? `All Saved Notes (${archiveDays.length} Days)`
+        : (liveDay ? liveDay.date_label : 'Daily Current Affairs');
+      if (!liveQs.length) {
         showToast('Is date ke liye koi CA MCQ available nahi hai.', 'warn');
         return;
       }
       launchQuiz({
-        title: `Current Affairs Quiz — ${headingLabel}`,
+        title: `CA Smart Mix Quiz — ${liveHeading}`,
         mode: 'practice',
         setKey: null,
-        questions: seededShuffle(caQuestions, 'ca_' + Date.now()),
-        timerSec: caQuestions.length * 60
+        questions: seededShuffle(liveQs, 'ca_' + Date.now()),
+        timerSec: liveQs.length * 60
       });
     });
   }
