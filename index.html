@@ -7252,7 +7252,7 @@ function renderMountainHeroCard() {
   const dailyChecklist = [
     { id: 'mains_set', label: 'Daily 4 AM Mains Set', xp: 40 },
     { id: 'section_quiz', label: 'Section-wise PYQ/NCERT', xp: 25 },
-    { id: 'ca_notes', label: 'Daily CA Notes + 10Q', xp: 25 }
+    { id: 'ca_notes', label: 'Daily CA Deep Audio', xp: 25 }
   ];
 
   return `
@@ -9018,44 +9018,54 @@ function mountCaFeedChunked(feedHost, itemsList, viewMode, animateSwap = false, 
   });
 }
 
+function buildCaCoveragePillsHTML(day, scriptLen) {
+  const cov = (day && day.coverage_summary && typeof day.coverage_summary === 'object') ? day.coverage_summary : null;
+  const pills = [];
+  if (cov) {
+    if (Number(cov.topics) > 0) pills.push(`<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">📚 ${Number(cov.topics)} Topics</span>`);
+    if (Number(cov.extra_facts) > 0) pills.push(`<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">✨ ${Number(cov.extra_facts)} Extra Facts</span>`);
+    if (Number(cov.lallantop) > 0) pills.push(`<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300">🔥 ${Number(cov.lallantop)} Lallantop</span>`);
+    if (Number(cov.revisions) > 0) pills.push(`<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">🔁 ${Number(cov.revisions)} Revisions</span>`);
+    if (Number(cov.bihar_mentions) > 0) pills.push(`<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">🏛️ ${Number(cov.bihar_mentions)} Bihar</span>`);
+    const turnsVal = Number(cov.turns) || scriptLen;
+    if (turnsVal > 0) pills.push(`<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">🎙️ ${turnsVal} Turns</span>`);
+    if (cov.duration_text) pills.push(`<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">⏱ ${escapeHtml(cov.duration_text)}</span>`);
+    if (Number(cov.size_mb) > 0) pills.push(`<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">☁️ ${Number(cov.size_mb).toFixed(1)} MB</span>`);
+  } else {
+    if (scriptLen > 0) pills.push(`<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">🎙️ ${scriptLen} Turns</span>`);
+    pills.push(`<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">🎧 Audio Ready</span>`);
+  }
+  return pills.join('');
+}
+
 function renderCaView(container) {
-  const archiveDays = getCaArchiveList();
-  const isAllDates = state.caDate === 'all';
-  const activeDay = isAllDates
-    ? null
-    : (archiveDays.find(d => d.date === state.caDate) || archiveDays[0]);
+  const allArchiveDays = getCaArchiveList();
+  const audioOnlyDays = allArchiveDays.filter(d => d && (d.podcast_audio || d.podcast_latest || (Array.isArray(d.podcast_script) && d.podcast_script.length)));
+  const archiveDays = audioOnlyDays.length ? audioOnlyDays : allArchiveDays;
+  const activeDay = (state.caDate && state.caDate !== 'all' && state.caDate !== 'latest')
+    ? (archiveDays.find(d => d.date === state.caDate) || archiveDays[0])
+    : archiveDays[0];
 
-  const rawNotes = isAllDates
-    ? archiveDays.flatMap(d => (d.notes || []).map(n => normalizeCaNote(n, d.date_label)))
-    : ((activeDay && activeDay.notes) || []).map(n => normalizeCaNote(n, activeDay.date_label));
-
-  const items = rawNotes.filter(Boolean).filter(item =>
-    state.caCategory === 'all' || item.category === state.caCategory
-  );
-
-  const caQuestions = isAllDates
-    ? archiveDays.flatMap(d => (Array.isArray(d.questions) ? d.questions : []))
-    : (activeDay && Array.isArray(activeDay.questions) ? activeDay.questions : []);
-
-  const headingLabel = isAllDates
-    ? `All Saved Notes (${archiveDays.length} Days)`
-    : (activeDay ? activeDay.date_label : 'Daily Current Affairs');
-
-  const srcVideo = (!isAllDates && activeDay && activeDay.source_video && activeDay.source_video.url)
+  const headingLabel = activeDay ? activeDay.date_label : 'Daily Class Audio';
+  const srcVideo = (activeDay && activeDay.source_video && activeDay.source_video.url)
     ? activeDay.source_video
     : null;
-  const isUtkarsh = !!srcVideo || (!isAllDates && activeDay && activeDay.source === 'utkarsh_kumar_gaurav');
+  const isUtkarsh = !!srcVideo || (activeDay && activeDay.source === 'utkarsh_kumar_gaurav');
 
   const podcastSourceDay = activeDay || archiveDays[0] || {};
   const podcastAudioUrl = podcastSourceDay.podcast_audio || podcastSourceDay.podcast_latest || 'sets/latest_ca_podcast.mp3';
   const podcastScript = (Array.isArray(podcastSourceDay.podcast_script) && podcastSourceDay.podcast_script.length)
     ? podcastSourceDay.podcast_script
     : DEFAULT_CA_PODCAST_SCRIPT;
-  const podcastTitle = podcastSourceDay.podcast_title || `Daily Study Group Quiz — ${podcastSourceDay.date_label || 'Today'}`;
+  const podcastTitle = podcastSourceDay.podcast_title || `Daily Deep Class Audio — ${podcastSourceDay.date_label || 'Today'}`;
+  const podcastDurHint = (podcastSourceDay.coverage_summary && podcastSourceDay.coverage_summary.duration_text)
+    ? podcastSourceDay.coverage_summary.duration_text
+    : '00:00';
+  const coveragePillsHtml = buildCaCoveragePillsHTML(podcastSourceDay, podcastScript.length);
 
   container.innerHTML = `
     <div class="space-y-4 ${getViewAnimClass()}">
-      <!-- Signature CA Tab Animation: Zero-Blink Live News Radar Globe + Continuous Sweep & Instant Ticker -->
+      <!-- Audio-Only CA Header Card -->
       <div id="caRadarCard" class="ca-radar-card relative bg-white dark:bg-slate-900 border border-white/70 dark:border-slate-700/60 rounded-3xl p-4 sm:p-5 space-y-3 overflow-hidden">
         <div class="radar-ambient-sheen" aria-hidden="true"></div>
         <div class="relative z-10 flex flex-wrap items-center justify-between gap-3">
@@ -9089,40 +9099,36 @@ function renderCaView(container) {
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <span id="caSourceBadge" class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${isUtkarsh ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'}">
-                  <span class="w-1.5 h-1.5 rounded-full ${isUtkarsh ? 'bg-amber-500' : 'bg-rose-500'} live-dot-breath"></span> ${isUtkarsh ? '🌿 UTKARSH • KUMAR GAURAV SIR' : 'LIVE PIB + CA RADAR'}
+                  <span class="w-1.5 h-1.5 rounded-full ${isUtkarsh ? 'bg-amber-500' : 'bg-rose-500'} live-dot-breath"></span> ${isUtkarsh ? '🌿 UTKARSH • KUMAR GAURAV SIR' : '🎧 DAILY CA AUDIO'}
                 </span>
-                <span id="caNotesCountBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">${rawNotes.length} Bilingual Notes + Memory Tricks</span>
-                <a id="caSourceLink" href="${srcVideo ? escapeHtml(srcVideo.url) : '#'}" target="_blank" rel="noopener noreferrer" class="${srcVideo ? 'inline-flex' : 'hidden'} items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 hover:opacity-85">▶️ Watch Class</a>
+                <a id="caSourceLink" href="${srcVideo ? escapeHtml(srcVideo.url) : '#'}" target="_blank" rel="noopener noreferrer" class="${srcVideo ? 'inline-flex' : 'hidden'} items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 hover:opacity-85">▶️ Watch Class</a>
               </div>
-              <h2 id="caHeadingTitle" class="text-lg font-extrabold truncate">${isUtkarsh ? 'Utkarsh Smart Mix CA' : 'Daily PIB & Current Affairs'} — ${escapeHtml(headingLabel)}</h2>
-              <p id="caSubDesc" class="text-xs text-slate-500 dark:text-slate-400">${isUtkarsh ? 'Full Kumar Gaurav Sir class coverage + Lallantop GK + Bihar Special + BPSSC Exam-Angle & Audio Quiz.' : 'Roz PIB + Bihar + National notes (with yaad rakhne ki trick) aur Interactive Audio Quiz auto-update hota hai.'}</p>
+              <h2 id="caHeadingTitle" class="text-lg sm:text-xl font-extrabold truncate mt-0.5">Daily Class Audio — ${escapeHtml(headingLabel)}</h2>
+              <p id="caSubDesc" class="text-xs text-slate-500 dark:text-slate-400">Sir ki poori class ka aasan bhasha me deep audio explanation — extra facts, Lallantop GK, revision aur Bihar/BPSSC exam facts ke saath.</p>
             </div>
           </div>
-          <button id="startCaQuizBtn" class="${caQuestions.length ? 'inline-flex' : 'hidden'} items-center gap-1.5 px-3.5 py-2 rounded-xl theme-grad-bg theme-brand-shadow text-white text-xs font-extrabold shrink-0">
-            🎯 Play Quiz (<span id="caQuizCountText">${caQuestions.length}</span> Qs)
-          </button>
         </div>
-        <div id="caTickerHost" class="relative z-10 ${items.length ? 'min-h-[32px]' : ''}">${items.length ? buildCaTickerHTML(items) : ''}</div>
+        <div id="caCoveragePills" class="relative z-10 flex flex-wrap items-center gap-1.5 pt-0.5">${coveragePillsHtml}</div>
       </div>
 
-      <!-- Daily Interactive Two-Speaker Study Group Quiz Player (Ananya & Aarav) — Zero-Blink Living Audio Card -->
-      <div id="caPodcastCard" class="ca-audio-card relative overflow-hidden rounded-3xl border border-indigo-200/80 dark:border-indigo-800/60 bg-gradient-to-br from-indigo-50/95 via-white/95 to-rose-50/90 dark:from-slate-900/95 dark:via-indigo-950/50 dark:to-slate-900/95 p-4 sm:p-5 shadow-sm space-y-3">
+      <!-- Hero Audio-Only Deep Podcast Player (Ananya & Aarav) -->
+      <div id="caPodcastCard" class="ca-audio-card relative overflow-hidden rounded-3xl border border-indigo-200/80 dark:border-indigo-800/60 bg-gradient-to-br from-indigo-50/95 via-white/95 to-rose-50/90 dark:from-slate-900/95 dark:via-indigo-950/50 dark:to-slate-900/95 p-5 sm:p-6 shadow-sm space-y-4">
         <div class="audio-ambient-sheen" aria-hidden="true"></div>
-        <div class="relative z-10 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
+        <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5 min-w-0">
             <div class="audio-badge-wrap">
               <span class="audio-sonic-ring" aria-hidden="true"></span>
               <span class="audio-sonic-ring ring-2" aria-hidden="true"></span>
-              <div class="relative z-10 w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 via-fuchsia-600 to-indigo-600 text-white flex items-center justify-center shadow-md shrink-0">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6" aria-hidden="true">
+              <div class="relative z-10 w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 via-fuchsia-600 to-indigo-600 text-white flex items-center justify-center shadow-md shrink-0">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-7 h-7" aria-hidden="true">
                   <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>
                 </svg>
               </div>
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200">
-                  <span>🎙️ Study Group Quiz</span>
+                <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200">
+                  <span>🎧 Deep Class Audio</span>
                   <span class="audio-eq-bars" aria-hidden="true">
                     <span class="audio-eq-bar"></span>
                     <span class="audio-eq-bar"></span>
@@ -9131,59 +9137,62 @@ function renderCaView(container) {
                     <span class="audio-eq-bar"></span>
                   </span>
                 </span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">Ananya × Aarav • Gemini 3.8</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-200">Ananya × Aarav • Easy Hinglish</span>
               </div>
-              <h3 id="caPodTitle" class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate mt-0.5">${escapeHtml(podcastTitle)}</h3>
-              <p id="caPodcastStatus" class="text-[11px] text-slate-500 dark:text-slate-400">Ananya & Aarav ki dosti-style rapid-fire quiz — 10 PIB & Bihar Special notes + memory shortcuts.</p>
+              <h3 id="caPodTitle" class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate mt-1">${escapeHtml(podcastTitle)}</h3>
+              <p id="caPodcastStatus" class="text-xs text-slate-500 dark:text-slate-400">Online stream ready (iPad storage bilkul free rahega) • Play dabao aur poori class aasan bhasha me revise karo.</p>
             </div>
           </div>
-          <div class="flex items-center gap-1.5">
-            <button id="caPodBackBtn" class="px-2.5 py-2 rounded-xl bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-indigo-400" title="Back 15s">-15s</button>
-            <button id="caPodPlayBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm flex items-center gap-1.5">
+
+          <div class="flex items-center gap-2">
+            <button id="caPodBackBtn" class="px-3 py-2.5 rounded-xl bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-extrabold hover:border-indigo-400" title="Back 15s">-15s</button>
+            <button id="caPodPlayBtn" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-700 hover:to-indigo-700 text-white text-sm font-extrabold shadow-sm flex items-center gap-2">
               <svg id="caPodPlayIcon" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
               <svg id="caPodPauseIcon" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0 hidden" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
-              <span id="caPodPlayLabel">Play Quiz</span>
+              <span id="caPodPlayLabel">Play Audio</span>
             </button>
-            <button id="caPodFwdBtn" class="px-2.5 py-2 rounded-xl bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-indigo-400" title="Forward 15s">+15s</button>
-            <button id="caPodSpeedBtn" class="px-2.5 py-2 rounded-xl bg-indigo-100/80 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-200 text-xs font-extrabold">1x</button>
+            <button id="caPodFwdBtn" class="px-3 py-2.5 rounded-xl bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-extrabold hover:border-indigo-400" title="Forward 15s">+15s</button>
+            <button id="caPodSpeedBtn" class="px-3 py-2.5 rounded-xl bg-indigo-100/80 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-200 text-xs font-extrabold">1x</button>
           </div>
         </div>
 
         <audio id="caPodcastAudio" preload="none" src="./${escapeHtml(podcastAudioUrl)}"></audio>
 
         <!-- Scrubber & Time -->
-        <div class="flex items-center gap-2.5">
-          <span id="caPodCurTime" class="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300 w-10">00:00</span>
-          <input id="caPodSeek" type="range" min="0" max="100" value="0" step="0.5" class="flex-1 accent-indigo-600 h-1.5 rounded-lg cursor-pointer" />
-          <span id="caPodDurTime" class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 w-10 text-right">00:00</span>
+        <div class="relative z-10 flex items-center gap-3 pt-1">
+          <span id="caPodCurTime" class="text-xs font-mono font-bold text-slate-600 dark:text-slate-300 w-12">00:00</span>
+          <input id="caPodSeek" type="range" min="0" max="100" value="0" step="0.25" class="flex-1 accent-indigo-600 h-2 rounded-lg cursor-pointer" aria-label="Audio playback progress" />
+          <span id="caPodDurTime" class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400 w-12 text-right">${escapeHtml(podcastDurHint)}</span>
         </div>
 
-        <!-- Collapsible Interactive Dialogue Script (lazily rendered on first open for silky tab switch) -->
-        <div class="pt-1 border-t border-indigo-200/60 dark:border-slate-800">
-          <button id="caPodScriptToggle" class="w-full flex items-center justify-between text-xs font-bold text-indigo-700 dark:text-indigo-300 py-1">
-            <span class="flex items-center gap-1.5"><i data-lucide="message-square-text" class="w-3.5 h-3.5"></i> Ananya & Aarav Study Script (<span id="caPodScriptCount">${podcastScript.length}</span> Turns)</span>
+        <!-- Collapsible Full Study Script (lazily rendered on first open for silky tab switch) -->
+        <div class="relative z-10 pt-2 border-t border-indigo-200/60 dark:border-slate-800">
+          <button id="caPodScriptToggle" class="w-full flex items-center justify-between text-xs font-bold text-indigo-700 dark:text-indigo-300 py-1.5">
+            <span class="flex items-center gap-1.5"><i data-lucide="message-square-text" class="w-3.5 h-3.5"></i> <span>Full Study Script — Ananya &amp; Aarav (<span id="caPodScriptCount">${podcastScript.length}</span> Turns)</span></span>
             <span id="caPodScriptChevron" class="text-[11px] opacity-80 inline-flex items-center gap-1"><span id="caPodScriptChevLbl">Show Script</span><span id="caPodScriptChevIcon" class="ca-chev-icon">▾</span></span>
           </button>
           <div id="caPodScriptBox" class="exp-collapse">
             <div class="exp-collapse-inner">
-              <div id="caPodScriptList" data-rendered="0" class="pt-2 space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+              <div id="caPodScriptList" data-rendered="0" class="pt-2 space-y-2 max-h-96 overflow-y-auto pr-1"></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Saved Dates Archive Strip -->
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3">
+      <!-- Date-wise Audio Archive Strip -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5">
         <div class="flex items-center justify-between mb-2">
           <span class="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-brand-600"></i>
-            Saved Current Affairs Notes Archive (${archiveDays.length} ${archiveDays.length === 1 ? 'Day' : 'Days'})
+            <i data-lucide="headphones" class="w-3.5 h-3.5 text-brand-600"></i>
+            Daily Audio Archive (${archiveDays.length} ${archiveDays.length === 1 ? 'Session' : 'Sessions'})
           </span>
+          <span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">Auto-updates 8:45 AM IST</span>
         </div>
         <div id="caDateBar" class="ca-pill-track flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           <span class="ca-pill-slider ca-pill-slider--date" aria-hidden="true"></span>
           ${archiveDays.map((day, idx) => {
-            const active = !isAllDates && activeDay && activeDay.date === day.date;
+            const active = activeDay && activeDay.date === day.date;
+            const dDur = (day.coverage_summary && day.coverage_summary.duration_text) ? day.coverage_summary.duration_text : '';
             return `
               <button data-cadate="${escapeHtml(day.date)}" class="cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border shrink-0 flex items-center gap-1.5 ${
                 active
@@ -9192,56 +9201,14 @@ function renderCaView(container) {
               }">
                 <span>${escapeHtml(day.date_label)}</span>
                 ${idx === 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">Latest</span>` : ''}
+                ${dDur ? `<span class="text-[10px] font-mono opacity-80">${escapeHtml(dDur)}</span>` : ''}
               </button>
             `;
           }).join('')}
-          <button data-cadate="all" class="cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border shrink-0 ${
-            isAllDates
-              ? 'is-active bg-slate-900 text-white border-slate-900 dark:bg-brand-600 dark:border-brand-600'
-              : 'bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 hover:border-brand-400 text-slate-700 dark:text-slate-200'
-          }">All Saved Notes</button>
         </div>
       </div>
-
-      <!-- Filter & View Bar -->
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div id="caCatBar" class="ca-pill-track flex gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-          <span class="ca-pill-slider ca-pill-slider--cat" aria-hidden="true"></span>
-          ${[
-            ['all', `All (${rawNotes.length})`],
-            ['pib_national', '🏛️ PIB National'],
-            ['lallantop', '🔥 Lallantop GK'],
-            ['bihar', 'Bihar Special'],
-            ['exam_special', '🎯 Exam Special'],
-            ['national', 'National'],
-            ['international', 'International']
-          ].map(([val, label]) => `
-            <button data-cacat="${val}" class="cacat-btn px-3 py-1.5 rounded-xl text-xs font-bold border shrink-0 ${
-              state.caCategory === val
-                ? 'is-active bg-brand-600 text-white border-brand-600'
-                : 'bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'
-            }">${label}</button>
-          `).join('')}
-        </div>
-
-        <div id="caViewToggle" class="ca-pill-track flex bg-slate-200/75 dark:bg-slate-800/90 p-0.5 rounded-xl text-xs font-bold">
-          <span class="ca-pill-slider ca-pill-slider--view" aria-hidden="true"></span>
-          <button id="caViewSpotlight" class="caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'spotlight' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">✨ Spotlight</button>
-          <button id="caViewDetailed" class="caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">Detailed</button>
-          <button id="caViewOneliner" class="caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">One-Liners</button>
-        </div>
-      </div>
-
-      <!-- CA Feed (Top 3 cards instant + remaining chunked next-frame) -->
-      <div id="caFeedHost"></div>
     </div>
   `;
-
-  // Mount top cards immediately + defer remaining cards & ticker for silky 60fps switch
-  const initialFeedHost = document.getElementById('caFeedHost');
-  mountCaFeedChunked(initialFeedHost, items, state.caView, false, 0);
-
-  // Ticker already rendered synchronously in #caTickerHost on Frame 0 (zero tab-switch blink)
 
   // Wire Podcast Audio Player Controls (with live sonic rings & equalizer sync)
   const podcastCardEl = document.getElementById('caPodcastCard');
@@ -9255,7 +9222,7 @@ function renderCaView(container) {
   const durEl = document.getElementById('caPodDurTime');
   const statusEl = document.getElementById('caPodcastStatus');
   const speedBtn = document.getElementById('caPodSpeedBtn');
-  const speeds = [1, 1.25, 1.5];
+  const speeds = [1, 1.25, 1.5, 2];
   let speedIdx = 0;
   let triedFallback = false;
 
@@ -9268,7 +9235,7 @@ function renderCaView(container) {
   if (audioEl && playBtn) {
     audioEl.addEventListener('loadedmetadata', () => {
       durEl.textContent = formatPodcastTime(audioEl.duration);
-      statusEl.textContent = '🎧 Quiz Audio Ready! Play dabao aur Ananya & Aarav ke saath rapid-fire CA revise karo.';
+      statusEl.textContent = '🎧 Audio Ready! Play dabao aur Ananya & Aarav ke saath poori class deep me revise karo.';
     });
     audioEl.addEventListener('timeupdate', () => {
       curEl.textContent = formatPodcastTime(audioEl.currentTime);
@@ -9286,7 +9253,7 @@ function renderCaView(container) {
     });
     audioEl.addEventListener('ended', () => {
       setAudioPlayingVisual(false);
-      playLbl.textContent = 'Replay Quiz';
+      playLbl.textContent = 'Replay Audio';
     });
     audioEl.addEventListener('error', () => {
       setAudioPlayingVisual(false);
@@ -9294,17 +9261,18 @@ function renderCaView(container) {
         triedFallback = true;
         audioEl.src = './sets/latest_ca_podcast.mp3';
       } else {
-        statusEl.textContent = '⏳ Aaj ka quiz MP3 GitHub Actions run hote hi auto-load hoga — tab tak neeche Ananya & Aarav ka Study Script padh sakte ho!';
+        statusEl.textContent = '⏳ Aaj ka audio MP3 GitHub Actions (8:45 AM IST) run hote hi auto-load hoga — tab tak neeche Study Script padh sakte ho!';
       }
     });
     playBtn.addEventListener('click', () => {
       if (audioEl.paused) {
+        audioEl.playbackRate = speeds[speedIdx];
         audioEl.play().then(() => {
           setAudioPlayingVisual(true);
           playLbl.textContent = 'Pause';
         }).catch(() => {
           setAudioPlayingVisual(false);
-          showToast('MP3 abhi generate nahi hua hai — GitHub Actions me "Run workflow" chalate hi audio live ho jayega!', 'info');
+          showToast('MP3 abhi load nahi hua — GitHub Actions me "Run workflow" chalate hi live ho jayega!', 'info');
         });
       } else {
         audioEl.pause();
@@ -9377,22 +9345,18 @@ function renderCaView(container) {
     slider.style.transform = `translate3d(${activeBtn.offsetLeft}px, ${activeBtn.offsetTop}px, 0)`;
     slider.style.opacity = '1';
     if (instant) {
-      void slider.offsetWidth;
-      slider.classList.remove('is-instant');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => slider.classList.remove('is-instant'));
+      });
     } else if (typeof activeBtn.scrollIntoView === 'function') {
       activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
     }
   };
 
-  const positionAllCaSliders = (instant = false) => {
-    positionCaSlider('caDateBar', '.cadate-btn.is-active', instant);
-    positionCaSlider('caCatBar', '.cacat-btn.is-active', instant);
-    positionCaSlider('caViewToggle', '.caview-btn.is-active', instant);
-  };
-  requestAnimationFrame(() => positionAllCaSliders(true));
+  requestAnimationFrame(() => positionCaSlider('caDateBar', '.cadate-btn.is-active', true));
   if (window._caSliderResizeHandler) window.removeEventListener('resize', window._caSliderResizeHandler);
   window._caSliderResizeHandler = () => {
-    if (state.tab === 'ca' && document.getElementById('caCatBar')) positionAllCaSliders(true);
+    if (state.tab === 'ca' && document.getElementById('caDateBar')) positionCaSlider('caDateBar', '.cadate-btn.is-active', true);
   };
   window.addEventListener('resize', window._caSliderResizeHandler, { passive: true });
 
@@ -9402,106 +9366,77 @@ function renderCaView(container) {
     requestAnimationFrame(() => el.classList.add('ca-meta-silk'));
   };
 
-  const syncCaUIInPlace = (dateChanged, catChanged, slideDir = 0) => {
-    const nextIsAll = state.caDate === 'all';
-    const nextDay = nextIsAll ? null : (archiveDays.find(d => d.date === state.caDate) || archiveDays[0]);
-    const nextRaw = nextIsAll
-      ? archiveDays.flatMap(d => (d.notes || []).map(n => normalizeCaNote(n, d.date_label)))
-      : ((nextDay && nextDay.notes) || []).map(n => normalizeCaNote(n, nextDay.date_label));
-    const nextItems = nextRaw.filter(Boolean).filter(item =>
-      state.caCategory === 'all' || item.category === state.caCategory
-    );
-    const nextHeading = nextIsAll
-      ? `All Saved Notes (${archiveDays.length} Days)`
-      : (nextDay ? nextDay.date_label : 'Daily Current Affairs');
-    const nextSrcVideo = (!nextIsAll && nextDay && nextDay.source_video && nextDay.source_video.url) ? nextDay.source_video : null;
-    const nextIsUtkarsh = !!nextSrcVideo || (!nextIsAll && nextDay && nextDay.source === 'utkarsh_kumar_gaurav');
-    const nextQs = nextIsAll
-      ? archiveDays.flatMap(d => (Array.isArray(d.questions) ? d.questions : []))
-      : (nextDay && Array.isArray(nextDay.questions) ? nextDay.questions : []);
+  const syncCaAudioInPlace = () => {
+    const nextDay = archiveDays.find(d => d.date === state.caDate) || archiveDays[0] || {};
+    const nextHeading = nextDay.date_label || 'Daily Class Audio';
+    const nextSrcVideo = (nextDay.source_video && nextDay.source_video.url) ? nextDay.source_video : null;
+    const nextIsUtkarsh = !!nextSrcVideo || nextDay.source === 'utkarsh_kumar_gaurav';
+    const nextAudio = './' + (nextDay.podcast_audio || nextDay.podcast_latest || 'sets/latest_ca_podcast.mp3');
+    const nextTitle = nextDay.podcast_title || `Daily Deep Class Audio — ${nextHeading}`;
+    const nextDurHint = (nextDay.coverage_summary && nextDay.coverage_summary.duration_text)
+      ? nextDay.coverage_summary.duration_text
+      : '00:00';
+    activePodcastScript = (Array.isArray(nextDay.podcast_script) && nextDay.podcast_script.length)
+      ? nextDay.podcast_script
+      : DEFAULT_CA_PODCAST_SCRIPT;
 
     const titleEl = document.getElementById('caHeadingTitle');
     if (titleEl) {
-      titleEl.textContent = `${nextIsUtkarsh ? 'Utkarsh Smart Mix CA' : 'Daily PIB & Current Affairs'} — ${nextHeading}`;
-      if (dateChanged) pulseCaMeta(titleEl);
+      titleEl.textContent = `Daily Class Audio — ${nextHeading}`;
+      pulseCaMeta(titleEl);
     }
     const srcBadge = document.getElementById('caSourceBadge');
     if (srcBadge) {
       srcBadge.className = `inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${nextIsUtkarsh ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'}`;
-      srcBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${nextIsUtkarsh ? 'bg-amber-500' : 'bg-rose-500'} live-dot-breath"></span> ${nextIsUtkarsh ? '🌿 UTKARSH • KUMAR GAURAV SIR' : 'LIVE PIB + CA RADAR'}`;
+      srcBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${nextIsUtkarsh ? 'bg-amber-500' : 'bg-rose-500'} live-dot-breath"></span> ${nextIsUtkarsh ? '🌿 UTKARSH • KUMAR GAURAV SIR' : '🎧 DAILY CA AUDIO'}`;
     }
-    const notesBadge = document.getElementById('caNotesCountBadge');
-    if (notesBadge) notesBadge.textContent = `${nextRaw.length} Bilingual Notes + Memory Tricks`;
     const srcLink = document.getElementById('caSourceLink');
     if (srcLink) {
       srcLink.classList.toggle('inline-flex', !!nextSrcVideo);
       srcLink.classList.toggle('hidden', !nextSrcVideo);
       if (nextSrcVideo) srcLink.setAttribute('href', nextSrcVideo.url);
     }
-    const subDesc = document.getElementById('caSubDesc');
-    if (subDesc) {
-      subDesc.textContent = nextIsUtkarsh
-        ? 'Full Kumar Gaurav Sir class coverage + Lallantop GK + Bihar Special + BPSSC Exam-Angle & Audio Quiz.'
-        : 'Roz PIB + Bihar + National notes (with yaad rakhne ki trick) aur Interactive Audio Quiz auto-update hota hai.';
+    const covHost = document.getElementById('caCoveragePills');
+    if (covHost) {
+      covHost.innerHTML = buildCaCoveragePillsHTML(nextDay, activePodcastScript.length);
+      pulseCaMeta(covHost);
     }
-    const qBtn = document.getElementById('startCaQuizBtn');
-    const qCnt = document.getElementById('caQuizCountText');
-    if (qBtn) {
-      qBtn.classList.toggle('inline-flex', nextQs.length > 0);
-      qBtn.classList.toggle('hidden', nextQs.length === 0);
+    const podTitleEl = document.getElementById('caPodTitle');
+    if (podTitleEl) {
+      podTitleEl.textContent = nextTitle;
+      pulseCaMeta(podTitleEl);
     }
-    if (qCnt) qCnt.textContent = String(nextQs.length);
-    const allCatBtn = document.querySelector('.cacat-btn[data-cacat="all"]');
-    if (allCatBtn) allCatBtn.textContent = `All (${nextRaw.length})`;
-
-    if (dateChanged || catChanged) {
-      const tickerHost = document.getElementById('caTickerHost');
-      if (tickerHost) {
-        tickerHost.innerHTML = buildCaTickerHTML(nextItems);
-        pulseCaMeta(tickerHost);
+    if (statusEl) {
+      statusEl.textContent = 'Online stream ready (iPad storage bilkul free rahega) • Play dabao aur poori class aasan bhasha me revise karo.';
+    }
+    const podCountEl = document.getElementById('caPodScriptCount');
+    if (podCountEl) podCountEl.textContent = String(activePodcastScript.length);
+    const listEl = document.getElementById('caPodScriptList');
+    if (listEl) {
+      listEl.dataset.rendered = '0';
+      listEl.innerHTML = '';
+      const boxEl = document.getElementById('caPodScriptBox');
+      if (boxEl && boxEl.classList.contains('open')) {
+        boxEl.classList.remove('open');
+        const lbl = document.getElementById('caPodScriptChevLbl');
+        const icon = document.getElementById('caPodScriptChevIcon');
+        if (lbl) lbl.textContent = 'Show Script';
+        if (icon) icon.classList.remove('open');
       }
     }
-
-    if (dateChanged) {
-      const srcDay = nextDay || archiveDays[0] || {};
-      const nextAudio = './' + (srcDay.podcast_audio || srcDay.podcast_latest || 'sets/latest_ca_podcast.mp3');
-      const nextTitle = srcDay.podcast_title || `Daily Study Group Quiz — ${srcDay.date_label || 'Today'}`;
-      activePodcastScript = (Array.isArray(srcDay.podcast_script) && srcDay.podcast_script.length)
-        ? srcDay.podcast_script
-        : DEFAULT_CA_PODCAST_SCRIPT;
-      const podTitleEl = document.getElementById('caPodTitle');
-      if (podTitleEl) {
-        podTitleEl.textContent = nextTitle;
-        pulseCaMeta(podTitleEl);
-      }
-      const podCountEl = document.getElementById('caPodScriptCount');
-      if (podCountEl) podCountEl.textContent = String(activePodcastScript.length);
-      const listEl = document.getElementById('caPodScriptList');
-      if (listEl) {
-        listEl.dataset.rendered = '0';
-        listEl.innerHTML = '';
-        const boxEl = document.getElementById('caPodScriptBox');
-        if (boxEl && boxEl.classList.contains('open')) {
-          boxEl.classList.remove('open');
-          const lbl = document.getElementById('caPodScriptChevLbl');
-          const icon = document.getElementById('caPodScriptChevIcon');
-          if (lbl) lbl.textContent = 'Show Script';
-          if (icon) icon.classList.remove('open');
-        }
-      }
-      if (audioEl && audioEl.getAttribute('src') !== nextAudio) {
-        try { audioEl.pause(); } catch (e) {}
-        setAudioPlayingVisual(false);
-        audioEl.setAttribute('src', nextAudio);
-        if (playLbl) playLbl.textContent = 'Play Quiz';
-        if (curEl) curEl.textContent = '00:00';
-        if (durEl) durEl.textContent = '00:00';
-        if (seekEl) seekEl.value = '0';
-      }
+    if (audioEl && audioEl.getAttribute('src') !== nextAudio) {
+      try { audioEl.pause(); } catch (e) {}
+      triedFallback = false;
+      setAudioPlayingVisual(false);
+      audioEl.setAttribute('src', nextAudio);
+      audioEl.playbackRate = speeds[speedIdx];
+      if (playLbl) playLbl.textContent = 'Play Audio';
+      if (curEl) curEl.textContent = '00:00';
+      if (durEl) durEl.textContent = nextDurHint;
+      if (seekEl) seekEl.value = '0';
     }
 
-    // Update active date/category/view pill states in-place + glide sliders
-    const activeDateKey = nextIsAll ? 'all' : (nextDay ? nextDay.date : '');
+    const activeDateKey = nextDay.date || '';
     document.querySelectorAll('.cadate-btn').forEach(b => {
       const act = b.dataset.cadate === activeDateKey;
       b.className = `cadate-btn px-3 py-1.5 rounded-xl text-xs font-bold border shrink-0 flex items-center gap-1.5 ${
@@ -9510,93 +9445,17 @@ function renderCaView(container) {
           : 'bg-slate-50/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 hover:border-brand-400 text-slate-700 dark:text-slate-200'
       }`;
     });
-    document.querySelectorAll('.cacat-btn').forEach(b => {
-      const act = b.dataset.cacat === state.caCategory;
-      b.className = `cacat-btn px-3 py-1.5 rounded-xl text-xs font-bold border shrink-0 ${
-        act
-          ? 'is-active bg-brand-600 text-white border-brand-600'
-          : 'bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'
-      }`;
-    });
-    const spotBtn = document.getElementById('caViewSpotlight');
-    const detBtn = document.getElementById('caViewDetailed');
-    const oneBtn = document.getElementById('caViewOneliner');
-    if (spotBtn) spotBtn.className = `caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'spotlight' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
-    if (detBtn) detBtn.className = `caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'detailed' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
-    if (oneBtn) oneBtn.className = `caview-btn px-2.5 sm:px-3 py-1 rounded-lg ${state.caView === 'oneliner' ? 'is-active text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
-
-    if (dateChanged) positionCaSlider('caDateBar', '.cadate-btn.is-active', false);
-    if (catChanged) positionCaSlider('caCatBar', '.cacat-btn.is-active', false);
-    if (!dateChanged && !catChanged) positionCaSlider('caViewToggle', '.caview-btn.is-active', false);
-
-    const feedHost = document.getElementById('caFeedHost');
-    mountCaFeedChunked(feedHost, nextItems, state.caView, true, slideDir);
+    positionCaSlider('caDateBar', '.cadate-btn.is-active', false);
   };
 
-  const dateBtns = Array.from(document.querySelectorAll('.cadate-btn'));
-  dateBtns.forEach((btn, idx) => {
+  document.querySelectorAll('.cadate-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      const curKey = state.caDate === 'all' ? 'all' : ((archiveDays.find(d => d.date === state.caDate) || archiveDays[0] || {}).date || '');
+      const curKey = (archiveDays.find(d => d.date === state.caDate) || archiveDays[0] || {}).date || '';
       if (curKey === btn.dataset.cadate) return;
-      const prevIdx = dateBtns.findIndex(b => b.dataset.cadate === curKey);
-      const dir = prevIdx === -1 ? 1 : (idx > prevIdx ? 1 : -1);
       state.caDate = btn.dataset.cadate;
-      syncCaUIInPlace(true, false, dir);
+      syncCaAudioInPlace();
     });
   });
-  const catBtns = Array.from(document.querySelectorAll('.cacat-btn'));
-  catBtns.forEach((btn, idx) => {
-    btn.addEventListener('click', () => {
-      if (state.caCategory === btn.dataset.cacat) return;
-      const prevIdx = catBtns.findIndex(b => b.dataset.cacat === state.caCategory);
-      const dir = prevIdx === -1 ? 1 : (idx > prevIdx ? 1 : -1);
-      state.caCategory = btn.dataset.cacat;
-      syncCaUIInPlace(false, true, dir);
-    });
-  });
-  document.getElementById('caViewSpotlight').addEventListener('click', () => {
-    if (state.caView === 'spotlight') return;
-    state.caView = 'spotlight';
-    saveState();
-    syncCaUIInPlace(false, false, -1);
-  });
-  document.getElementById('caViewDetailed').addEventListener('click', () => {
-    if (state.caView === 'detailed') return;
-    const dir = state.caView === 'spotlight' ? 1 : -1;
-    state.caView = 'detailed';
-    saveState();
-    syncCaUIInPlace(false, false, dir);
-  });
-  document.getElementById('caViewOneliner').addEventListener('click', () => {
-    if (state.caView === 'oneliner') return;
-    state.caView = 'oneliner';
-    saveState();
-    syncCaUIInPlace(false, false, 1);
-  });
-  const startCaBtn = document.getElementById('startCaQuizBtn');
-  if (startCaBtn) {
-    startCaBtn.addEventListener('click', () => {
-      const liveIsAll = state.caDate === 'all';
-      const liveDay = liveIsAll ? null : (archiveDays.find(d => d.date === state.caDate) || archiveDays[0]);
-      const liveQs = liveIsAll
-        ? archiveDays.flatMap(d => (Array.isArray(d.questions) ? d.questions : []))
-        : (liveDay && Array.isArray(liveDay.questions) ? liveDay.questions : []);
-      const liveHeading = liveIsAll
-        ? `All Saved Notes (${archiveDays.length} Days)`
-        : (liveDay ? liveDay.date_label : 'Daily Current Affairs');
-      if (!liveQs.length) {
-        showToast('Is date ke liye koi CA MCQ available nahi hai.', 'warn');
-        return;
-      }
-      launchQuiz({
-        title: `CA Smart Mix Quiz — ${liveHeading}`,
-        mode: 'practice',
-        setKey: null,
-        questions: seededShuffle(liveQs, 'ca_' + Date.now()),
-        timerSec: liveQs.length * 60
-      });
-    });
-  }
 }
 
 // ============================================================
@@ -9626,6 +9485,7 @@ function renderArchiveView(container) {
         secCount: m.section_count || 0,
         caNotes: m.ca_notes_count || 0,
         caMcqs: m.ca_mcq_count || 0,
+        hasAudio: !!(m.podcast_file || m.ca_source),
         isLatest: idx === 0,
         watermark: `SET-${m.set_no}`
       });
@@ -9717,7 +9577,7 @@ function renderArchiveView(container) {
                           <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(m.folder)}/</span>
                         </div>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                          Mains: ${m.mains_count || 100} Qs • Section-wise PYQ+NCERT: ${m.section_count || 0} Qs • CA: ${m.ca_notes_count || 0} Notes${m.ca_mcq_count ? ` + ${m.ca_mcq_count} MCQs` : ''}
+                          Mains: ${m.mains_count || 100} Qs • Section-wise PYQ+NCERT: ${m.section_count || 0} Qs • CA: ${m.podcast_file ? '🎧 Audio Ready' : '🎧 Audio'}
                         </p>
                       </div>
                     </div>
@@ -9732,7 +9592,7 @@ function renderArchiveView(container) {
                         Section-wise (${m.section_count || 0} Qs)
                       </button>
                       <button data-fdate="${escapeHtml(m.date)}" class="folder-ca-btn px-3 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-xs font-bold">
-                        ${m.ca_mcq_count ? `CA Notes + ${m.ca_mcq_count}Q` : 'CA Notes'}
+                        🎧 CA Audio
                       </button>
                     </div>
                   </div>
@@ -9867,8 +9727,8 @@ function renderArchiveView(container) {
                     <div class="text-sm font-extrabold text-slate-900 dark:text-white">${item.mainsCount} Qs</div>
                   </div>
                   <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 border border-slate-100 dark:border-slate-700/60">
-                    <div class="text-[10px] uppercase font-bold text-slate-400">PIB + CA</div>
-                    <div class="text-sm font-extrabold text-slate-900 dark:text-white">${item.caNotes} Notes</div>
+                    <div class="text-[10px] uppercase font-bold text-slate-400">CA Class</div>
+                    <div class="text-sm font-extrabold text-slate-900 dark:text-white">${item.hasAudio ? '🎧 Deep Audio' : '🎧 Audio'}</div>
                   </div>
                 </div>
               </div>
@@ -9910,7 +9770,7 @@ function renderArchiveView(container) {
                   ⏱ Exam (-0.2)
                 </button>
                 <button type="button" class="sd-set-ca px-3.5 py-2 rounded-full bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-xs font-bold">
-                  📰 CA Notes (${item.caNotes})
+                  🎧 CA Audio
                 </button>
                 ${item.secCount ? `<button type="button" class="sd-set-sec px-3.5 py-2 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold">Section (${item.secCount}Q)</button>` : ''}
               </div>

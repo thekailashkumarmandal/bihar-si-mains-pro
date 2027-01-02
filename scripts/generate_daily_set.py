@@ -17,6 +17,7 @@ import math
 import os
 import random
 import re
+import signal
 import shutil
 import subprocess
 import tempfile
@@ -55,7 +56,7 @@ TTS_MODEL_CANDIDATES = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
 TTS_VOICE_FEMALE = "Leda"   # Youthful, bright study-partner energy
 TTS_VOICE_MALE = "Achird"   # Friendly, easy-going peer
 TTS_SAMPLE_RATE = 24000
-TTS_MP3_BITRATE = "80k"
+TTS_MP3_BITRATE = "64k"
 
 # 1) Daily 4 AM Mains Set Batches — EXACT BPSSC Post 1799 (27.05.2026 Mains) 10x10 = 100 Qs Blueprint
 # Subject totals: Polity 16, Science 15, Reasoning 15, History 14, Geography 14, Maths 12, CA 8, Bihar 4, Economy 2 = 100 Qs
@@ -851,12 +852,22 @@ def synthesize_with_gemini_tts(
         last_exc: Any = None
         for attempt in range(1, 4):
             try:
-                interaction = tts_client.interactions.create(
-                    model=model_name,
-                    input=[{"type": "user_input", "content": content_items}],
-                    response_format={"type": "audio"},
-                    generation_config=speech_cfg,
-                )
+                if hasattr(signal, "SIGALRM"):
+                    def _tts_alarm(signum, frame):
+                        raise TimeoutError("Gemini TTS chunk timed out after 110s")
+                    old_h = signal.signal(signal.SIGALRM, _tts_alarm)
+                    signal.alarm(110)
+                try:
+                    interaction = tts_client.interactions.create(
+                        model=model_name,
+                        input=[{"type": "user_input", "content": content_items}],
+                        response_format={"type": "audio"},
+                        generation_config=speech_cfg,
+                    )
+                finally:
+                    if hasattr(signal, "SIGALRM"):
+                        signal.alarm(0)
+                        signal.signal(signal.SIGALRM, old_h)
                 out_audio = getattr(interaction, "output_audio", None)
                 raw_data = getattr(out_audio, "data", None) if out_audio is not None else None
                 if not raw_data:
@@ -866,6 +877,7 @@ def synthesize_with_gemini_tts(
                     raise RuntimeError("Audio bytes too small")
                 wav_path.write_bytes(wav_bytes)
                 chunk_files.append(wav_path)
+                print(f"Gemini TTS ({model_name}) chunk {ci + 1}/{len(chunks)} OK ({len(wav_bytes) // 1024} KB)")
                 last_exc = None
                 break
             except Exception as exc:
@@ -1067,17 +1079,11 @@ def send_telegram(
         print("Telegram credentials not set; skipping alert.")
         return
 
-    ca_line = (
-        f"• Daily PIB & Current Affairs: *10 Bilingual Notes (with Memory Tricks) + {ca_q_n} CA MCQs*\n"
-        if ca_q_n > 0
-        else "• Daily PIB & Current Affairs: *10 Bilingual Notes (with Memory Tricks)*\n"
-    )
     msg = (
         f"🚨 *Bihar SI Mains Pro — 4:00 AM Update!*\n\n"
         f"📘 *Daily Mains Set #{set_no}* ({date_label}) live hone wala hai:\n"
         f"• Full Mains Set: *{daily_n} Bilingual Qs* (Balanced A/B/C/D)\n"
-        f"{ca_line}"
-        f"• 🎙️ *Daily Study-Group Audio Quiz* (Ananya & Aarav) Ready!\n"
+        f"• 🎙️ *CA Deep Audio Podcast* (Kumar Gaurav Sir class) subah *8:45 AM IST* auto-generate hoga!\n"
     )
     if app_url:
         msg += f"\n👉 [Open Bihar SI Mains Pro]({app_url})"
@@ -1276,122 +1282,16 @@ def main() -> None:
             )
 
     # ------------------------------------------------------------
-    # PART 3: Daily PIB & Current Affairs (10 Bilingual Notes + Memory Tricks; CA MCQs disabled)
+    # PART 3 & 3B: DISABLED — Daily CA is now Audio-Only from Kumar Gaurav Sir's class
+    # (auto-generated daily at 8:45 AM IST via scripts/update_utkarsh_ca.py)
     # ------------------------------------------------------------
-    ca_prompt = (
-        f"Create today's ({date_label}) Bihar SI Mains, BPSC & PIB National Daily Current Affairs pack.\n"
-        f"1) 'notes': EXACTLY 10 detailed bilingual notes: 4 'pib_national' + 3 'bihar' + 2 'national' + 1 'international'.\n"
-        f"   Each note MUST have 'hi' and 'en' with: 'title', 'oneliner', 'points' (2-3 exam facts), and 'memory_trick' (isko aise yaad rakh sakte ho mnemonic).\n"
-        f"Do NOT generate any 'questions' or MCQs.\n"
-        f"Return ONLY the JSON object with the single key 'notes'."
+    existing_ca_manifest = next(
+        (m for m in load_json(ARCHIVE_MANIFEST_FILE, []) if m.get("date") == date_str),
+        {},
     )
-    ca_raw = call_gemini_json(client, ca_prompt, CA_SYSTEM_INSTRUCTION, "Daily PIB & CA (10 Notes)")
-    ca_notes = ca_raw.get("notes", []) if isinstance(ca_raw, dict) else []
-    normalized_notes = []
-    for n_idx, note in enumerate(ca_notes):
-        if not isinstance(note, dict):
-            continue
-        def _clean_lang(block, fallback):
-            b = block if isinstance(block, dict) else {}
-            fb = fallback if isinstance(fallback, dict) else {}
-            title = str(b.get("title") or b.get("headline") or note.get("title") or fb.get("title") or "").strip()
-            oneliner = str(b.get("oneliner") or b.get("one_liner") or b.get("summary") or note.get("oneliner") or fb.get("oneliner") or "").strip()
-            pts = b.get("points") or b.get("bullets") or b.get("key_points") or note.get("points") or fb.get("points") or []
-            if isinstance(pts, str):
-                pts = [s.strip() for s in pts.split("\n") if s.strip()]
-            pts = [str(p).strip() for p in pts if str(p).strip()]
-            trick = str(b.get("memory_trick") or b.get("trick") or b.get("mnemonic") or note.get("memory_trick") or fb.get("memory_trick") or "").strip()
-            return {"title": title, "oneliner": oneliner, "points": pts, "memory_trick": trick}
-        hi_b = _clean_lang(note.get("hi"), note.get("en"))
-        en_b = _clean_lang(note.get("en"), note.get("hi"))
-        if not (hi_b["title"] or hi_b["oneliner"]):
-            continue
-        raw_cat = str(note.get("category", "national")).lower().strip().replace(" ", "_").replace("-", "_")
-        if raw_cat in ("pib", "pib_national", "pib_india"):
-            cat = "pib_national"
-        elif raw_cat in ("bihar", "national", "international"):
-            cat = raw_cat
-        else:
-            cat = "national"
-        normalized_notes.append({
-            "id": f"ca_{date_str}_n{n_idx + 1}",
-            "date": date_label,
-            "category": cat,
-            "hi": hi_b,
-            "en": en_b,
-        })
-    ca_notes = normalized_notes[:10]
-    final_ca_qs: List[Dict[str, Any]] = []
-
-    # ------------------------------------------------------------
-    # PART 3B: Daily Study-Group Audio Quiz (Ananya & Aarav — gemini-helium + Gemini 3.8 TTS)
-    # ------------------------------------------------------------
-    podcast_script: List[Dict[str, str]] = []
-    podcast_title = f"Daily Study Group Quiz — {date_label}"
-    podcast_audio_rel = ""
-    if ca_notes:
-        try:
-            notes_digest = [
-                {
-                    "no": i + 1,
-                    "category": n["category"],
-                    "title_hi": n["hi"]["title"],
-                    "title_en": n["en"]["title"],
-                    "oneliner_hi": n["hi"]["oneliner"],
-                    "points_hi": n["hi"]["points"],
-                    "memory_trick_hi": n["hi"].get("memory_trick", ""),
-                }
-                for i, n in enumerate(ca_notes)
-            ]
-            podcast_prompt = (
-                f"Create today's ({date_label}) super-natural Hinglish study-group discussion and active-recall quiz script between {HOST_FEMALE} and {HOST_MALE} (two Bihar SI Mains aspirants revising together over tea).\n"
-                f"Cover ALL {len(notes_digest)} notes below via rapid quizzing, guessing, trap warnings, and memorable tricks, ending with a 4-question lightning recap:\n"
-                f"{json.dumps(notes_digest, ensure_ascii=False)}\n"
-                f"Return ONLY the JSON object with keys 'title' and 'dialogue'."
-            )
-            pod_raw = call_gemini_json(
-                client,
-                podcast_prompt,
-                PODCAST_SYSTEM_INSTRUCTION,
-                "Daily Study Group Audio Quiz Script",
-                temperature=0.85,
-            )
-            tts_turns: List[Dict[str, str]] = []
-            if isinstance(pod_raw, dict):
-                podcast_title = str(pod_raw.get("title") or podcast_title).strip()
-                tts_turns = normalize_podcast_script(pod_raw.get("dialogue", []))
-                podcast_script = [
-                    {"speaker": t["speaker"], "name": t["name"], "text": t["text"]}
-                    for t in tts_turns
-                ]
-            if tts_turns:
-                day_mp3 = day_dir / "ca_podcast.mp3"
-                if synthesize_ca_podcast(tts_turns, day_mp3, LATEST_PODCAST_FILE, api_key=api_key):
-                    podcast_audio_rel = f"sets/{date_str}/ca_podcast.mp3"
-        except Exception as exc:
-            print(f"WARN: Study-group audio step skipped (non-fatal): {exc}")
-
-    ca_day_entry = {
-        "date": date_str,
-        "date_label": date_label,
-        "notes": ca_notes,
-        "questions": final_ca_qs,
-        "podcast_title": podcast_title,
-        "podcast_audio": podcast_audio_rel,
-        "podcast_latest": "sets/latest_ca_podcast.mp3" if podcast_audio_rel else "",
-        "podcast_hosts": {
-            "female": f"{HOST_FEMALE} (Gemini 3.8 TTS — {TTS_VOICE_FEMALE})",
-            "male": f"{HOST_MALE} (Gemini 3.8 TTS — {TTS_VOICE_MALE})",
-        },
-        "podcast_script": podcast_script,
-    }
-    (day_dir / "current_affairs.json").write_text(json.dumps(ca_day_entry, ensure_ascii=False), encoding="utf-8")
-    CA_LATEST_FILE.write_text(json.dumps(ca_day_entry, ensure_ascii=False), encoding="utf-8")
-
-    ca_archive = load_json(CA_ARCHIVE_FILE, [])
-    ca_archive = [d for d in ca_archive if d.get("date") != date_str]
-    ca_archive.insert(0, ca_day_entry)
-    CA_ARCHIVE_FILE.write_text(json.dumps(ca_archive, ensure_ascii=False), encoding="utf-8")
+    ca_file_rel = existing_ca_manifest.get("ca_file", "")
+    podcast_audio_rel = existing_ca_manifest.get("podcast_file", "")
+    existing_ca_source = existing_ca_manifest.get("ca_source", "")
 
     # Lifetime Master Manifest of all date-wise set folders (NEVER deleted)
     manifest = load_json(ARCHIVE_MANIFEST_FILE, [])
@@ -1403,13 +1303,14 @@ def main() -> None:
         "folder": f"sets/{date_str}",
         "mains_file": f"sets/{date_str}/mains_set_100q.json",
         "section_file": f"sets/{date_str}/section_wise_set.json" if final_sec_qs else "",
-        "ca_file": f"sets/{date_str}/current_affairs.json",
+        "ca_file": ca_file_rel,
         "podcast_file": podcast_audio_rel,
         "mains_count": len(final_daily_qs),
         "section_count": len(final_sec_qs),
         "section_by_subject": sec_by_subject,
-        "ca_notes_count": len(ca_notes),
-        "ca_mcq_count": len(final_ca_qs),
+        "ca_notes_count": 0,
+        "ca_mcq_count": 0,
+        "ca_source": existing_ca_source,
     })
     ARCHIVE_MANIFEST_FILE.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -1419,13 +1320,13 @@ def main() -> None:
     HISTORY_FILE.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
 
     sec_summary = "OFF (permanently disabled)"
-    print(f"DONE | Daily: {len(final_daily_qs)} Qs | Section Bank: {sec_summary} | CA: {len(ca_notes)} notes (MCQs disabled)")
+    print(f"DONE | Daily: {len(final_daily_qs)} Qs | Section Bank: {sec_summary} | CA: Audio-Only (8:45 AM IST Utkarsh workflow)")
     send_telegram(
         set_no,
         date_label,
         len(final_daily_qs),
         len(final_sec_qs),
-        len(final_ca_qs),
+        0,
         os.environ.get("APP_URL", "").strip(),
         sec_note="Permanently disabled",
     )

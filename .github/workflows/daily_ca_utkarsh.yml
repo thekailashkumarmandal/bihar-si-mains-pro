@@ -1,8 +1,8 @@
-name: Daily 8:45AM Utkarsh CA (Kumar Gaurav Sir)
+name: Daily 8:45AM Utkarsh CA Audio (Kumar Gaurav Sir)
 
 on:
   schedule:
-    # 03:15 UTC = 8:45 AM IST daily (right after Kumar Gaurav Sir's morning class)
+    # 03:15 UTC = 8:45 AM IST daily (right after Kumar Gaurav Sir's morning class ends)
     - cron: '15 3 * * *'
   workflow_dispatch:
     inputs:
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   update_utkarsh_ca:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -41,7 +41,7 @@ jobs:
           pip install --upgrade requests "google-genai>=3.4.0" "edge-tts>=7.0.0"
           which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
 
-      - name: Analyze Kumar Gaurav Sir Class & Update Smart Mix CA + Audio Quiz
+      - name: Generate Deep Audio-Only Podcast from Kumar Gaurav Sir Class
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -51,15 +51,15 @@ jobs:
           DATE_OVERRIDE: ${{ github.event.inputs.date_override }}
         run: python -u scripts/update_utkarsh_ca.py
 
-      - name: Commit and push updated Utkarsh CA & audio quiz
+      - name: Commit and push updated Utkarsh Deep Audio Podcast
         run: |
           git config user.name "Bihar SI Mains Pro Bot"
           git config user.email "bot@users.noreply.github.com"
           git add sets/
           if git diff --staged --quiet; then
-            echo "No CA changes to commit (safe fallback kept 4:00 AM PIB CA intact)."
+            echo "No audio changes to commit (safe fallback kept previous audio intact)."
           else
-            git commit -m "Daily 8:45AM Utkarsh CA: Kumar Gaurav Sir Smart Mix + Lallantop + Bihar + Audio Quiz"
+            git commit -m "Daily 8:45AM Utkarsh CA Audio: Deep Class Revision + Lallantop + Bihar Booster"
             git pull --rebase origin main
             git push
           fi
