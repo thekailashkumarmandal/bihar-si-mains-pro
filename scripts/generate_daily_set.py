@@ -52,7 +52,7 @@ MODEL_CANDIDATES = ["gemini-helium", "gemini-3.5-flash-lite", "gemini-3.8-flash"
 # Study-Group Audio Quiz hosts & Gemini 3.8 native multi-speaker TTS config
 HOST_FEMALE = "Ananya"
 HOST_MALE = "Aarav"
-TTS_MODEL_CANDIDATES = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+TTS_MODEL_CANDIDATES = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"]
 TTS_VOICE_FEMALE = "Leda"   # Youthful, bright study-partner energy
 TTS_VOICE_MALE = "Achird"   # Friendly, easy-going peer
 TTS_SAMPLE_RATE = 24000
@@ -823,6 +823,54 @@ def build_tts_content_items(turns: List[Dict[str, Any]]) -> List[Dict[str, Any]]
     return items
 
 
+def synthesize_single_chunk_gemini_tts(
+    tts_client: Any,
+    chunk: List[Dict[str, Any]],
+    wav_path: Path,
+    model_name: str,
+    speech_cfg: Dict[str, Any],
+    max_attempts: int = 2,
+    timeout_sec: int = 75,
+) -> bool:
+    """Synthesize one dialogue chunk with a hard per-attempt timeout."""
+    content_items = build_tts_content_items(chunk)
+    if not content_items:
+        return False
+    for attempt in range(1, max_attempts + 1):
+        try:
+            if hasattr(signal, "SIGALRM"):
+                def _tts_alarm(signum, frame):
+                    raise TimeoutError(f"Gemini TTS chunk timed out after {timeout_sec}s")
+                old_h = signal.signal(signal.SIGALRM, _tts_alarm)
+                signal.alarm(timeout_sec)
+            try:
+                interaction = tts_client.interactions.create(
+                    model=model_name,
+                    input=[{"type": "user_input", "content": content_items}],
+                    response_format={"type": "audio"},
+                    generation_config=speech_cfg,
+                )
+            finally:
+                if hasattr(signal, "SIGALRM"):
+                    signal.alarm(0)
+                    signal.signal(signal.SIGALRM, old_h)
+            out_audio = getattr(interaction, "output_audio", None)
+            raw_data = getattr(out_audio, "data", None) if out_audio is not None else None
+            if not raw_data:
+                raise RuntimeError("Empty output_audio payload from Gemini TTS")
+            wav_bytes = ensure_wav_bytes(decode_audio_payload(raw_data), TTS_SAMPLE_RATE)
+            if len(wav_bytes) <= 200:
+                raise RuntimeError("Audio bytes too small")
+            wav_path.write_bytes(wav_bytes)
+            print(f"Gemini TTS ({model_name}) OK -> {wav_path.name} ({len(wav_bytes) // 1024} KB)", flush=True)
+            return True
+        except Exception as exc:
+            print(f"Gemini TTS ({model_name}) {wav_path.name} attempt {attempt}/{max_attempts} failed: {exc}", flush=True)
+            if attempt < max_attempts:
+                time.sleep(2.0 * attempt)
+    return False
+
+
 def synthesize_with_gemini_tts(
     dialogue: List[Dict[str, Any]],
     tmp_dir: Path,
@@ -832,9 +880,8 @@ def synthesize_with_gemini_tts(
     """Synthesize balanced dialogue chunks via Gemini 3.8 native multi-speaker TTS (v1beta)."""
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY missing for Gemini TTS")
-    # IMPORTANT: google-genai >= 3.0 defaults to v1; Gemini 3.8 TTS requires v1beta!
     tts_client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
-    chunks = chunk_dialogue_turns(dialogue, max_turns=12)
+    chunks = chunk_dialogue_turns(dialogue, max_turns=8)
     chunk_files: List[Path] = []
     speech_cfg = {
         "speech_config": {
@@ -845,56 +892,22 @@ def synthesize_with_gemini_tts(
         }
     }
     for ci, chunk in enumerate(chunks):
-        content_items = build_tts_content_items(chunk)
-        if not content_items:
-            continue
         wav_path = tmp_dir / f"gemini_{model_name}_{ci:02d}.wav"
-        last_exc: Any = None
-        for attempt in range(1, 4):
-            try:
-                if hasattr(signal, "SIGALRM"):
-                    def _tts_alarm(signum, frame):
-                        raise TimeoutError("Gemini TTS chunk timed out after 110s")
-                    old_h = signal.signal(signal.SIGALRM, _tts_alarm)
-                    signal.alarm(110)
-                try:
-                    interaction = tts_client.interactions.create(
-                        model=model_name,
-                        input=[{"type": "user_input", "content": content_items}],
-                        response_format={"type": "audio"},
-                        generation_config=speech_cfg,
-                    )
-                finally:
-                    if hasattr(signal, "SIGALRM"):
-                        signal.alarm(0)
-                        signal.signal(signal.SIGALRM, old_h)
-                out_audio = getattr(interaction, "output_audio", None)
-                raw_data = getattr(out_audio, "data", None) if out_audio is not None else None
-                if not raw_data:
-                    raise RuntimeError("Empty output_audio payload from Gemini TTS")
-                wav_bytes = ensure_wav_bytes(decode_audio_payload(raw_data), TTS_SAMPLE_RATE)
-                if len(wav_bytes) <= 200:
-                    raise RuntimeError("Audio bytes too small")
-                wav_path.write_bytes(wav_bytes)
-                chunk_files.append(wav_path)
-                print(f"Gemini TTS ({model_name}) chunk {ci + 1}/{len(chunks)} OK ({len(wav_bytes) // 1024} KB)")
-                last_exc = None
-                break
-            except Exception as exc:
-                last_exc = exc
-                wait_s = 2.0 * attempt
-                print(f"Gemini TTS ({model_name}) chunk {ci + 1}/{len(chunks)} attempt {attempt} failed: {exc}")
-                if attempt < 3:
-                    time.sleep(wait_s)
-        if last_exc is not None:
-            raise RuntimeError(f"Gemini TTS ({model_name}) failed on chunk {ci + 1}: {last_exc}") from last_exc
+        ok = synthesize_single_chunk_gemini_tts(tts_client, chunk, wav_path, model_name, speech_cfg)
+        if not ok:
+            raise RuntimeError(f"Gemini TTS ({model_name}) failed on chunk {ci + 1}/{len(chunks)}")
+        chunk_files.append(wav_path)
         if ci < len(chunks) - 1:
-            time.sleep(2.0)
+            time.sleep(1.0)
     return chunk_files
 
 
-async def synthesize_with_edge_tts_fallback(dialogue: List[Dict[str, Any]], tmp_dir: Path) -> List[Path]:
-    """Faster, more conversational edge-tts fallback used only if Gemini 3.8 TTS fails."""
+async def synthesize_with_edge_tts_fallback(
+    dialogue: List[Dict[str, Any]],
+    tmp_dir: Path,
+    prefix: str = "edge_seg",
+) -> List[Path]:
+    """Conversational edge-tts fallback with hard per-turn timeout."""
     import edge_tts  # type: ignore
 
     VOICE_FEMALE = "hi-IN-SwaraNeural"
@@ -911,17 +924,17 @@ async def synthesize_with_edge_tts_fallback(dialogue: List[Dict[str, Any]], tmp_
             voice, rate, pitch = VOICE_FEMALE, "+8%", "+1Hz"
         else:
             voice, rate, pitch = VOICE_MALE, "+6%", "+0Hz"
-        seg_path = tmp_dir / f"edge_seg_{idx:03d}.mp3"
-        for attempt in range(1, 4):
+        seg_path = tmp_dir / f"{prefix}_{idx:03d}.mp3"
+        for attempt in range(1, 3):
             try:
                 comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
-                await comm.save(str(seg_path))
+                await asyncio.wait_for(comm.save(str(seg_path)), timeout=25.0)
                 if seg_path.exists() and seg_path.stat().st_size > 200:
                     seg_files.append(seg_path)
                     break
             except Exception as exc:
-                print(f"edge-tts fallback segment {idx} attempt {attempt} failed: {exc}")
-                await asyncio.sleep(1.2 * attempt)
+                print(f"edge-tts fallback {prefix}_{idx:03d} attempt {attempt} failed: {exc}", flush=True)
+                await asyncio.sleep(1.0 * attempt)
     return seg_files
 
 
@@ -1002,7 +1015,7 @@ def synthesize_ca_podcast(
     latest_mp3: Path,
     api_key: str = "",
 ) -> bool:
-    """Synthesize Ananya & Aarav study-group quiz MP3: Gemini 3.8 Flash TTS -> Lite -> edge-tts fallback."""
+    """Synthesize Ananya & Aarav MP3 with per-chunk fallback (never discards completed chunks)."""
     if not dialogue:
         return False
     resolved_key = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
@@ -1010,46 +1023,76 @@ def synthesize_ca_podcast(
     try:
         with tempfile.TemporaryDirectory() as td:
             tmp_dir = Path(td)
+            chunks = chunk_dialogue_turns(dialogue, max_turns=8)
             segs: List[Path] = []
-            used_engine = ""
-            dynamic_pauses = False
+            engine_counts: Dict[str, int] = {}
+            tts_client = (
+                genai.Client(api_key=resolved_key, http_options={"api_version": "v1beta"})
+                if resolved_key
+                else None
+            )
+            speech_cfg = {
+                "speech_config": {
+                    "speakers": [
+                        {"speaker": HOST_FEMALE, "voice": TTS_VOICE_FEMALE},
+                        {"speaker": HOST_MALE, "voice": TTS_VOICE_MALE},
+                    ]
+                }
+            }
 
-            # Tier 1 & 2: Gemini 3.8 Flash TTS -> Gemini 3.8 Flash-Lite TTS
-            if resolved_key:
-                for tts_model in TTS_MODEL_CANDIDATES:
-                    try:
-                        segs = synthesize_with_gemini_tts(dialogue, tmp_dir, resolved_key, tts_model)
-                        if segs:
-                            used_engine = tts_model
+            print(f"[TTS] Synthesizing {len(dialogue)} turns in {len(chunks)} chunks (per-chunk fallback)...", flush=True)
+            for ci, chunk in enumerate(chunks):
+                chunk_done = False
+                if tts_client is not None:
+                    for mi, tts_model in enumerate(TTS_MODEL_CANDIDATES):
+                        wav_path = tmp_dir / f"chunk_{ci:02d}_{tts_model}.wav"
+                        attempts = 2 if mi == 0 else 1
+                        if synthesize_single_chunk_gemini_tts(
+                            tts_client,
+                            chunk,
+                            wav_path,
+                            tts_model,
+                            speech_cfg,
+                            max_attempts=attempts,
+                            timeout_sec=75,
+                        ):
+                            segs.append(wav_path)
+                            engine_counts[tts_model] = engine_counts.get(tts_model, 0) + 1
+                            chunk_done = True
                             break
+                if not chunk_done:
+                    try:
+                        edge_segs = asyncio.run(
+                            synthesize_with_edge_tts_fallback(chunk, tmp_dir, prefix=f"edge_c{ci:02d}")
+                        )
+                        if edge_segs:
+                            segs.extend(edge_segs)
+                            engine_counts["edge-tts"] = engine_counts.get("edge-tts", 0) + 1
+                            chunk_done = True
                     except Exception as exc:
-                        print(f"WARN: {tts_model} synthesis failed, trying next fallback: {exc}")
-
-            # Tier 3: Brisk humanized edge-tts fallback
-            if not segs:
-                try:
-                    segs = asyncio.run(synthesize_with_edge_tts_fallback(dialogue, tmp_dir))
-                    if segs:
-                        used_engine = "edge-tts-fallback"
-                        dynamic_pauses = True
-                except ImportError:
-                    print("WARN: edge-tts not installed and Gemini TTS unavailable.")
-                except Exception as exc:
-                    print(f"WARN: edge-tts fallback failed: {exc}")
+                        print(f"WARN: edge-tts failed on chunk {ci + 1}/{len(chunks)}: {exc}", flush=True)
+                if not chunk_done:
+                    print(f"WARN: Skipping chunk {ci + 1}/{len(chunks)} after all TTS fallbacks failed.", flush=True)
+                elif ci < len(chunks) - 1:
+                    time.sleep(0.6)
 
             if not segs:
-                print("WARN: No TTS segments generated.")
+                print("WARN: No TTS segments generated.", flush=True)
                 return False
 
-            if not master_audio_to_mp3(segs, out_mp3, tmp_dir, pause_sec=0.30, dynamic_pauses=dynamic_pauses):
-                print("WARN: Audio mastering failed.")
+            if not master_audio_to_mp3(segs, out_mp3, tmp_dir, pause_sec=0.25, dynamic_pauses=False):
+                print("WARN: Audio mastering failed.", flush=True)
                 return False
 
             shutil.copyfile(out_mp3, latest_mp3)
-            print(f"Study-group audio synthesized via {used_engine}: {out_mp3} ({out_mp3.stat().st_size // 1024} KB, {len(segs)} chunks)")
+            print(
+                f"Study-group audio synthesized ({engine_counts}): {out_mp3} "
+                f"({out_mp3.stat().st_size // 1024} KB, {len(segs)} segments)",
+                flush=True,
+            )
             return True
     except Exception as exc:
-        print(f"WARN: Study-group audio generation failed (non-fatal): {exc}")
+        print(f"WARN: Study-group audio generation failed (non-fatal): {exc}", flush=True)
         return False
 
 
