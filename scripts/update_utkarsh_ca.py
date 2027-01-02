@@ -871,7 +871,7 @@ def build_unlimited_deep_audio_script(
     date_label: str,
     video_title: str,
 ) -> Tuple[str, List[Dict[str, str]], List[Dict[str, Any]]]:
-    """Generate a seamless, compact-yet-complete (target ~20–30 min) Hinglish deep audio script + chapters."""
+    """Generate a seamless, UNLIMITED, deeply explained Hinglish audio script (zero rushing, full depth) + chapters."""
     all_turns: List[Dict[str, str]] = []
     chapters: List[Dict[str, Any]] = []
     podcast_title = f"Kumar Gaurav Sir Deep Audio Revision — {date_label}"
@@ -881,7 +881,7 @@ def build_unlimited_deep_audio_script(
     revisions = digest.get("revisions") or []
     bihar_mentions = digest.get("bihar_mentions") or []
 
-    # 1) Main Topics + Extra Facts + Related Exam Facts (5 topics/call, crisp 12–18 turns/batch)
+    # 1) Main Topics + Extra Facts + Related Exam Facts (5 topics/call — FULL depth, zero rushing!)
     topic_chunk_size = 5
     for i in range(0, len(topics), topic_chunk_size):
         chunk = topics[i : i + topic_chunk_size]
@@ -895,10 +895,11 @@ def build_unlimited_deep_audio_script(
             f"Date: {date_label} | Class: {video_title}\n"
             f"Section: Main Current Affairs Topics — Batch {part_no} of {total_parts}\n"
             f"{cont}\n\n"
-            f"Explain ALL {len(chunk)} topics below clearly in crisp, easy-to-remember Hinglish (आसान भाषा) with ZERO filler:\n"
-            f"- Cover EVERY 'core_facts' AND 'extra_facts' item — zero skipping.\n"
-            f"- For EACH topic, add 1–2 genuinely helpful BPSSC Bihar SI / BPSC / NCERT / static GK exam facts or trap warnings.\n"
-            f"- Aim for ~14 to 18 tight, lively conversational turns (~2–4 turns per topic) so total episode stays engaging ~22–28 minutes.\n"
+            f"Explain ALL {len(chunk)} topics below IN FULL DETAIL in super-easy, friendly Hinglish (आसान भाषा) — NO rushing and NO length limit:\n"
+            f"- Cover EVERY single 'core_facts' AND 'extra_facts' item — ZERO skipping or shortening!\n"
+            f"- For EACH topic, add 1–2 genuinely useful RELATED BPSSC Bihar SI / BPSC / NCERT / static GK / Bihar Special exam facts naturally.\n"
+            f"- Include clever memory hooks ('इसको ऐसे याद रखो...') and exam trap warnings ('ध्यान रहे, ऑप्शन में ये फंसाता है!').\n"
+            f"- Aim for ~22 to 32 rich, natural conversational turns (full depth, crystal clear explanations).\n"
             f"- NEVER put 'Part 1' in the title.\n\n"
             f"TOPICS DATA:\n{json.dumps(chunk, ensure_ascii=False)}\n"
             "Return ONLY JSON: {\"title\": \"...\", \"dialogue\": [...]}"
@@ -909,7 +910,7 @@ def build_unlimited_deep_audio_script(
                 prompt,
                 DEEP_AUDIO_SYSTEM_INSTRUCTION,
                 f"Deep Script Topics {part_no}/{total_parts}",
-                temperature=0.72,
+                temperature=0.76,
             )
             turns = gds.normalize_podcast_script((raw or {}).get("dialogue", []) if isinstance(raw, dict) else [])
             if is_first and isinstance(raw, dict) and raw.get("title"):
@@ -919,7 +920,7 @@ def build_unlimited_deep_audio_script(
         except Exception as exc:
             print(f"WARN: Topics script Part {part_no} failed: {exc}", file=sys.stderr)
 
-    # 2) Lallantop / Static GK Deep Explainer (10 per call, crisp 12–16 turns/batch)
+    # 2) Lallantop / Static GK Deep Explainer (10 per call — FULL depth, zero skipping!)
     lal_chunk_size = 10
     for i in range(0, len(lallantop), lal_chunk_size):
         chunk = lallantop[i : i + lal_chunk_size]
@@ -931,9 +932,10 @@ def build_unlimited_deep_audio_script(
         prompt = (
             f"Date: {date_label} | Section: Lallantop Static GK — Batch {part_no} of {total_parts}\n"
             f"{cont}\n\n"
-            f"Cover EVERY SINGLE one of these {len(chunk)} Lallantop Q&As clearly in easy Hinglish (zero filler, zero skipping):\n"
-            "- Crisp question → exact answer + 1 line why/memory hook/exam trap.\n"
-            "- Aim for ~12 to 16 tight alternating turns.\n\n"
+            f"Cover EVERY SINGLE one of these {len(chunk)} Lallantop questions & answers DEEPLY in easy Hinglish (ZERO skipping or rushing):\n"
+            "- Ananya quizzes Aarav OR explains it clearly, gives the exact answer, adds why/background context + 1 extra related BPSSC/NCERT exam fact or trap warning wherever helpful.\n"
+            "- Use crisp memory tricks so students remember permanently.\n"
+            "- Aim for ~22 to 32 rich alternating turns.\n\n"
             f"LALLANTOP DATA:\n{json.dumps(chunk, ensure_ascii=False)}\n"
             "Return ONLY JSON: {\"dialogue\": [...]}"
         )
@@ -943,7 +945,7 @@ def build_unlimited_deep_audio_script(
                 prompt,
                 DEEP_AUDIO_SYSTEM_INSTRUCTION,
                 f"Deep Script Lallantop {part_no}/{total_parts}",
-                temperature=0.72,
+                temperature=0.75,
             )
             turns = gds.normalize_podcast_script((raw or {}).get("dialogue", []) if isinstance(raw, dict) else [])
             all_turns.extend(turns)
@@ -951,7 +953,7 @@ def build_unlimited_deep_audio_script(
         except Exception as exc:
             print(f"WARN: Lallantop script Part {part_no} failed: {exc}", file=sys.stderr)
 
-    # 3) Revision Points from Sir's Class (12 per call, crisp 10–14 turns/batch)
+    # 3) Revision Points from Sir's Class (12 per call — FULL clarity!)
     rev_chunk_size = 12
     for i in range(0, len(revisions), rev_chunk_size):
         chunk = revisions[i : i + rev_chunk_size]
@@ -963,8 +965,8 @@ def build_unlimited_deep_audio_script(
         prompt = (
             f"Date: {date_label} | Section: Class Revision Recap — Batch {part_no} of {total_parts}\n"
             f"{cont}\n\n"
-            f"Cover all {len(chunk)} revision points clearly in आसान भाषा with brisk active-recall memory clues.\n"
-            "Aim for ~10 to 14 tight alternating turns.\n\n"
+            f"Explain ALL {len(chunk)} revision points clearly in आसान भाषा with active-recall prompts and memory clues (ZERO skipping).\n"
+            "Aim for ~18 to 26 natural alternating turns.\n\n"
             f"REVISION DATA:\n{json.dumps(chunk, ensure_ascii=False)}\n"
             "Return ONLY JSON: {\"dialogue\": [...]}"
         )
@@ -974,7 +976,7 @@ def build_unlimited_deep_audio_script(
                 prompt,
                 DEEP_AUDIO_SYSTEM_INSTRUCTION,
                 f"Deep Script Revision {part_no}/{total_parts}",
-                temperature=0.70,
+                temperature=0.74,
             )
             turns = gds.normalize_podcast_script((raw or {}).get("dialogue", []) if isinstance(raw, dict) else [])
             all_turns.extend(turns)
@@ -992,10 +994,10 @@ def build_unlimited_deep_audio_script(
         f"Today's headlines: {json.dumps(topic_heads, ensure_ascii=False)}\n"
         f"Bihar mentions in class: {json.dumps(bihar_mentions, ensure_ascii=False)}\n\n"
         "Wrap up the session seamlessly with:\n"
-        "1) 3 high-yield Bihar Special + BPSSC Daroga/BPSC expected facts in आसान भाषा.\n"
-        "2) A brisk 8-question lightning rapid-fire active-recall quiz across the whole class.\n"
-        "3) One warm, motivating 2-line closing sign-off ONLY in the last 2 turns!\n"
-        "Aim for ~16 to 20 tight alternating turns.\n"
+        "1) 3–4 high-yield Bihar Special + BPSSC Daroga/BPSC expected facts DEEPLY explained in आसान भाषा (linked to today's topics or Bihar geography/history/polity/schemes).\n"
+        "2) A brisk 8-question lightning rapid-fire active-recall quiz across the most important facts of the entire session (1-beat pause/guess then reveal).\n"
+        "3) One warm, motivating 2-line closing sign-off ONLY in the final 2 turns!\n"
+        "Aim for ~20 to 26 natural alternating turns.\n"
         "Return ONLY JSON: {\"dialogue\": [...]}"
     )
     try:
