@@ -204,6 +204,8 @@ Return ONLY a valid JSON array of bilingual (Hindi + English) question objects w
   "source_type": "pyq or expected_ncert",
   "pyq_tag": "e.g. 'Bihar SI PYQ' when source_type is pyq, else null",
   "ncert_ref": "detailed NCERT Class, Subject & Chapter reference (e.g. 'NCERT Class 12 Biology, Chapter 12 (Ecosystem) & Class 11 Geography, Chapter 5') — ALWAYS keep this field full and specific",
+  "diagram_svg": "(optional — REQUIRED for diagram/figure/circuit/dice/cube/open-net/non-verbal/Venn/geometry/3D-solid/clock/mirror/direction-map questions! Clean self-contained inline '<svg viewBox=\"0 0 380 180\" xmlns=\"http://www.w3.org/2000/svg\">...</svg>' using stroke=\"currentColor\" and clear contrasting colors readable in both Light & Dark mode; NO scripts or external links)",
+  "diagram_caption": "(optional short label when diagram_svg is provided, else null)",
   "hi": {
     "stem": "Hindi question",
     "assertion": "(only if assertion_reason)",
@@ -229,6 +231,10 @@ Return ONLY a valid JSON array of bilingual (Hindi + English) question objects w
   "correct_index": 0
 }
 Rules: exactly 4 options in both hi and en, double-checked Maths/Reasoning answers, zero duplicate stems.
+- MATH & EQUATION FORMATTING RULE (STRICT — ZERO RAW $ LaTeX):
+  NEVER wrap equations or chemical formulas in $...$ or $$...$$ or use LaTeX backslashes (\\frac, \\sqrt, \\times, \\div, \\circ, \\text, etc.)! Always write clean Unicode math directly: ×, ÷, ±, √, π, θ, Ω, Δ, °, ≤, ≥, ≠, ≈, →, ², ³, ⁴, ⁻¹, H₂O, CO₂, CH₄, SO₂, and clear fractions like (a + b)/c. (Only use literal '$' when it is an actual symbol inside a coded blood-relation/coding-decoding puzzle!)
+- DIAGRAM RULE (STRICT — NEVER DESCRIBE VISUALS ONLY IN TEXT):
+  Whenever a question involves an electric circuit (resistors/battery), 3D solid (cone/cylinder/hemisphere/sphere), dice/cube positions, open dice net, non-verbal figure series/rotation, Venn diagram, clock/mirror image, geometry triangle/circle/angle, or direction/seating map, ALWAYS include a clean, accurately labelled inline SVG in "diagram_svg" (with viewBox, stroke="currentColor" for lines/labels, subtle tinted fills, and zero overlapping text) + "diagram_caption"!
 - Follow the EXACT BPSSC Post 1799 (27.05.2026 Mains) official exam style: NCERT Class 9-12 analytical questions, SHUFFLED Assertion-Reason option templates (do NOT always put "Both true & correct explanation" at index 0 — vary A/B/C/D order just like official BPSSC papers!), Maths Assertion-Reason & S1/S2 statements, Case-based NCERT hint questions, Chronology/Area descending order, Match the Columns, and Computer/IT basics.
 - EXPLANATION STYLE RULE (STRICT — ZERO FLUFF, KEEP EVERY USEFUL FACT):
   1. Never write 1-line stub explanations (<150 chars). Keep every useful fact, concept, year, article, author, formula, step-by-step Maths/Reasoning solution, factual correction of wrong statements (e.g. "कथन 3 गलत है क्योंकि 'इकोटोन' दो भिन्न पारिस्थितिक तंत्रों का संक्रमण क्षेत्र होता है..." / "Statement 3 is false because..."), and related high-yield exam facts.
@@ -405,6 +411,120 @@ def call_gemini_json(
     raise RuntimeError(f"Failed after 8 attempts: {label}")
 
 
+_SUP_MAP = str.maketrans("0123456789+-=()n", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿ")
+_SUB_MAP = str.maketrans("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎")
+
+_LATEX_CMD_UNICODE = [
+    (r"\\(?:Rightarrow|implies)\b", "⇒"),
+    (r"\\(?:Leftrightarrow|iff)\b", "⇔"),
+    (r"\\(?:rightarrow|to)\b", "→"),
+    (r"\\leftarrow\b", "←"),
+    (r"\\times\b", "×"),
+    (r"\\div\b", "÷"),
+    (r"\\cdot\b", "·"),
+    (r"\\pm\b", "±"),
+    (r"\\mp\b", "∓"),
+    (r"\\(?:neq|ne)\b", "≠"),
+    (r"\\(?:leq|le)\b", "≤"),
+    (r"\\(?:geq|ge)\b", "≥"),
+    (r"\\approx\b", "≈"),
+    (r"\\equiv\b", "≡"),
+    (r"\\propto\b", "∝"),
+    (r"\\infty\b", "∞"),
+    (r"\\(?:circ|degree)\b", "°"),
+    (r"\\pi\b", "π"),
+    (r"\\theta\b", "θ"),
+    (r"\\alpha\b", "α"),
+    (r"\\beta\b", "β"),
+    (r"\\gamma\b", "γ"),
+    (r"\\Delta\b", "Δ"),
+    (r"\\delta\b", "δ"),
+    (r"\\lambda\b", "λ"),
+    (r"\\mu\b", "μ"),
+    (r"\\sigma\b", "σ"),
+    (r"\\Omega\b", "Ω"),
+    (r"\\omega\b", "ω"),
+    (r"\\angle\b", "∠"),
+    (r"\\triangle\b", "△"),
+    (r"\\parallel\b", "∥"),
+    (r"\\perp\b", "⊥"),
+    (r"\\cos\b", "cos"),
+    (r"\\sin\b", "sin"),
+    (r"\\tan\b", "tan"),
+    (r"\\cot\b", "cot"),
+    (r"\\sec\b", "sec"),
+    (r"\\csc\b", "cosec"),
+    (r"\\log\b", "log"),
+    (r"\\[,;!]", " "),
+    (r"\\left|\\right", ""),
+]
+
+
+def _latex_inner_to_unicode(inner: str) -> str:
+    s = inner or ""
+    s = re.sub(r"\\(?:text|mathrm|mathbf|operatorname)\{([^{}]*)\}", r"\1", s)
+    for _ in range(2):
+        s = re.sub(r"\\frac\{([^{}]*)\}\{([^{}]*)\}", r"(\1/\2)", s)
+    s = re.sub(r"\\sqrt\{([^{}]*)\}", r"√(\1)", s)
+    s = re.sub(r"\\sqrt\s+([A-Za-z0-9]+)", r"√\1", s)
+    for pat, rep in _LATEX_CMD_UNICODE:
+        s = re.sub(pat, rep, s)
+    s = re.sub(r"\^(?:\{°\}|°)", "°", s)
+    s = re.sub(r"\^\{([0-9+\-=()n]+)\}", lambda m: m.group(1).translate(_SUP_MAP), s)
+    s = re.sub(r"\^([0-9+\-n])", lambda m: m.group(1).translate(_SUP_MAP), s)
+    s = re.sub(r"_\{([0-9+\-=()]+)\}", lambda m: m.group(1).translate(_SUB_MAP), s)
+    s = re.sub(r"_([0-9])", lambda m: m.group(1).translate(_SUB_MAP), s)
+    s = re.sub(r"\s{2,}", " ", s).strip()
+    return s
+
+
+def _is_likely_math_span(inner: str) -> bool:
+    if not inner or inner[0].isspace() or inner[-1].isspace():
+        return False
+    # Protect coding-decoding and blood-relation symbols like '58@$' or 'A # B $ C'
+    if re.search(r"[@#&]", inner):
+        return False
+    if re.search(r"\\[a-zA-Z]+", inner):
+        return True
+    if re.search(r"[\^_]", inner):
+        return True
+    if re.match(r"^[A-Za-z0-9πθΩΔαβγ()\[\]{}.,+\-*/=<>÷×±°√\s]{2,}$", inner) and re.search(r"[=+\-*/÷×<>]", inner):
+        return True
+    return False
+
+
+def clean_latex_to_unicode(text: str) -> str:
+    """Convert raw $...$ / $$...$$ LaTeX math and chemical formulas into clean Unicode without breaking coding-puzzle $ symbols."""
+    if not text or ("$" not in text and "\\" not in text):
+        return text
+    s = str(text)
+    s = re.sub(
+        r"\$\$([\s\S]{1,220}?)\$\$",
+        lambda m: _latex_inner_to_unicode(m.group(1).strip()) if _is_likely_math_span(m.group(1).strip()) else m.group(0),
+        s,
+    )
+    s = re.sub(
+        r"\$(?!\s)([^$\n]{1,160}?)(?<!\s)\$",
+        lambda m: _latex_inner_to_unicode(m.group(1)) if _is_likely_math_span(m.group(1)) else m.group(0),
+        s,
+    )
+    return s
+
+
+def sanitize_question_math(q: Dict[str, Any]) -> Dict[str, Any]:
+    for lang in ("hi", "en"):
+        b = q.get(lang)
+        if not isinstance(b, dict):
+            continue
+        for fld in ("stem", "assertion", "reason", "explanation"):
+            if isinstance(b.get(fld), str):
+                b[fld] = clean_latex_to_unicode(b[fld])
+        for arrf in ("options", "statements", "list_1", "list_2", "events"):
+            if isinstance(b.get(arrf), list):
+                b[arrf] = [clean_latex_to_unicode(x) if isinstance(x, str) else x for x in b[arrf]]
+    return q
+
+
 def generate_question_batch(client: genai.Client, label: str, count: int, prompt: str) -> List[Dict[str, Any]]:
     collected: List[Dict[str, Any]] = []
     seen_stems = set()
@@ -423,7 +543,7 @@ def generate_question_batch(client: genai.Client, label: str, count: int, prompt
         )
         data = call_gemini_json(client, iter_prompt, QUESTION_SYSTEM_INSTRUCTION, f"{label} (try {outer})")
         if isinstance(data, list):
-            valid = [q for q in data if validate_question(q)]
+            valid = [sanitize_question_math(q) for q in data if validate_question(q)]
             added = 0
             for q in valid:
                 key = q["en"]["stem"][:80].strip().lower()

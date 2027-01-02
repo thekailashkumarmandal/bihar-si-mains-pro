@@ -690,6 +690,7 @@ def _clean_and_collect_questions(
         if not stem_key or stem_key in seen_stems:
             continue
         seen_stems.add(stem_key)
+        q = gds.sanitize_question_math(q)
         q["hi"]["explanation"] = gds.clean_explanation_fluff(q["hi"].get("explanation", ""), "hi")
         q["en"]["explanation"] = gds.clean_explanation_fluff(q["en"].get("explanation", ""), "en")
         q["ca_tag"] = str(q.get("ca_tag") or default_tag).strip().lower()

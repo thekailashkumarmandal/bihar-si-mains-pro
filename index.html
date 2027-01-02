@@ -432,6 +432,69 @@
     .exp-collapse-pad {
       padding-top: 1rem;
     }
+    /* Crisp inline SVG diagram card for Geometry, Circuits, Dice, Non-Verbal & Clock questions */
+    .quiz-diagram-card {
+      background: linear-gradient(180deg, rgba(248, 250, 252, 0.96), rgba(241, 245, 249, 0.92));
+      border: 1px solid rgba(203, 213, 225, 0.85);
+      border-radius: 1rem;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      color: #0f172a;
+      overflow-x: auto;
+    }
+    .dark .quiz-diagram-card {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.82));
+      border-color: rgba(71, 85, 105, 0.65);
+      color: #f1f5f9;
+    }
+    .quiz-diagram-card svg {
+      width: auto;
+      max-width: min(100%, 480px);
+      max-height: 215px;
+      height: auto;
+      display: block;
+    }
+    .quiz-diagram-caption {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #475569;
+    }
+    .dark .quiz-diagram-caption {
+      color: #cbd5e1;
+    }
+    /* Offline pure-HTML equation formatting (zero raw $ LaTeX, zero layout shift) */
+    .math-expr {
+      font-family: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+      font-weight: 600;
+      font-size: 1.02em;
+      letter-spacing: 0.01em;
+    }
+    .math-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      line-height: 1.08;
+      margin: 0 0.16em;
+      font-size: 0.9em;
+    }
+    .math-num {
+      padding: 0 0.22em 0.06em;
+      border-bottom: 1.4px solid currentColor;
+    }
+    .math-den {
+      padding: 0.06em 0.22em 0;
+    }
+    .math-rad {
+      border-top: 1.3px solid currentColor;
+      padding: 0 0.12em;
+      margin-left: 0.04em;
+    }
     /* Zero-reflow open (locked 15px text) + snap-free zero-margin two-stage close on Clear Option */
     #quizExplanationSlot {
       margin-top: 0 !important;
@@ -3222,10 +3285,125 @@ function seededShuffle(arr, seedStr) {
   return list;
 }
 
+const MATH_CMD_MAP = [
+  [/\\(?:Rightarrow|implies)/g, '⇒'],
+  [/\\(?:Leftrightarrow|iff)/g, '⇔'],
+  [/\\(?:rightarrow|to)\b/g, '→'],
+  [/\\leftarrow\b/g, '←'],
+  [/\\times\b/g, '×'],
+  [/\\div\b/g, '÷'],
+  [/\\cdot\b/g, '·'],
+  [/\\pm\b/g, '±'],
+  [/\\mp\b/g, '∓'],
+  [/\\neq\b|\\ne\b/g, '≠'],
+  [/\\leq\b|\\le\b/g, '≤'],
+  [/\\geq\b|\\ge\b/g, '≥'],
+  [/\\approx\b/g, '≈'],
+  [/\\equiv\b/g, '≡'],
+  [/\\propto\b/g, '∝'],
+  [/\\infty\b/g, '∞'],
+  [/\\circ\b/g, '°'],
+  [/\\degree\b/g, '°'],
+  [/\\pi\b/g, 'π'],
+  [/\\theta\b/g, 'θ'],
+  [/\\alpha\b/g, 'α'],
+  [/\\beta\b/g, 'β'],
+  [/\\gamma\b/g, 'γ'],
+  [/\\Delta\b/g, 'Δ'],
+  [/\\delta\b/g, 'δ'],
+  [/\\lambda\b/g, 'λ'],
+  [/\\mu\b/g, 'μ'],
+  [/\\sigma\b/g, 'σ'],
+  [/\\Omega\b/g, 'Ω'],
+  [/\\omega\b/g, 'ω'],
+  [/\\angle\b/g, '∠'],
+  [/\\triangle\b/g, '△'],
+  [/\\parallel\b/g, '∥'],
+  [/\\perp\b/g, '⊥'],
+  [/\\cos\b/g, 'cos'],
+  [/\\sin\b/g, 'sin'],
+  [/\\tan\b/g, 'tan'],
+  [/\\cot\b/g, 'cot'],
+  [/\\sec\b/g, 'sec'],
+  [/\\csc\b/g, 'cosec'],
+  [/\\log\b/g, 'log'],
+  [/\\,/g, ' '],
+  [/\\;/g, ' '],
+  [/\\left|\\right/g, ''],
+];
+
+function renderMathInner(rawExpr) {
+  let s = escapeHtml(rawExpr || '');
+  // Unwrap \text{...} / \mathrm{...} / \mathbf{...}
+  s = s.replace(/\\(?:text|mathrm|mathbf|operatorname)\{([^{}]*)\}/g, '$1');
+  // Fractions: \frac{a}{b} (supports 1 nested level inside braces)
+  for (let pass = 0; pass < 2; pass++) {
+    s = s.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '<span class="math-frac"><span class="math-num">$1</span><span class="math-den">$2</span></span>');
+  }
+  // Square roots: \sqrt{x}
+  s = s.replace(/\\sqrt\{([^{}]*)\}/g, '√<span class="math-rad">$1</span>');
+  s = s.replace(/\\sqrt\s+([A-Za-z0-9]+)/g, '√<span class="math-rad">$1</span>');
+  // Standard LaTeX commands -> crisp Unicode
+  for (const [rx, rep] of MATH_CMD_MAP) s = s.replace(rx, rep);
+  // Degree superscript ^° or ^{\circ}
+  s = s.replace(/\^(?:\{°\}|°)/g, '°');
+  // Superscripts & subscripts
+  s = s.replace(/\^\{([^{}]+)\}/g, '<sup>$1</sup>');
+  s = s.replace(/\^([A-Za-z0-9+\-]+)/g, '<sup>$1</sup>');
+  s = s.replace(/_\{([^{}]+)\}/g, '<sub>$1</sub>');
+  s = s.replace(/_([A-Za-z0-9]+)/g, '<sub>$1</sub>');
+  // Strip remaining stray lone backslashes before known punctuation
+  s = s.replace(/\\([%$#&{}])/g, '$1');
+  return s.replace(/\s{2,}/g, ' ').trim();
+}
+
+function isLikelyLatexMathSpan(inner) {
+  if (!inner || /^\s|\s$/.test(inner)) return false;
+  // Coding puzzles like "58@$" or "A # B $ C % D" must NEVER be treated as math!
+  if (/[@#&]/.test(inner)) return false;
+  if (/\\[a-zA-Z]+/.test(inner)) return true;
+  if (/[\^_]/.test(inner)) return true;
+  if (/^[A-Za-z0-9πθΩΔαβγ()\[\]{}.,+\-*/=<>÷×±°√\s]{2,}$/.test(inner) && /[=+\-*/÷×<>]/.test(inner)) return true;
+  return false;
+}
+
+function formatMathText(rawText) {
+  if (rawText === null || rawText === undefined) return '';
+  const src = String(rawText);
+  // Fast path: skip regex work when no $ or LaTeX backslash exists
+  if (src.indexOf('$') === -1 && src.indexOf('\\') === -1) {
+    return escapeHtml(src);
+  }
+  const tokens = [];
+  const stash = (html) => {
+    const id = `\u0000M${tokens.length}\u0000`;
+    tokens.push(html);
+    return id;
+  };
+  let work = src;
+  // Display math $$...$$
+  work = work.replace(/\$\$([\s\S]{1,220}?)\$\$/g, (m, inner) => {
+    if (!isLikelyLatexMathSpan(inner.trim())) return m;
+    return stash(`<span class="math-expr">${renderMathInner(inner.trim())}</span>`);
+  });
+  // Inline math $...$ (strict: never match coding tokens like '58@$' or 'B $ C')
+  work = work.replace(/\$(?!\s)([^$\n]{1,160}?)(?<!\s)\$/g, (m, inner) => {
+    if (!isLikelyLatexMathSpan(inner)) return m;
+    return stash(`<span class="math-expr">${renderMathInner(inner)}</span>`);
+  });
+  // Bare unwrapped LaTeX commands (e.g., \frac{1}{2}, \sqrt{3}, 90^\circ, \times, \div)
+  work = work.replace(/\\frac\{[^{}]*\}\{[^{}]*\}|\\sqrt\{[^{}]*\}|\\(?:times|div|pm|pi|theta|alpha|beta|gamma|Delta|Omega|circ|leq|geq|neq|approx|infty|Rightarrow|rightarrow)\b|\\text\{[^{}]*\}/g, (m) => {
+    return stash(`<span class="math-expr">${renderMathInner(m)}</span>`);
+  });
+  let escaped = escapeHtml(work);
+  escaped = escaped.replace(/\u0000M(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] || '');
+  return escaped;
+}
+
 function renderBi(hiText, enText, clsHi = '', clsEn = '') {
-  if (state.lang === 'hi') return `<span class="${clsHi}">${escapeHtml(hiText)}</span>`;
-  if (state.lang === 'en') return `<span class="${clsEn}">${escapeHtml(enText)}</span>`;
-  return `<span class="block ${clsHi}">${escapeHtml(hiText)}</span><span class="block text-slate-600 dark:text-slate-400 text-[0.92em] mt-0.5 ${clsEn}">${escapeHtml(enText)}</span>`;
+  if (state.lang === 'hi') return `<span class="${clsHi}">${formatMathText(hiText)}</span>`;
+  if (state.lang === 'en') return `<span class="${clsEn}">${formatMathText(enText)}</span>`;
+  return `<span class="block ${clsHi}">${formatMathText(hiText)}</span><span class="block text-slate-600 dark:text-slate-400 text-[0.92em] mt-0.5 ${clsEn}">${formatMathText(enText)}</span>`;
 }
 
 const EXP_RICH_REGEX = new RegExp([
@@ -3243,8 +3421,15 @@ const EXP_RICH_REGEX = new RegExp([
 
 function formatRichExplanation(rawText) {
   if (!rawText) return '';
-  const escaped = escapeHtml(rawText);
-  return escaped.replace(EXP_RICH_REGEX, (...args) => {
+  // Format math first into safe protected tokens so EXP_RICH_REGEX never splits HTML tags
+  const withMath = formatMathText(rawText);
+  const mathTokens = [];
+  const safeText = withMath.replace(/<span class="math-expr">[\s\S]*?<\/span>/g, (m) => {
+    const id = `\u0000E${mathTokens.length}\u0000`;
+    mathTokens.push(m);
+    return id;
+  });
+  const highlighted = safeText.replace(EXP_RICH_REGEX, (...args) => {
     const match = args[0];
     const groups = args[args.length - 1] || {};
     if (groups.warn) return `<strong class="exp-hl-warn">${match}</strong>`;
@@ -3254,6 +3439,7 @@ function formatRichExplanation(rawText) {
     if (groups.acro) return `<strong class="exp-hl-acro">${match}</strong>`;
     return match;
   });
+  return highlighted.replace(/\u0000E(\d+)\u0000/g, (_, idx) => mathTokens[Number(idx)] || '');
 }
 
 function getQuizQuestionLang() {
@@ -3265,7 +3451,7 @@ function getQuizQuestionLang() {
 
 function renderQuizSingle(hiText, enText, qLang, cls = '') {
   const chosen = qLang === 'en' ? (enText || hiText || '') : (hiText || enText || '');
-  return cls ? `<span class="${cls}">${escapeHtml(chosen)}</span>` : `<span>${escapeHtml(chosen)}</span>`;
+  return cls ? `<span class="${cls}">${formatMathText(chosen)}</span>` : `<span>${formatMathText(chosen)}</span>`;
 }
 
 function renderRichBiExplanation(hiText, enText, forceBoth = false) {
@@ -10937,9 +11123,12 @@ function renderQuizQuestion(direction = 'none') {
     </div>
 
     <!-- Stem (Single Language — Switchable via Corner हिं / EN Button) -->
-    <div class="text-sm sm:text-base font-bold leading-relaxed">
+    <div class="text-sm sm:text-base font-bold leading-relaxed whitespace-pre-line">
       ${renderQuizSingle(q.hi.stem, q.en.stem, qLang)}
     </div>
+
+    <!-- Crisp Inline SVG Diagram (explicit diagram_svg or auto-generated for circuits, solids, dice, non-verbal & clocks) -->
+    ${renderQuestionDiagram(q, qLang)}
 
     <!-- Pattern-Specific Structured Block -->
     ${renderQuestionPatternBlock(q, qLang)}
@@ -11303,6 +11492,358 @@ function renderQuizView(container) {
   });
 
   renderQuizQuestion('none');
+}
+
+function sanitizeDiagramSvg(svgStr) {
+  if (!svgStr || typeof svgStr !== 'string') return '';
+  let s = svgStr.trim();
+  if (!/<svg[\s>]/i.test(s) || !/<\/svg>/i.test(s)) return '';
+  s = s.replace(/<script[\s\S]*?<\/script>/gi, '');
+  s = s.replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '');
+  s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  s = s.replace(/(?:xlink:)?href\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '');
+  return s;
+}
+
+function _svgColorHex(name) {
+  const m = {
+    red: '#ef4444', blue: '#3b82f6', green: '#22c55e', yellow: '#eab308',
+    orange: '#f97316', white: '#f8fafc', black: '#1e293b', purple: '#a855f7',
+    violet: '#8b5cf6', pink: '#ec4899', brown: '#92400e', grey: '#94a3b8', gray: '#94a3b8'
+  };
+  return m[String(name || '').toLowerCase()] || '#64748b';
+}
+
+function _svgColorText(name) {
+  const low = String(name || '').toLowerCase();
+  return (low === 'white' || low === 'yellow' || low === 'grey' || low === 'gray') ? '#0f172a' : '#ffffff';
+}
+
+function _buildResistorZigzagSvg(x1, y, x2) {
+  const len = x2 - x1;
+  const p = len / 8;
+  return `<polyline points="${x1},${y} ${x1+p},${y-8} ${x1+2*p},${y+8} ${x1+3*p},${y-8} ${x1+4*p},${y+8} ${x1+5*p},${y-8} ${x1+6*p},${y+8} ${x1+7*p},${y-8} ${x2},${y}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>`;
+}
+
+function _buildCircuitDiagramSvg(stem) {
+  const ohms = [...stem.matchAll(/(\d+(?:\.\d+)?)\s*(?:Ω|ohm)/gi)].map(m => m[1] + ' Ω');
+  const voltM = stem.match(/(\d+(?:\.\d+)?)\s*V\b/);
+  const volt = voltM ? voltM[1] + ' V' : '';
+  const hasParallel = /parallel/i.test(stem);
+  const hasSeries = /series/i.test(stem);
+  if (!ohms.length || (!hasParallel && !hasSeries)) return null;
+
+  if (hasParallel && hasSeries && ohms.length >= 3) {
+    const r1 = ohms[0], r2 = ohms[1], r3 = ohms[2];
+    const svg = `<svg viewBox="0 0 380 185" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Resistor circuit diagram">
+      <g stroke="currentColor" stroke-width="2" fill="none">
+        <!-- Main loop wires -->
+        <line x1="36" y1="65" x2="78" y2="65"/>
+        <line x1="78" y1="36" x2="78" y2="94"/>
+        <line x1="78" y1="36" x2="108" y2="36"/>
+        <line x1="78" y1="94" x2="108" y2="94"/>
+        <line x1="176" y1="36" x2="206" y2="36"/>
+        <line x1="176" y1="94" x2="206" y2="94"/>
+        <line x1="206" y1="36" x2="206" y2="94"/>
+        <line x1="206" y1="65" x2="246" y2="65"/>
+        <line x1="314" y1="65" x2="346" y2="65"/>
+        <!-- Return wire + battery -->
+        <line x1="36" y1="65" x2="36" y2="148"/>
+        <line x1="346" y1="65" x2="346" y2="148"/>
+        <line x1="36" y1="148" x2="178" y2="148"/>
+        <line x1="204" y1="148" x2="346" y2="148"/>
+        <!-- DC Battery -->
+        <line x1="178" y1="130" x2="178" y2="166" stroke-width="2.6"/>
+        <line x1="190" y1="139" x2="190" y2="157" stroke-width="3.6"/>
+        <line x1="196" y1="130" x2="196" y2="166" stroke-width="2.6"/>
+        <line x1="204" y1="139" x2="204" y2="157" stroke-width="3.6"/>
+        <!-- Current arrow -->
+        <polygon points="56,60 66,65 56,70" fill="#ef4444" stroke="none"/>
+      </g>
+      <g color="#2563eb">${_buildResistorZigzagSvg(108, 36, 176)}${_buildResistorZigzagSvg(108, 94, 176)}</g>
+      <g color="#ea580c">${_buildResistorZigzagSvg(246, 65, 314)}</g>
+      <g font-family="system-ui,sans-serif" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor">
+        <text x="142" y="21">${r1}</text>
+        <text x="142" y="116">${r2}</text>
+        <text x="280" y="48">${r3}</text>
+        <text x="191" y="179">${volt || 'Battery'}</text>
+        <text x="169" y="133" font-size="13">+</text>
+        <text x="213" y="133" font-size="14">−</text>
+        <text x="61" y="54" fill="#ef4444" font-size="11">I →</text>
+      </g>
+    </svg>`;
+    return { svg, caption: `Circuit Diagram (${r1} ∥ ${r2}) + ${r3}${volt ? ' • ' + volt : ''}` };
+  }
+  if (hasParallel && ohms.length >= 2) {
+    const branches = ohms.slice(0, 4);
+    const gap = branches.length === 2 ? 54 : branches.length === 3 ? 42 : 34;
+    const h = 84 + branches.length * gap;
+    const midY = 26 + (branches.length - 1) * gap / 2;
+    let body = `<line x1="54" y1="${midY}" x2="100" y2="${midY}" stroke="currentColor" stroke-width="2"/>`;
+    body += `<line x1="276" y1="${midY}" x2="322" y2="${midY}" stroke="currentColor" stroke-width="2"/>`;
+    body += `<line x1="100" y1="26" x2="100" y2="${26 + (branches.length - 1) * gap}" stroke="currentColor" stroke-width="2"/>`;
+    body += `<line x1="276" y1="26" x2="276" y2="${26 + (branches.length - 1) * gap}" stroke="currentColor" stroke-width="2"/>`;
+    branches.forEach((rVal, i) => {
+      const y = 26 + i * gap;
+      body += `<line x1="100" y1="${y}" x2="146" y2="${y}" stroke="currentColor" stroke-width="2"/>`;
+      body += `<line x1="230" y1="${y}" x2="276" y2="${y}" stroke="currentColor" stroke-width="2"/>`;
+      body += `<g color="#2563eb">${_buildResistorZigzagSvg(146, y, 230)}</g>`;
+      body += `<text x="188" y="${y - 12}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="currentColor">${rVal}</text>`;
+    });
+    const by = h - 24;
+    body += `<line x1="54" y1="${midY}" x2="54" y2="${by}" stroke="currentColor" stroke-width="2"/>`;
+    body += `<line x1="322" y1="${midY}" x2="322" y2="${by}" stroke="currentColor" stroke-width="2"/>`;
+    body += `<line x1="54" y1="${by}" x2="176" y2="${by}" stroke="currentColor" stroke-width="2"/>`;
+    body += `<line x1="200" y1="${by}" x2="322" y2="${by}" stroke="currentColor" stroke-width="2"/>`;
+    body += `<line x1="176" y1="${by - 14}" x2="176" y2="${by + 14}" stroke="currentColor" stroke-width="2.6"/>`;
+    body += `<line x1="188" y1="${by - 8}" x2="188" y2="${by + 8}" stroke="currentColor" stroke-width="3.6"/>`;
+    body += `<line x1="194" y1="${by - 14}" x2="194" y2="${by + 14}" stroke="currentColor" stroke-width="2.6"/>`;
+    body += `<line x1="200" y1="${by - 8}" x2="200" y2="${by + 8}" stroke="currentColor" stroke-width="3.6"/>`;
+    body += `<text x="188" y="${by + 22}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="currentColor">${volt || 'Battery'}</text>`;
+    return { svg: `<svg viewBox="0 0 380 ${h + 6}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Parallel resistor circuit">${body}</svg>`, caption: `Parallel Circuit (${branches.join(' ∥ ')})${volt ? ' • ' + volt : ''}` };
+  }
+  return null;
+}
+
+function _buildConeHemisphereSvg(stem) {
+  const rM = stem.match(/radius\s*(?:is|of|=)?\s*(\d+(?:\.\d+)?)\s*cm/i);
+  const hM = stem.match(/total height\s*(?:of the (?:toy|solid))?\s*(?:is|=)?\s*(\d+(?:\.\d+)?)\s*cm/i);
+  const r = rM ? rM[1] : 'r';
+  const totH = hM ? hM[1] : 'H';
+  const coneH = (rM && hM) ? String(Math.round((parseFloat(hM[1]) - parseFloat(rM[1])) * 100) / 100) : 'h';
+  const svg = `<svg viewBox="0 0 300 185" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cone mounted on hemisphere">
+    <!-- Hemisphere -->
+    <path d="M90,108 A55,55 0 0,0 200,108" fill="rgba(59,130,246,0.16)" stroke="#2563eb" stroke-width="2.2"/>
+    <ellipse cx="145" cy="108" rx="55" ry="13" fill="rgba(99,102,241,0.14)" stroke="#4f46e5" stroke-width="1.8" stroke-dasharray="4 3"/>
+    <!-- Cone -->
+    <path d="M90,108 L145,24 L200,108" fill="rgba(245,158,11,0.15)" stroke="#d97706" stroke-width="2.2" stroke-linejoin="round"/>
+    <!-- Height & radius guides -->
+    <line x1="145" y1="24" x2="145" y2="108" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <line x1="145" y1="108" x2="200" y2="108" stroke="#ef4444" stroke-width="2"/>
+    <circle cx="145" cy="108" r="3" fill="#ef4444"/>
+    <!-- Total height bracket -->
+    <line x1="224" y1="24" x2="236" y2="24" stroke="currentColor" stroke-width="1.4"/>
+    <line x1="230" y1="24" x2="230" y2="163" stroke="currentColor" stroke-width="1.4"/>
+    <line x1="224" y1="163" x2="236" y2="163" stroke="currentColor" stroke-width="1.4"/>
+    <g font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="currentColor">
+      <text x="172" y="102" fill="#ef4444" text-anchor="middle">r = ${r}${rM ? ' cm' : ''}</text>
+      <text x="136" y="72" text-anchor="end">h = ${coneH}${rM && hM ? ' cm' : ''}</text>
+      <text x="242" y="96" text-anchor="start">H = ${totH}${hM ? ' cm' : ''}</text>
+    </g>
+  </svg>`;
+  return { svg, caption: `Cone + Hemisphere (r = ${r}${rM ? ' cm' : ''}, Total H = ${totH}${hM ? ' cm' : ''})` };
+}
+
+function _buildIsometricCubeSvg(x, y, topVal, frontVal, rightVal, label) {
+  const isNum = /^\d+$/.test(topVal) && /^\d+$/.test(frontVal) && /^\d+$/.test(rightVal);
+  const topFill = isNum ? '#f8fafc' : _svgColorHex(topVal);
+  const frontFill = isNum ? '#e2e8f0' : _svgColorHex(frontVal);
+  const rightFill = isNum ? '#cbd5e1' : _svgColorHex(rightVal);
+  const topTxt = isNum ? '#0f172a' : _svgColorText(topVal);
+  const frontTxt = isNum ? '#0f172a' : _svgColorText(frontVal);
+  const rightTxt = isNum ? '#0f172a' : _svgColorText(rightVal);
+  const fmt = (v) => isNum ? v : String(v).slice(0, 6);
+  return `<g transform="translate(${x},${y})">
+    <polygon points="40,12 72,28 40,44 8,28" fill="${topFill}" stroke="#334155" stroke-width="1.8" stroke-linejoin="round"/>
+    <polygon points="8,28 40,44 40,80 8,64" fill="${frontFill}" stroke="#334155" stroke-width="1.8" stroke-linejoin="round"/>
+    <polygon points="40,44 72,28 72,64 40,80" fill="${rightFill}" stroke="#334155" stroke-width="1.8" stroke-linejoin="round"/>
+    <g font-family="system-ui,sans-serif" font-weight="800" text-anchor="middle" dominant-baseline="middle">
+      <text x="40" y="29" font-size="${isNum ? 15 : 9.5}" fill="${topTxt}">${escapeHtml(fmt(topVal))}</text>
+      <text x="24" y="54" font-size="${isNum ? 15 : 9.5}" fill="${frontTxt}">${escapeHtml(fmt(frontVal))}</text>
+      <text x="56" y="54" font-size="${isNum ? 15 : 9.5}" fill="${rightTxt}">${escapeHtml(fmt(rightVal))}</text>
+      <text x="40" y="96" font-size="10.5" font-weight="700" fill="currentColor">${escapeHtml(label)}</text>
+    </g>
+  </g>`;
+}
+
+function _buildDicePositionsSvg(stem) {
+  const matches = [...stem.matchAll(/Position\s*(\d+)\s*:\s*Top\s*=\s*([A-Za-z0-9]+)\s*,\s*Front\s*=\s*([A-Za-z0-9]+)\s*,\s*Right\s*=\s*([A-Za-z0-9]+)/gi)];
+  if (matches.length < 2) return null;
+  const gap = 94;
+  const w = matches.length * gap + 20;
+  const cubes = matches.map((m, idx) => _buildIsometricCubeSvg(10 + idx * gap, 6, m[2], m[3], m[4], `Pos ${m[1]}`)).join('');
+  return {
+    svg: `<svg viewBox="0 0 ${w} 112" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dice positions">${cubes}</svg>`,
+    caption: `${matches.length} Cube / Dice Orientations (Top • Front • Right)`
+  };
+}
+
+function _buildOpenDiceNetSvg(stem) {
+  const colM = stem.match(/lists?\s+faces?\s+([A-Z0-9])\s*,\s*([A-Z0-9])\s*,\s*([A-Z0-9])\s*,?\s*(?:and\s+)?([A-Z0-9])/i);
+  const sideM = stem.match(/Face\s+([A-Z0-9])\s+is\s+attached\s+to\s+the\s+left\s+of\s+([A-Z0-9]).*Face\s+([A-Z0-9])\s+is\s+attached\s+to\s+the\s+right\s+of\s+([A-Z0-9])/i);
+  if (!colM) return null;
+  const col = [colM[1], colM[2], colM[3], colM[4]];
+  const leftFace = sideM ? sideM[1] : 'E';
+  const anchorIdx = sideM ? Math.max(0, col.findIndex(c => c.toUpperCase() === sideM[2].toUpperCase())) : 1;
+  const rightFace = sideM ? sideM[3] : 'F';
+  const sz = 36, ox = 86, oy = 12;
+  let cells = '';
+  col.forEach((lbl, i) => {
+    cells += `<rect x="${ox}" y="${oy + i * sz}" width="${sz}" height="${sz}" rx="4" fill="rgba(59,130,246,0.16)" stroke="#2563eb" stroke-width="2"/>`;
+    cells += `<text x="${ox + sz/2}" y="${oy + i * sz + sz/2 + 1}" text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="800" fill="currentColor">${escapeHtml(lbl)}</text>`;
+  });
+  const ay = oy + anchorIdx * sz;
+  cells += `<rect x="${ox - sz}" y="${ay}" width="${sz}" height="${sz}" rx="4" fill="rgba(245,158,11,0.18)" stroke="#d97706" stroke-width="2"/>`;
+  cells += `<text x="${ox - sz/2}" y="${ay + sz/2 + 1}" text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="800" fill="currentColor">${escapeHtml(leftFace)}</text>`;
+  cells += `<rect x="${ox + sz}" y="${ay}" width="${sz}" height="${sz}" rx="4" fill="rgba(16,185,129,0.18)" stroke="#059669" stroke-width="2"/>`;
+  cells += `<text x="${ox + sz * 1.5}" y="${ay + sz/2 + 1}" text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="800" fill="currentColor">${escapeHtml(rightFace)}</text>`;
+  return {
+    svg: `<svg viewBox="0 0 210 168" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Open dice net">${cells}</svg>`,
+    caption: 'Cross-Shaped Open Dice Net'
+  };
+}
+
+function _dirToAngleDeg(dirStr) {
+  const s = String(dirStr || '').toLowerCase().trim();
+  const map = { n: 0, north: 0, ne: 45, 'north-east': 45, 'northeast': 45, e: 90, east: 90, se: 135, 'south-east': 135, 'southeast': 135, s: 180, south: 180, sw: 225, 'south-west': 225, 'southwest': 225, w: 270, west: 270, nw: 315, 'north-west': 315, 'northwest': 315 };
+  return map[s] !== undefined ? map[s] : null;
+}
+
+function _polygonPoints(cx, cy, r, sides) {
+  const pts = [];
+  for (let i = 0; i < sides; i++) {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / sides;
+    pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+function _buildFigureSequenceSvg(stem) {
+  const lines = [...stem.matchAll(/Figure\s*(\d+)\s*:\s*([^\n]+)/gi)];
+  if (lines.length < 2) return null;
+  const boxW = 74, gap = 18;
+  const totalBoxes = lines.length + 1; // +1 for '?' box
+  const totalW = totalBoxes * boxW + (totalBoxes - 1) * gap + 20;
+  let body = '';
+  lines.forEach((m, idx) => {
+    const num = m[1], desc = m[2];
+    const bx = 10 + idx * (boxW + gap), by = 14;
+    body += `<rect x="${bx}" y="${by}" width="${boxW}" height="${boxW}" rx="8" fill="none" stroke="currentColor" stroke-width="1.9"/>`;
+    // Inner polygon if mentioned
+    const sideM = desc.match(/triangle|square|pentagon|hexagon/i);
+    if (sideM) {
+      const sides = { triangle: 3, square: 4, pentagon: 5, hexagon: 6 }[sideM[0].toLowerCase()];
+      body += `<polygon points="${_polygonPoints(bx + boxW/2, by + boxW/2, 23, sides)}" fill="rgba(99,102,241,0.12)" stroke="#6366f1" stroke-width="1.5"/>`;
+    }
+    // Central arrow
+    const arrM = desc.match(/Arrow\s+(?:points|pointing)\s+([A-Za-z\-]+)(?:\s*\(([NSEW]{1,2})\))?/i);
+    if (arrM) {
+      const ang = _dirToAngleDeg(arrM[2] || arrM[1]);
+      if (ang !== null) {
+        body += `<g transform="translate(${bx + boxW/2},${by + boxW/2}) rotate(${ang})">
+          <line x1="0" y1="13" x2="0" y2="-11" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round"/>
+          <polygon points="0,-16 -5,-6 5,-6" fill="#2563eb"/>
+        </g>`;
+      }
+    }
+    // Corner circle / dot
+    const cornerM = desc.match(/(Top-Right|Top-Left|Bottom-Left|Bottom-Right)/i);
+    if (cornerM) {
+      const cMap = { 'top-right': [boxW - 12, 12], 'top-left': [12, 12], 'bottom-left': [12, boxW - 12], 'bottom-right': [boxW - 12, boxW - 12] };
+      const [dx, dy] = cMap[cornerM[1].toLowerCase()];
+      const hollow = /unshaded|white|hollow/i.test(desc);
+      body += `<circle cx="${bx + dx}" cy="${by + dy}" r="5.5" fill="${hollow ? '#ffffff' : '#0f172a'}" stroke="#0f172a" stroke-width="1.8"/>`;
+    }
+    body += `<text x="${bx + boxW/2}" y="${by + boxW + 16}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="700" fill="currentColor">Fig ${num}</text>`;
+    body += `<text x="${bx + boxW + gap/2}" y="${by + boxW/2 + 4}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="800" fill="#64748b">→</text>`;
+  });
+  const qx = 10 + lines.length * (boxW + gap), qy = 14;
+  body += `<rect x="${qx}" y="${qy}" width="${boxW}" height="${boxW}" rx="8" fill="rgba(245,158,11,0.12)" stroke="#d97706" stroke-width="2" stroke-dasharray="5 3"/>`;
+  body += `<text x="${qx + boxW/2}" y="${qy + boxW/2 + 10}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="28" font-weight="800" fill="#d97706">?</text>`;
+  body += `<text x="${qx + boxW/2}" y="${qy + boxW + 16}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="700" fill="#d97706">Fig ${lines.length + 1}?</text>`;
+  return {
+    svg: `<svg viewBox="0 0 ${totalW} 112" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Non-verbal figure sequence">${body}</svg>`,
+    caption: 'Non-Verbal Figure Series (Observe Rotation, Corner Dot & Polygon)'
+  };
+}
+
+function _buildRotatingArrowSvg(stem) {
+  const startM = stem.match(/pointing\s+(North-East|North-West|South-East|South-West|North|South|East|West)/i);
+  if (!startM) return null;
+  const ang = _dirToAngleDeg(startM[1]);
+  if (ang === null) return null;
+  const steps = [...stem.matchAll(/(\d+)\s*(?:degrees|°)\s*(clockwise|counter-clockwise|anticlockwise|anti-clockwise)/gi)].map(m => `${m[1]}° ${/counter|anti/i.test(m[2]) ? 'ACW' : 'CW'}`);
+  const svg = `<svg viewBox="0 0 320 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Rotating arrow diagram">
+    <rect x="24" y="16" width="84" height="84" rx="10" fill="rgba(59,130,246,0.08)" stroke="currentColor" stroke-width="2"/>
+    <text x="66" y="12" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9.5" font-weight="700" fill="#64748b">N</text>
+    <text x="66" y="113" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9.5" font-weight="700" fill="#64748b">S</text>
+    <text x="14" y="61" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9.5" font-weight="700" fill="#64748b">W</text>
+    <text x="118" y="61" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9.5" font-weight="700" fill="#64748b">E</text>
+    <g transform="translate(66,58) rotate(${ang})">
+      <line x1="0" y1="20" x2="0" y2="-16" stroke="#2563eb" stroke-width="3" stroke-linecap="round"/>
+      <polygon points="0,-24 -7,-11 7,-11" fill="#2563eb"/>
+    </g>
+    <g font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="currentColor">
+      <text x="144" y="34" fill="#2563eb">Start: ${escapeHtml(startM[1])}</text>
+      ${steps.map((st, i) => `<text x="144" y="${56 + i * 20}">Step ${i + 1}: ${escapeHtml(st)}</text>`).join('')}
+    </g>
+  </svg>`;
+  return { svg, caption: 'Initial Arrow Orientation & Rotation Steps' };
+}
+
+function _buildClockSvg(stem) {
+  let hh = null, mm = null;
+  const colonM = stem.match(/\b(\d{1,2}):(\d{2})\b/);
+  const wordM = stem.match(/\b(\d{1,2})\s*hours?\s*(\d{1,2})\s*minutes?\b/i);
+  const btwM = stem.match(/between\s*(\d{1,2})\s*o'clock\s*and\s*(\d{1,2})/i);
+  if (colonM) { hh = parseInt(colonM[1], 10); mm = parseInt(colonM[2], 10); }
+  else if (wordM) { hh = parseInt(wordM[1], 10); mm = parseInt(wordM[2], 10); }
+  else if (btwM) { hh = parseInt(btwM[1], 10); mm = 0; }
+  if (hh === null || hh > 24 || mm > 59) return null;
+  const isMirror = /mirror/i.test(stem);
+  const minAng = mm * 6;
+  const hrAng = ((hh % 12) + mm / 60) * 30;
+  let ticks = '';
+  for (let i = 0; i < 12; i++) {
+    const a = (i * 30 - 90) * Math.PI / 180;
+    const x1 = 68 + 38 * Math.cos(a), y1 = 60 + 38 * Math.sin(a);
+    const x2 = 68 + 43 * Math.cos(a), y2 = 60 + 43 * Math.sin(a);
+    ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="currentColor" stroke-width="${i % 3 === 0 ? 2.2 : 1.3}"/>`;
+  }
+  const timeLbl = `${hh}:${String(mm).padStart(2, '0')}`;
+  const mirrorPart = isMirror ? `
+    <line x1="138" y1="12" x2="138" y2="108" stroke="#6366f1" stroke-width="2.2" stroke-dasharray="5 3"/>
+    <text x="138" y="121" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9.5" font-weight="700" fill="#6366f1">Mirror</text>
+    <circle cx="206" cy="60" r="46" fill="rgba(99,102,241,0.08)" stroke="#6366f1" stroke-width="1.8" stroke-dasharray="4 3"/>
+    <text x="206" y="65" text-anchor="middle" font-family="system-ui,sans-serif" font-size="22" font-weight="800" fill="#6366f1">?</text>
+  ` : '';
+  const svg = `<svg viewBox="0 0 ${isMirror ? 276 : 140} 126" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Clock diagram">
+    <circle cx="68" cy="60" r="46" fill="rgba(248,250,252,0.75)" stroke="currentColor" stroke-width="2.2"/>
+    ${ticks}
+    <g transform="translate(68,60) rotate(${hrAng.toFixed(1)})"><line x1="0" y1="4" x2="0" y2="-23" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></g>
+    <g transform="translate(68,60) rotate(${minAng.toFixed(1)})"><line x1="0" y1="6" x2="0" y2="-33" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/></g>
+    <circle cx="68" cy="60" r="3.2" fill="#ef4444"/>
+    <text x="68" y="121" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="700" fill="currentColor">${isMirror ? 'Given: ' : ''}${timeLbl}</text>
+    ${mirrorPart}
+  </svg>`;
+  return { svg, caption: isMirror ? `Clock Mirror Image (${timeLbl})` : `Analog Clock Reference (${timeLbl})` };
+}
+
+function buildAutoDiagramSVG(q) {
+  if (!q || !q.en || !q.en.stem) return null;
+  const stem = String(q.en.stem);
+  if (/resistor|circuit/i.test(stem) && /Ω|ohm/i.test(stem)) return _buildCircuitDiagramSvg(stem);
+  if (/cone\s+surmounted\s+on\s+a\s+(?:solid\s+)?hemisphere|cone\s+mounted\s+on\s+a\s+hemisphere/i.test(stem)) return _buildConeHemisphereSvg(stem);
+  if (/Position\s*1\s*:\s*Top\s*=/i.test(stem)) return _buildDicePositionsSvg(stem);
+  if (/open dice net|cross-shaped/i.test(stem)) return _buildOpenDiceNetSvg(stem);
+  if (/Figure\s*1\s*:/i.test(stem) && /Figure\s*2\s*:/i.test(stem)) return _buildFigureSequenceSvg(stem);
+  if (/arrow\s+pointing\s+(?:North|South|East|West)/i.test(stem) && /rotated/i.test(stem)) return _buildRotatingArrowSvg(stem);
+  if (/\bclock\b/i.test(stem) && (/\d{1,2}:\d{2}/.test(stem) || /hours?\s*\d{1,2}\s*minutes?/i.test(stem) || /between\s*\d{1,2}\s*o'clock/i.test(stem))) return _buildClockSvg(stem);
+  return null;
+}
+
+function renderQuestionDiagram(q, qLang = null) {
+  if (!q) return '';
+  const explicitSvg = sanitizeDiagramSvg(q.diagram_svg || '');
+  if (explicitSvg) {
+    const cap = q.diagram_caption ? `<div class="quiz-diagram-caption">${escapeHtml(q.diagram_caption)}</div>` : '';
+    return `<div class="quiz-diagram-card">${explicitSvg}${cap}</div>`;
+  }
+  const auto = buildAutoDiagramSVG(q);
+  if (auto && auto.svg) {
+    return `<div class="quiz-diagram-card">${auto.svg}<div class="quiz-diagram-caption">${escapeHtml(auto.caption)}</div></div>`;
+  }
+  return '';
 }
 
 function renderQuestionPatternBlock(q, qLang = null) {
